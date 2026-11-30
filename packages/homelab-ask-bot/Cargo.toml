@@ -1,0 +1,23 @@
+[package]
+name = "homelab-ask-bot"
+version = "0.1.0"
+edition = "2024"
+description = "Forwards Riley's Discord DMs to a local n8n webhook and posts the answer back. Read-only: it can only send DMs."
+license = "MIT"
+
+# Kept small on purpose. TLS is rustls with the Mozilla root list built in
+# (webpki-roots), so the service needs no system certificate store, and the
+# ring crypto backend, so the Nix build needs no cmake or Go.
+[dependencies]
+reqwest = { version = "0.13", default-features = false, features = ["json"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
+twilight-gateway = { version = "0.18", default-features = false, features = ["rustls-webpki-roots"] }
+twilight-http = { version = "0.18", default-features = false, features = ["rustls-webpki-roots"] }
+twilight-model = "0.18"
+
+[profile.release]
+strip = true
+lto = "thin"
