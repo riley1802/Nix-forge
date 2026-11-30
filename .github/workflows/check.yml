@@ -1,0 +1,68 @@
+# DRAFT for riley1802/Nix-forge. Branches: staging (tested) -> main (deployed by Comin).
+#
+# Flow: push to the testing branch -> lint + full build -> if green, this
+# workflow fast-forwards main to that exact commit -> Comin on the desktop
+# sees the new main commit and switches to it.
+# Never push to main by hand. A push that is not a fast-forward is refused.
+name: check
+
+on:
+  push:
+    branches:
+      - staging   # must NOT be testing-<hostname>
+      - main      # re-checks what Comin deploys
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+      - name: Format check (nixfmt)
+        run: git ls-files -z '*.nix' | xargs -0 nix run --inputs-from . nixpkgs#nixfmt -- --check
+      - name: Lint (statix)
+        run: nix run --inputs-from . nixpkgs#statix -- check .
+      - name: Dead code (deadnix)
+        run: nix run --inputs-from . nixpkgs#deadnix -- --fail .
+
+  build:
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      # The desktop's system closure is ~27 GiB; a stock runner can't hold it.
+      # This must run before Nix is installed. Frees ~75 GiB for /nix.
+      - uses: wimpysworld/nothing-but-nix@v9
+        with:
+          hatchet-protocol: cleave
+          witness-carnage: true
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+      - name: Flake check (evaluates every output)
+        run: nix flake check --show-trace
+      - name: Build the desktop system (no switch)
+        run: >
+          nix build --print-build-logs --no-link
+          .#nixosConfigurations.nixos.config.system.build.toplevel
+
+  promote:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/staging'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Fast-forward main to the commit that passed
+        run: git push origin "${GITHUB_SHA}:refs/heads/main"
