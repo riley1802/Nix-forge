@@ -1,6 +1,5 @@
 # Boot loader and kernel.
-{ ... }:
-{
+_: {
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
   # The menu used to keep every generation. 159 of them were still installed.

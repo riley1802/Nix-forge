@@ -1,7 +1,12 @@
 # Loopback command bridge for the Discord operator. Callers must send header
 # X-Nixctl-Token matching /var/lib/nixctl-bridge/token (mode 0600). Read-only
 # commands run immediately. Saved commands run immediately. Anything else needs Discord.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.my.services.nixctl-bridge;
   bridgePy = pkgs.writeText "nixctl-bridge-server.py" ''
@@ -618,7 +623,8 @@ let
   '';
 in
 {
-  options.my.services.nixctl-bridge.enable = lib.mkEnableOption "Loopback command bridge for the Discord operator.";
+  options.my.services.nixctl-bridge.enable =
+    lib.mkEnableOption "Loopback command bridge for the Discord operator.";
 
   config = lib.mkIf cfg.enable {
     systemd.services.nixctl-bridge = {

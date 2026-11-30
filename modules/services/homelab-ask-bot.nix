@@ -11,7 +11,12 @@
 # systemd reads them with LoadCredential before the sandbox starts, so the
 # service itself never sees the home folder.
 # https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#Credentials
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.my.services.homelab-ask-bot;
   credDir = "/home/${config.my.user}/.config/homelab-ask-bot";
@@ -28,7 +33,10 @@ in
     systemd.services.homelab-ask-bot = {
       description = "Discord DM helper for the Ask My Homelab n8n workflow";
       wantedBy = [ "multi-user.target" ];
-      after = [ "network-online.target" "n8n.service" ];
+      after = [
+        "network-online.target"
+        "n8n.service"
+      ];
       wants = [ "network-online.target" ];
       environment.ASK_WEBHOOK_URL = "http://127.0.0.1:5678/webhook/ask-homelab";
       serviceConfig = {
@@ -60,7 +68,11 @@ in
         ProtectHostname = true;
         ProtectProc = "invisible";
         ProcSubset = "pid";
-        RestrictAddressFamilies = [ "AF_INET" "AF_INET6" "AF_UNIX" ];
+        RestrictAddressFamilies = [
+          "AF_INET"
+          "AF_INET6"
+          "AF_UNIX"
+        ];
         RestrictNamespaces = true;
         RestrictRealtime = true;
         RestrictSUIDSGID = true;
@@ -68,7 +80,11 @@ in
         MemoryDenyWriteExecute = true;
         RemoveIPC = true;
         SystemCallArchitectures = "native";
-        SystemCallFilter = [ "@system-service" "~@privileged" "~@resources" ];
+        SystemCallFilter = [
+          "@system-service"
+          "~@privileged"
+          "~@resources"
+        ];
         MemoryMax = "256M";
         TasksMax = 64;
       };

@@ -1,5 +1,10 @@
 # RustDesk host for Android control over the tailnet only.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.my.apps.rustdesk;
 

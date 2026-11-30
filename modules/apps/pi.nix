@@ -2,7 +2,12 @@
 # Config is /etc/nixos/pi so it is in this repo. PI_CODING_AGENT_DIR makes
 # that the agent directory from any working directory.
 # https://pi.dev/docs/latest/configuration
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.my.apps.pi;
   agentDir = "/etc/nixos/pi";

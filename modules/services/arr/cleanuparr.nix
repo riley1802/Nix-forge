@@ -1,5 +1,10 @@
 # Cleanuparr download cleanup. Web page on port 11011.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.my.services.arr.cleanuparr;
 

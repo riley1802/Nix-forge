@@ -24,11 +24,12 @@
   };
 
   outputs =
-    inputs@{ nixpkgs
-    , agenix
-    , home-manager
-    , openlogi
-    , ...
+    inputs@{
+      nixpkgs,
+      agenix,
+      home-manager,
+      openlogi,
+      ...
     }:
     let
       # Every computer = hosts/NAME/ plus all of modules/.

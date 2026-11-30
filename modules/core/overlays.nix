@@ -24,14 +24,20 @@ in
   # pi-coding-agent: nixos-26.05 is 0.75.4; this pin is 1.4.0, which has
   # models.json and ~/.pi/agent/skills.
   nixpkgs.overlays = [
-    (final: prev:
-      lib.packagesFromDirectoryRecursive
-        {
-          inherit (prev) callPackage;
-          directory = ../../packages;
-        }
+    (
+      _final: prev:
+      lib.packagesFromDirectoryRecursive {
+        inherit (prev) callPackage;
+        directory = ../../packages;
+      }
       // {
-        inherit (unstable) radarr sonarr immich rustdesk-flutter pi-coding-agent;
+        inherit (unstable)
+          radarr
+          sonarr
+          immich
+          rustdesk-flutter
+          pi-coding-agent
+          ;
         code-cursor = unstable.code-cursor.overrideAttrs (
           old:
           let
@@ -56,22 +62,21 @@ in
               };
             };
             sourceRoot = "cursor-${version}-extracted/usr/share/cursor";
-            postFixup =
-              (old.postFixup or "")
-              + ''
-                node="$out/lib/cursor/resources/app/resources/helpers/node"
-                cp -f "$src/usr/share/cursor/resources/app/resources/helpers/node" "$node"
-                chmod u+w "$node"
-                ${prev.patchelf}/bin/patchelf \
-                  --set-interpreter "$(< "$NIX_CC/nix-support/dynamic-linker")" \
-                  "$node"
-                ${prev.patchelf}/bin/patchelf \
-                  --set-rpath "${nodeRpath}" \
-                  "$node"
-                "$node" --version
-              '';
+            postFixup = (old.postFixup or "") + ''
+              node="$out/lib/cursor/resources/app/resources/helpers/node"
+              cp -f "$src/usr/share/cursor/resources/app/resources/helpers/node" "$node"
+              chmod u+w "$node"
+              ${prev.patchelf}/bin/patchelf \
+                --set-interpreter "$(< "$NIX_CC/nix-support/dynamic-linker")" \
+                "$node"
+              ${prev.patchelf}/bin/patchelf \
+                --set-rpath "${nodeRpath}" \
+                "$node"
+              "$node" --version
+            '';
           }
         );
-      })
+      }
+    )
   ];
 }

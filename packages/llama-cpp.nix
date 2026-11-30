@@ -1,12 +1,12 @@
-{ lib
-, fetchFromGitHub
-, cmake
-, ninja
-, pkg-config
-, openssl
-, autoAddDriverRunpath
-, cudaPackages
-,
+{
+  lib,
+  fetchFromGitHub,
+  cmake,
+  ninja,
+  pkg-config,
+  openssl,
+  autoAddDriverRunpath,
+  cudaPackages,
 }:
 
 let
@@ -16,7 +16,7 @@ let
   inherit (lib) cmakeBool cmakeFeature;
   buildCommit = "22c0ae1871b60123c5afc008a78fe9c6fffa2858";
 in
-effectiveStdenv.mkDerivation (finalAttrs: {
+effectiveStdenv.mkDerivation (_finalAttrs: {
   pname = "llama-cpp";
   version = "0.7.0-dev";
 

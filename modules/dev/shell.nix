@@ -4,7 +4,8 @@ let
   cfg = config.my.dev.shell;
 in
 {
-  options.my.dev.shell.enable = lib.mkEnableOption "Global development shell. Enter it from anywhere with nix dev";
+  options.my.dev.shell.enable =
+    lib.mkEnableOption "Global development shell. Enter it from anywhere with nix dev";
 
   config = lib.mkIf cfg.enable {
     # Bash has no two-word alias, and Nix 2.34 has no `nix dev` command.

@@ -1,5 +1,10 @@
 # Jellyfin media player. Web page on port 8096.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.my.services.arr.jellyfin;
 
@@ -97,7 +102,10 @@ in
       group = "media";
     };
 
-    users.users.jellyfin.extraGroups = [ "render" "video" ];
+    users.users.jellyfin.extraGroups = [
+      "render"
+      "video"
+    ];
 
     systemd.services.jellyfin = {
       environment = {

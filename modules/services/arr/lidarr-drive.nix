@@ -1,5 +1,10 @@
 # Nightly copy of missing Lidarr library files to Google Drive (user rclone config).
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.my.services.arr.lidarr-drive;
   rcloneConf = "/home/${config.my.user}/.config/rclone/rclone.conf";

@@ -1,5 +1,10 @@
 # PIA WireGuard split tunnel for qBittorrent and Prowlarr.
-{ config, pkgs, lib, ... }:
+{
+  config,
+  pkgs,
+  lib,
+  ...
+}:
 let
   cfg = config.my.network.pia;
   # Public PIA material. Credentials stay in the agenix secret.
@@ -7,8 +12,6 @@ let
   piaServers = ../../pia/pia-servers.json;
   # vancouver438 is still tried first (the first Vancouver server was much slower).
   # A dead server falls through to the other Canadian port-forward regions.
-  piaRegion = "ca_vancouver";
-  piaServer = "vancouver438";
   # iptables --path. The directory check prefixes /sys/fs/cgroup/.
   prowlarrCgroupPath = "system.slice/prowlarr.service";
   piaDnsCgroupPath = "system.slice/pia-dns.service";
@@ -435,7 +438,13 @@ let
 
   prowlarrVpnRoute = pkgs.writeShellScript "prowlarr-vpn-route" ''
     set -euo pipefail
-    export PATH=${lib.makeBinPath [ pkgs.coreutils pkgs.iproute2 pkgs.iptables ]}:$PATH
+    export PATH=${
+      lib.makeBinPath [
+        pkgs.coreutils
+        pkgs.iproute2
+        pkgs.iptables
+      ]
+    }:$PATH
     cgroup=/sys/fs/cgroup/${prowlarrCgroupPath}
     # Exiting 0 here used to mark the unit successful with no rules, so
     # Prowlarr lookups left through the home connection after a boot race.
@@ -472,7 +481,13 @@ let
 
   piaDnsVpnRoute = pkgs.writeShellScript "pia-dns-vpn-route" ''
     set -euo pipefail
-    export PATH=${lib.makeBinPath [ pkgs.coreutils pkgs.iproute2 pkgs.iptables ]}:$PATH
+    export PATH=${
+      lib.makeBinPath [
+        pkgs.coreutils
+        pkgs.iproute2
+        pkgs.iptables
+      ]
+    }:$PATH
     cgroup=/sys/fs/cgroup/${piaDnsCgroupPath}
     for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
       [[ -d $cgroup ]] && break
@@ -493,7 +508,12 @@ let
 
   piaDnsVpnRouteStop = pkgs.writeShellScript "pia-dns-vpn-route-stop" ''
     set -euo pipefail
-    export PATH=${lib.makeBinPath [ pkgs.iproute2 pkgs.iptables ]}:$PATH
+    export PATH=${
+      lib.makeBinPath [
+        pkgs.iproute2
+        pkgs.iptables
+      ]
+    }:$PATH
     while iptables -t mangle -D OUTPUT -m cgroup --path ${piaDnsCgroupPath} ! -d 127.0.0.0/8 -j MARK --set-mark 0x7072 2>/dev/null; do
       true
     done
@@ -501,7 +521,12 @@ let
 
   prowlarrVpnRouteStop = pkgs.writeShellScript "prowlarr-vpn-route-stop" ''
     set -euo pipefail
-    export PATH=${lib.makeBinPath [ pkgs.iproute2 pkgs.iptables ]}:$PATH
+    export PATH=${
+      lib.makeBinPath [
+        pkgs.iproute2
+        pkgs.iptables
+      ]
+    }:$PATH
     iptables -t mangle -D OUTPUT -m cgroup --path ${prowlarrCgroupPath} ! -d 127.0.0.0/8 -p tcp -j MARK --set-mark 0x7072 2>/dev/null || true
     iptables -t mangle -D OUTPUT -m cgroup --path ${prowlarrCgroupPath} ! -d 127.0.0.0/8 -j MARK --set-mark 0x7072 2>/dev/null || true
     while iptables -t mangle -D OUTPUT -m cgroup --path ${prowlarrCgroupPath} -j PROWLARR-VPN 2>/dev/null; do
@@ -522,16 +547,18 @@ let
   # the backoff. A later healthy tick must not touch the databases.
   piaHealth = pkgs.writeShellScript "pia-health" ''
     set -euo pipefail
-    export PATH=${lib.makeBinPath [
-      pkgs.coreutils
-      pkgs.curl
-      pkgs.findutils
-      pkgs.gawk
-      pkgs.gnused
-      pkgs.sqlite
-      pkgs.systemd
-      pkgs.util-linux
-    ]}:$PATH
+    export PATH=${
+      lib.makeBinPath [
+        pkgs.coreutils
+        pkgs.curl
+        pkgs.findutils
+        pkgs.gawk
+        pkgs.gnused
+        pkgs.sqlite
+        pkgs.systemd
+        pkgs.util-linux
+      ]
+    }:$PATH
     ${curlConfig}
 
     exec 9>/run/pia-health.lock
@@ -749,7 +776,11 @@ in
 
     systemd.services.pia-dns-vpn-route = {
       description = "Send pia-dns upstream lookups through the VPN";
-      after = [ "pia-dns.service" "pia-wireguard.service" "firewall.service" ];
+      after = [
+        "pia-dns.service"
+        "pia-wireguard.service"
+        "firewall.service"
+      ];
       wants = [ "pia-wireguard.service" ];
       partOf = [ "pia-dns.service" ];
       startLimitIntervalSec = 60;
@@ -827,7 +858,11 @@ in
         "sys-subsystem-net-devices-tailscale0.device"
       ];
       serviceConfig = {
-        RestrictNetworkInterfaces = [ "lo" "pia" "tailscale0" ];
+        RestrictNetworkInterfaces = [
+          "lo"
+          "pia"
+          "tailscale0"
+        ];
         BindReadOnlyPaths = [ "/etc/pia-arr/resolv.conf:/etc/resolv.conf" ];
         Restart = "on-failure";
         RestartSec = "5s";
@@ -836,7 +871,11 @@ in
 
     systemd.services.prowlarr-vpn-route = {
       description = "Send Prowlarr lookups through the VPN";
-      after = [ "prowlarr.service" "pia-wireguard.service" "firewall.service" ];
+      after = [
+        "prowlarr.service"
+        "pia-wireguard.service"
+        "firewall.service"
+      ];
       wants = [ "pia-wireguard.service" ];
       partOf = [ "prowlarr.service" ];
       startLimitIntervalSec = 60;
@@ -876,14 +915,21 @@ in
       ];
       before = [ "prowlarr-vpn-route.service" ];
       serviceConfig = {
-        RestrictNetworkInterfaces = [ "lo" "pia" "tailscale0" ];
+        RestrictNetworkInterfaces = [
+          "lo"
+          "pia"
+          "tailscale0"
+        ];
         BindReadOnlyPaths = [ "/etc/pia-arr/resolv.conf:/etc/resolv.conf" ];
       };
     };
 
     systemd.services.pia-port-forward = {
       description = "Refresh the PIA forwarded-port binding";
-      after = [ "pia-wireguard.service" "firewall.service" ];
+      after = [
+        "pia-wireguard.service"
+        "firewall.service"
+      ];
       requires = [ "pia-wireguard.service" ];
       serviceConfig = {
         Type = "oneshot";

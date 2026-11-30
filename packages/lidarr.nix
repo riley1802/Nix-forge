@@ -1,4 +1,13 @@
-{ lib, stdenv, fetchurl, patchelf, makeWrapper, zlib, icu, openssl }:
+{
+  lib,
+  stdenv,
+  fetchurl,
+  patchelf,
+  makeWrapper,
+  zlib,
+  icu,
+  openssl,
+}:
 
 # nixpkgs still builds 3.1.0 from source. This is the official 3.1.6
 # release Lidarr is asking for. The binary ships its own .NET runtime
@@ -35,12 +44,14 @@ stdenv.mkDerivation (finalAttrs: {
         fi
       done
     makeWrapper $out/lib/lidarr/Lidarr $out/bin/Lidarr \
-      --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath [
-        stdenv.cc.cc.lib
-        zlib
-        icu
-        openssl.out
-      ]}
+      --prefix LD_LIBRARY_PATH : ${
+        lib.makeLibraryPath [
+          stdenv.cc.cc.lib
+          zlib
+          icu
+          openssl.out
+        ]
+      }
     runHook postInstall
   '';
 

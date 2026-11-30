@@ -1,5 +1,10 @@
 # Tailscale, and one writer for every HTTPS route on the tailnet.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.my.network.tailscale;
   # One list, so the serve lines, the serve-off lines, and the status
@@ -9,12 +14,30 @@ let
   # 3000 homelable, 7575 homarr, 8081–8082 llama.cpp,
   # 8084–8085 breeze-tts, 8087 kokoro, 8088 open-webui were retired with those modules.
   routes = [
-    { port = 2283; on = config.my.services.immich.enable; }
-    { port = 5678; on = config.my.services.n8n.enable; }
-    { port = 2586; on = config.my.services.ntfy.enable; }
-    { port = 3001; on = config.my.services.uptime-kuma.enable; }
-    { port = 8083; on = config.my.services.spark.enable; }
-    { port = 11011; on = config.my.services.arr.cleanuparr.enable; }
+    {
+      port = 2283;
+      on = config.my.services.immich.enable;
+    }
+    {
+      port = 5678;
+      on = config.my.services.n8n.enable;
+    }
+    {
+      port = 2586;
+      on = config.my.services.ntfy.enable;
+    }
+    {
+      port = 3001;
+      on = config.my.services.uptime-kuma.enable;
+    }
+    {
+      port = 8083;
+      on = config.my.services.spark.enable;
+    }
+    {
+      port = 11011;
+      on = config.my.services.arr.cleanuparr.enable;
+    }
   ];
   active = builtins.filter (route: route.on) routes;
   retiredPortsExplicit = [
@@ -29,19 +52,16 @@ let
     8087
     8088
   ];
-  retired = retiredPortsExplicit ++ map (route: route.port) (builtins.filter (route: !route.on) routes);
-  serveOn = lib.concatMapStrings
-    (route: ''
-      "$ts" serve --bg --yes --https=${toString route.port} http://127.0.0.1:${toString route.port}
-    '')
-    active;
-  serveOff = lib.concatMapStrings
-    (port: ''
-      if "$ts" serve status | ${pkgs.gnugrep}/bin/grep -q ':${toString port}'; then
-        "$ts" serve --https=${toString port} --yes off
-      fi
-    '')
-    retired;
+  retired =
+    retiredPortsExplicit ++ map (route: route.port) (builtins.filter (route: !route.on) routes);
+  serveOn = lib.concatMapStrings (route: ''
+    "$ts" serve --bg --yes --https=${toString route.port} http://127.0.0.1:${toString route.port}
+  '') active;
+  serveOff = lib.concatMapStrings (port: ''
+    if "$ts" serve status | ${pkgs.gnugrep}/bin/grep -q ':${toString port}'; then
+      "$ts" serve --https=${toString port} --yes off
+    fi
+  '') retired;
   activePorts = lib.concatMapStringsSep " " (route: toString route.port) active;
 in
 {

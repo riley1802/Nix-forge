@@ -1,5 +1,10 @@
 # Spark-X2.6-4B llama.cpp server with a DSpark drafter. Web page on port 8083.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.my.services.spark;
   models = "/var/lib/llama-cpp/models";
@@ -9,7 +14,8 @@ let
   # The age file is copied into this unit's credential directory. The
   # script only passes that path, so the key is not in the store or
   # on the process list.
-  llamaExec = name: args:
+  llamaExec =
+    name: args:
     pkgs.writeShellScript name ''
       set -euo pipefail
       exec ${lib.escapeShellArgs args} --api-key-file "''${CREDENTIALS_DIRECTORY}/llama-api-key"
