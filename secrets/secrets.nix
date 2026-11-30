@@ -7,7 +7,7 @@ let
   ];
 in
 {
-  # TODO(nix-forge): add the crawl4ai secret to this list — crawl4ai uses a secret that isn't listed
+  # TODO(nix-forge): delete leftover secrets/crawl4ai-api-token.age — crawl4ai was removed, so this secret is unused
   "pia-credentials.age".publicKeys = recipients;
   "ntfy-auth.age".publicKeys = recipients;
   "ntfy-passwords.age".publicKeys = recipients;
