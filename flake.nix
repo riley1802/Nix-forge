@@ -21,6 +21,10 @@
       url = "github:AprilNEA/OpenLogi?dir=packaging";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    comin = {
+      url = "github:nlewo/comin/v0.14.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -29,6 +33,7 @@
       agenix,
       home-manager,
       openlogi,
+      comin,
       ...
     }:
     let
@@ -46,6 +51,7 @@
             agenix.nixosModules.default
             home-manager.nixosModules.home-manager
             openlogi.nixosModules.default
+            comin.nixosModules.comin
           ];
         };
     in
