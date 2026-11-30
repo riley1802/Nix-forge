@@ -17,7 +17,7 @@ in
     # Servarr accepts one bind address. "*" is what lets loopback (this
     # computer) and tailscale0 (the phone) reach the same process. The
     # firewall is what keeps every other interface closed.
-    # https://wiki.servarr.com/sonarr/settings#bind-address
+    # https://wiki.servarr.com/radarr/settings#general
     services.radarr = {
       enable = true;
       openFirewall = false;

@@ -23,7 +23,8 @@ in
 
         users.groups.media = { };
 
-        # local-fs already waits up to the device timeout above. If the disk
+        # local-fs already waits up to the device timeouts in
+        # modules/hardware/disks.nix. If the disk
         # appears after that, start the mount and the services that bind to it.
         # The timer stops once that succeeds, and it gives up after a few tries.
         systemd.services.media-stack-boot = {

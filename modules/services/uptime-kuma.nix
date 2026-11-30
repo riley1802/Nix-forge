@@ -1,7 +1,4 @@
 # Uptime Kuma: uptime monitoring and status pages. Web UI on port 3001.
-# Uses the stock NixOS module (services.uptime-kuma). Data is under
-# /var/lib/uptime-kuma. If you used an older custom module that stored the DB
-# elsewhere, stop the service and copy kuma.db into that directory before apply.
 { config, lib, ... }:
 let
   cfg = config.my.services.uptime-kuma;
@@ -10,6 +7,8 @@ in
   options.my.services.uptime-kuma.enable = lib.mkEnableOption "Uptime Kuma";
 
   config = lib.mkIf cfg.enable {
+    # Stock module; data under /var/lib/uptime-kuma. If an older custom module
+    # stored kuma.db elsewhere, copy it into that directory before apply.
     # https://github.com/NixOS/nixpkgs/blob/nixos-26.05/nixos/modules/services/monitoring/uptime-kuma.nix
     services.uptime-kuma.enable = true;
 

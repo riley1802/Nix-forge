@@ -1,6 +1,6 @@
 # Agent
 
-Pi and Hermes load `AGENTS.md`. Cursor still follows `nix-agent.md`.
+Pi loads `AGENTS.md`. Cursor uses `AGENTS.md` and `nix-agent.md`. Hermes was removed.
 
 For changes to this NixOS computer, follow `nix-agent.md`.
 

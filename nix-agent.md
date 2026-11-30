@@ -15,6 +15,19 @@ These rules come from the chats on this machine (2026-06-29 through 2026-11-03).
 5. Ask before a destructive step: wiping home, deleting `/var/lib/<service>`, garbage-collecting generations, rolling back, or removing a service that holds data. Push only when Riley asks.
 6. After a meaningful change, update the matching docs in the same step: `README.md`, module comments, this file, and `lessons.md` when something broke and got fixed.
 
+## Git and deploy
+
+Repo: `riley1802/Nix-forge`.
+
+1. Commit on `staging`, push `staging`.
+2. `.github/workflows/check.yml` on the self-hosted runner `nixos` (label `nix-forge`) runs lint, build, then promote.
+3. Green promote fast-forwards `main` to that commit.
+4. Comin polls `main` every 60 seconds and switches this host.
+
+Undo: `git revert` on `staging` and push. Never force-push `main` (Comin refuses it).
+
+Riley's push rule still applies: agents push only when he asks. `nixctl apply` may commit locally and does not push.
+
 ## Commands that have failed here
 
 - `pkexec` is how root work runs. `sudo` from an agent shell has no TTY. `pkexec` also drops `PATH`, so a command that needs `jq`, `wg`, or `bash` is `pkexec env "PATH=$PATH" …`, or a script under `/run/current-system/sw/bin`.
@@ -74,6 +87,10 @@ These rules come from the chats on this machine (2026-06-29 through 2026-11-03).
 - n8n is on. Editor is <http://127.0.0.1:5678>. Tailscale Serve is <https://nixos.taile9f484.ts.net:5678>. The editor base URL stays the loopback URL because Spotify OAuth rejects the tailnet host.
 - Spark-X2.6-4B Q4_K_M with a DSpark drafter (`services/spark`, unit `llama-cpp-spark`) is the llama.cpp server on 127.0.0.1:8083, on the GTX 1660 SUPER. The RTX 3050 is the display. Do not bring back the old llama.cpp servers. Pi (`apps/pi`) is the coding agent on that server. Its config is `/etc/nixos/pi`, extensions are `pi/extensions/`, sessions stay in `~/.local/state/pi/sessions`, and pi-memory notes stay in `~/.local/state/pi/memory`. Do not start a second llama.cpp.
 - nixctl-bridge listens on 127.0.0.1:8094 for the Discord operator. Do not publish it off loopback. Read-only nixctl runs immediately. A command saved earlier runs as saved. Anything else waits for Discord approval.
+- Comin (`core/comin`) pulls `riley1802/Nix-forge` `main` every 60s and switches. `main` only moves when CI promote is green.
+- GitHub Actions runner `nix-forge` (`core/github-runner`) runs `.github/workflows/check.yml` on this desktop.
+- homelab-ask-bot is a Discord DM bridge to the n8n ask-homelab webhook on loopback. Secrets are in `~/.config/homelab-ask-bot/`, not git.
+- status-pages is loopback-only: node exporter `127.0.0.1:9100/metrics` and journal gateway `127.0.0.1:19531` for n8n workflows.
 - RustDesk direct access is tailnet TCP 21118 only (`apps/rustdesk`).
 - Steam is `gaming/steam`. Games and Wallpaper Engine stay in `/games/steam-library` on the root disk; `~/.local/share/Steam/steamapps` points there. Do not put the library in the Nix store or on the NTFS drive at `/mnt/game-drive`. Remote Play ports stay closed.
 - lidarr-drive is enabled. The 3:00 AM copy timer is installed and uses

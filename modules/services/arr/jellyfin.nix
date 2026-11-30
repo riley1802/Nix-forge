@@ -132,8 +132,8 @@ in
       8096 # Jellyfin. The home LAN rule below is also intentional.
     ];
     networking.firewall.interfaces.${config.my.lanInterface}.allowedTCPPorts = [
-      # Home Wi-Fi playback is intentional. Players on the LAN use
-      # http://192.168.50.101:8096. Tailnet clients use tailscale0.
+      # Home Wi-Fi playback is intentional. Players on the home LAN use
+      # the host's LAN address on port 8096. Tailnet clients use tailscale0.
       # The VPN interface stays closed.
       8096
     ];

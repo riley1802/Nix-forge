@@ -4,6 +4,7 @@
 _: {
   services.comin = {
     enable = true;
+    # Metrics stay on localhost so nothing off-box can scrape Comin.
     exporter.listen_address = "127.0.0.1";
     remotes = [
       {
@@ -14,7 +15,7 @@ _: {
         # Empty = no testing branch. The GitHub check gates main instead.
         branches.testing.name = "";
         poller.period = 60;
-        # Read-only deploy key made in step 3c (root only).
+        # Root-only read-only GitHub deploy key at auth.ssh_deploy_key_path.
         auth.username = "git";
         auth.ssh_deploy_key_path = "/var/lib/comin-auth/deploy_key";
       }

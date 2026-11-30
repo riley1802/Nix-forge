@@ -1,4 +1,4 @@
-# MX Master 4: package, udev rules, and the login agent.
+# MX Master 4: programs.openlogi (app, udev rules); boot loads uinput for seat ACL on /dev/uinput.
 # https://openlogi.org/docs/installation
 { config, lib, ... }:
 let

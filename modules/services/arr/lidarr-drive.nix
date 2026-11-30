@@ -1,4 +1,4 @@
-# Nightly copy of missing Lidarr library files to Google Drive (user rclone config).
+# Nightly rclone copy of new Lidarr library files to Google Drive.
 {
   config,
   lib,

@@ -18,7 +18,7 @@ in
     # computer) and tailscale0 (the phone) reach the same process. The
     # firewall is what keeps every other interface closed. network/pia.nix
     # limits the process to lo, pia, and tailscale0.
-    # https://wiki.servarr.com/sonarr/settings#bind-address
+    # https://wiki.servarr.com/prowlarr/settings#general
     services.prowlarr = {
       enable = true;
       openFirewall = false;

@@ -18,6 +18,9 @@ hosts/nixos/packages.nix          programs installed by name
 hosts/nixos/home.nix              Home Manager config for the login user
 hosts/nixos/hardware-configuration.nix
 modules/core/                     nix, boot, system, settings, users, nixctl, overlays
+modules/core/comin.nix            Git pull of main and switch (Comin)
+modules/core/github-runner.nix    self-hosted GitHub Actions runner (nix-forge)
+modules/core/e2e-marker.nix       marker file for deploy e2e checks
 modules/core/home.nix             Home Manager NixOS module (useGlobalPkgs, backups)
 modules/dev/shell.nix             interactive `nix dev` command
 modules/hardware/                 NVIDIA driver, vault disk, data disk, game drive
@@ -27,17 +30,26 @@ modules/services/arr/             Sonarr, Radarr, Lidarr, Bazarr, Prowlarr, Seer
                                   qBittorrent, Cleanuparr, Jellyfin, lidarr-drive,
                                   and the shared media directories
 modules/services/                 Immich, n8n, ntfy, Uptime Kuma, Docker, Spark,
-                                  nixctl-bridge
+                                  nixctl-bridge, homelab-ask-bot, status-pages
+modules/services/homelab-ask-bot.nix
+modules/services/status-pages.nix
 modules/apps/                     openlogi.nix, rustdesk.nix, pi.nix
 pi/                               Pi agent config (models, settings, skills, extensions)
-packages/                         Lidarr build, llama-cpp
+packages/                         Lidarr build, llama-cpp, agy, homelab-ask-bot
+packages/agy.nix
+packages/homelab-ask-bot/
+.github/workflows/check.yml       lint, build, promote on the nix-forge runner
 tools/nixctl.sh                   the nixctl command
 AGENTS.md                         short nixctl loader for agents
 nix-agent.md                      machine rules for agents
+modules/default.nix               auto-imports every .nix file under modules/
 agent.md                          Cursor pointer to the agent docs
 secrets/                          agenix recipients and encrypted files
 pia/                              public PIA certificate and server list
 ```
+
+`modules/default.nix` imports every `.nix` file under `modules/`. A new
+module is just a new file there; nothing else lists it by hand.
 
 `hosts/nixos/default.nix` is the control panel. Feature settings stay in the
 module that owns them. `hosts/nixos/hardware-configuration.nix` is generated
@@ -130,8 +142,8 @@ The normal user is `rileyt`, with membership in `wheel`, `networkmanager`,
 and should only be granted to trusted users.
 
 Cursor (`code-cursor`), Discord, GitHub CLI (`gh`), Git, Google Chrome,
-htop, Spotify, and uv are installed system-wide from
-`hosts/nixos/packages.nix`. OpenLogi comes from `modules/apps/openlogi.nix`
+htop, Spotify, uv, `agy` (Google Antigravity CLI), and `nodejs` are
+installed system-wide from `hosts/nixos/packages.nix`. OpenLogi comes from `modules/apps/openlogi.nix`
 and is the local manager for the MX Master 4; its agent starts with the
 graphical session. RustDesk is `rustdesk-flutter` from the unstable overlay,
 installed by `modules/apps/rustdesk.nix`, because nixos-26.05 `rustdesk` is
@@ -228,7 +240,7 @@ are available on the tailnet. Only Jellyfin is also open on the home Wi-Fi.
 
 A request in Seerr goes to Sonarr or Radarr. That app asks Prowlarr for a
 torrent. Prowlarr's search leaves through the VPN. The grab goes to
-qBittorrent, which is bound to the `pia` interfac>e, so the download stops if
+qBittorrent, which is bound to the `pia` interface, so the download stops if
 the tunnel is down instead of using the home address. Finished files are
 moved into the library and then show up in Jellyfin. Cleanuparr reads the
 same queue. Its login and the API keys it stores stay in
@@ -413,6 +425,22 @@ The nixctl-bridge service listens on `127.0.0.1:8094` for the Discord
 operator. Read-only `nixctl` commands run immediately. A command saved
 earlier runs as saved. Anything else waits for approval in Discord.
 
+## homelab-ask-bot
+
+`modules/services/homelab-ask-bot.nix` runs a Discord DM bot that forwards
+questions from one allowed user to the n8n webhook
+`http://127.0.0.1:5678/webhook/ask-homelab` and replies with n8n's answer.
+It connects outbound to Discord only (no listener port). Credentials live in
+`~/.config/homelab-ask-bot/` and are not in git. The package is built from
+`packages/homelab-ask-bot/`.
+
+## status-pages
+
+`modules/services/status-pages.nix` exposes read-only loopback endpoints for
+n8n homelab workflows: Prometheus node exporter metrics at
+`http://127.0.0.1:9100/metrics` and the systemd journal gateway at
+`http://127.0.0.1:19531`. Nothing is opened on the LAN or tailnet.
+
 ## lidarr-drive
 
 `modules/services/arr/lidarr-drive.nix` uses the existing user rclone config
@@ -475,14 +503,33 @@ the shell.
 Turn the command off with `nixctl disable dev/shell`, then
 `nixctl apply "disable nix dev"`. The flake files can stay.
 
+## Git and deploy
+
+The repo is `riley1802/Nix-forge`. Day-to-day changes deploy through GitOps,
+not by pushing straight to `main`.
+
+1. Edit and commit on branch `staging`, then push `staging`.
+2. `.github/workflows/check.yml` runs on the self-hosted runner `nixos` (label
+   `nix-forge`): `lint` (`nixfmt`, `statix`, `deadnix`), `build`
+   (`nix flake check --show-trace` and `nix build`), then `promote`.
+3. When the job is green, `promote` fast-forwards `main` to that exact commit.
+4. Comin (`modules/core/comin.nix`) polls `main` every 60 seconds and switches
+   this desktop to the new generation.
+
+To undo a bad change: `git revert` on `staging` and push. Never force-push
+`main`; Comin refuses it.
+
+Local `nixctl` tools still exist for map, status, logs, and one-off applies on
+the machine. GitOps is how committed changes reach the running system after
+they land on `main`.
+
 ## Apply and validate
 
-Change this computer with `nixctl` after it is installed. Run `nixctl map`
-to see which modules are on, edit the repo, then `nixctl apply "what
-changed"`. `nixctl apply` builds the config, activates it as a test, and
-keeps it only if no new service is broken. It also commits the change
-locally. It does not push. Agent rules are in `nix-agent.md`. The short
-loader is `AGENTS.md`. `agent.md` points Cursor at those files.
+Run `nixctl map` to see which modules are on. For work that is not going
+through Git yet, `nixctl apply "what changed"` builds the config, activates it
+as a test, and keeps it only if no new service is broken. It may commit
+locally; it does not push. Agent rules are in `nix-agent.md`. The short loader
+is `AGENTS.md`. `agent.md` points Cursor at those files.
 
 nixctl is not on the running system until the next switch. Run this once
 from `/etc/nixos`:

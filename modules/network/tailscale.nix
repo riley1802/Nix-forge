@@ -10,9 +10,9 @@ let
   # One list, so the serve lines, the serve-off lines, and the status
   # check cannot drift. A route with `on = false` is one this machine
   # used to publish. tailscaled keeps it until `serve off`.
-  # 3010 was Homepage. 19999 was Netdata.
-  # 3000 homelable, 7575 homarr, 8081–8082 llama.cpp,
-  # 8084–8085 breeze-tts, 8087 kokoro, 8088 open-webui were retired with those modules.
+  # Retired serve ports: 3010 Homepage, 19999 Netdata, 3000 homelab (old
+  # service; label was homelable), 7575 homarr, 8081–8082 llama.cpp,
+  # 8084–8085 breeze-tts, 8087 kokoro, 8088 open-webui — modules removed.
   routes = [
     {
       port = 2283;
@@ -70,11 +70,10 @@ in
   config = lib.mkIf cfg.enable {
     services.tailscale.enable = true;
 
-    # One writer for every Tailscale HTTPS route. Separate services used to
-    # call `tailscale serve` at the same time, and each call reads and writes
-    # one config, so a boot can drop a route. A failed one-shot also stayed
-    # failed. tailscaled restores the last good config from its state file;
-    # this rewrites that config once the node is actually connected.
+    # Concurrent `tailscale serve` calls raced on one config and dropped routes
+    # at boot; a failed oneshot stayed failed. tailscaled restores the last
+    # good serve config from its state file; this oneshot waits until the node
+    # is up, applies active routes, and runs serve off for retired ports.
     # https://tailscale.com/kb/1242/tailscale-serve
     systemd.services.tailscale-serve = {
       description = "Tailscale HTTPS for local services";

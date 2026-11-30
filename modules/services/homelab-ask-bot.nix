@@ -1,16 +1,4 @@
-# homelab-ask-bot: Riley's Discord DM helper for the "Ask My Homelab" n8n
-# workflow. It connects out to Discord (no open port, no Funnel), forwards
-# DMs from one Discord user to n8n's webhook on loopback, and replies with
-# n8n's answer. Source and build: packages/homelab-ask-bot (Rust, twilight).
-#
-# Secrets stay out of this repo. Three files in ~/.config/homelab-ask-bot/,
-# mode 600, one value each:
-#   discord-token     the bot token from the Discord Developer Portal
-#   allowed-user-id   Riley's own Discord user ID (only DMs from it are answered)
-#   ask-key           the shared key n8n's webhook checks (X-Ask-Key header)
-# systemd reads them with LoadCredential before the sandbox starts, so the
-# service itself never sees the home folder.
-# https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#Credentials
+# Discord DM helper for Ask My Homelab: outbound Discord, n8n loopback webhook, packages/homelab-ask-bot.
 {
   config,
   lib,
@@ -22,6 +10,18 @@ let
   credDir = "/home/${config.my.user}/.config/homelab-ask-bot";
 in
 {
+  # Connects out to Discord (no open port, no Funnel), forwards DMs from one
+  # Discord user to n8n's webhook on loopback, and replies with n8n's answer.
+  # Source and build: packages/homelab-ask-bot (Rust, twilight).
+  #
+  # Secrets stay out of this repo. Three files in ~/.config/homelab-ask-bot/,
+  # mode 600, one value each:
+  #   discord-token     the bot token from the Discord Developer Portal
+  #   allowed-user-id   Riley's own Discord user ID (only DMs from it are answered)
+  #   ask-key           the shared key n8n's webhook checks (X-Ask-Key header)
+  # systemd reads them with LoadCredential before the sandbox starts, so the
+  # service itself never sees the home folder.
+  # https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#Credentials
   options.my.services.homelab-ask-bot.enable =
     lib.mkEnableOption "Discord DM helper for the Ask My Homelab n8n workflow";
 

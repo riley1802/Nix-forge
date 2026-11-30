@@ -12,7 +12,8 @@ in
   config = lib.mkIf cfg.enable {
     # Encrypted DNS: a local forwarder on 127.0.0.1 that sends lookups
     # out over TLS (port 853), because plain DNS is blocked for VPN sites.
-    # Tailscale DNS stays off so it does not replace this forwarder. The
+    # Tailscale DNS stays off in the admin console so it does not replace
+    # this forwarder (see nix-agent.md; not set in tailscale.nix). The
     # tailnet zone is the exception: MagicDNS at 100.100.100.100 answers
     # names under that zone, which 1.1.1.1 does not know. The zone is
     # my.tailnetHost without the first label.
@@ -31,10 +32,10 @@ in
     };
     networking.nameservers = [ "127.0.0.1" ];
     networking.networkmanager.dns = "none";
-    # This process is the resolver. The module orders it after
-    # nss-lookup.target, which is the target other services wait on.
-    # Unbound starts before that target instead. NetworkManager's online
-    # check also needs a resolver, and it runs before network-online.
+    # This process is the resolver: dnsproxy is ordered before
+    # nss-lookup.target so units that wait on it see 127.0.0.1.
+    # NetworkManager's online check also needs a resolver; it runs before
+    # network-online.
     systemd.services.dnsproxy = {
       after = lib.mkForce [ "network.target" ];
       before = [

@@ -169,7 +169,7 @@ This is where most of the work happens, so it gets its own rules.
 - **No multi-OS tables or "on Mac/Windows…" asides** unless he explicitly asks.
 - **Match the machine:**
   - **Laptop ("Minty"):** Lenovo Legion 5 Pro running **Linux Mint 22.3 Cinnamon**, so apt and Debian/Ubuntu commands.
-  - **Desktop:** **NixOS 26.05** with flakes, **nixctl**, and a git-tracked config at `/etc/nixos` (repo `riley1802/Nixos-config`). Do things the Nix way: declarative config, not imperative installs.
+  - **Desktop:** **NixOS 26.05** with flakes, **nixctl**, and a git-tracked config at `/etc/nixos` (repo `riley1802/Nix-forge`). Changes deploy via `staging` → CI → fast-forward `main` → Comin. Do things the Nix way: declarative config, not imperative installs.
   - **Raspberry Pi 4B:** Raspberry Pi OS, running Pi-hole and Tailscale.
   - **Phone:** Samsung Galaxy Z Fold 7 (12 GB RAM, not rooted, and he won't root it).
 - These setups change, so if something seems off, check which machine he's on.

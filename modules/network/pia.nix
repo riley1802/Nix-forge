@@ -1,4 +1,4 @@
-# PIA WireGuard split tunnel for qBittorrent and Prowlarr.
+# PIA WireGuard VPN for the torrent stack: tunnel, split DNS, port-forward.
 {
   config,
   pkgs,
@@ -12,7 +12,7 @@ let
   piaServers = ../../pia/pia-servers.json;
   # vancouver438 is still tried first (the first Vancouver server was much slower).
   # A dead server falls through to the other Canadian port-forward regions.
-  # iptables --path. The directory check prefixes /sys/fs/cgroup/.
+  # Cgroup paths omit /sys/fs/cgroup/; nftables/iptables add that prefix.
   prowlarrCgroupPath = "system.slice/prowlarr.service";
   piaDnsCgroupPath = "system.slice/pia-dns.service";
 
@@ -837,9 +837,11 @@ in
     # own HTTP requests (RSS, .torrent URLs), which do not use that binding.
     # after pia-client-refresh: that oneshot restarts this service when pia
     # already existed, then this start records the new interface index.
-    # RestrictNetworkInterfaces resolves names once, at start. tailscale0
-    # has to exist by then or the WebUI is unreachable on the tailnet until
-    # the process is restarted.
+    # RestrictNetworkInterfaces resolves lo/pia/tailscale0 once at start.
+    # tailscale0 must exist then or the WebUI is tailnet-only until restart;
+    # pia must exist or systemd omits it for the process lifetime (see
+    # prowlarr below). pia-client-refresh restarts when the tunnel iface
+    # changes.
     # mkAfter keeps these after the media-directory dependency. The unit
     # file lists that one first, then the tunnel.
     systemd.services.qbittorrent = {
@@ -895,10 +897,7 @@ in
     # interface instead (tunnel down, startup before the mark, IPv6) is
     # dropped. Loopback reaches the other apps and DNS; tailscale0 serves the
     # web pages to the tailnet.
-    # RestrictNetworkInterfaces resolves interface names once, at start. If pia
-    # does not exist yet, systemd omits it for the life of the process, so
-    # this unit waits until the tunnel service has created the interface.
-    # pia-client-refresh restarts the process when that interface is replaced.
+    # RestrictNetworkInterfaces: same once-at-start rules as qbittorrent above.
     systemd.services.prowlarr = {
       wants = [
         "prowlarr-vpn-route.service"

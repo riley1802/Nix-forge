@@ -300,13 +300,13 @@ Taken from the saved Cursor chats on this computer, 2026-06-29 through 2026-11-0
   **Resolved:** A Nix package with those libraries on the loader path. **Historical:** the Flashforge module was later removed; Orca-Flashforge user profiles were kept. (2026-09-07, 5ac622da; 2026-09-26, d3d0c0e0)
 
 - **Wrong:** GitNexus indexed the repo as `Nixos-config` while the tools looked up `nixos` (the directory name).
-  **Resolved:** `gitnexus analyze --index-only --name nixos`. (2026-08-09, 1623b5f1)
+  **Resolved:** `gitnexus analyze --index-only --name nixos`. (2026-08-09, 1623b5f1) The repo is now `riley1802/Nix-forge`.
 
 - **Wrong:** A shell script on NixOS called bare `nft` or `jq` and failed.
   **Resolved:** Use `/run/current-system/sw/bin` or `nix shell`. The agent environment does not have a normal user PATH. (2026-09-24, a34bc072)
 
 - **Wrong:** `git commit` / `git push` happened when Riley had not asked, and a push went out from a feature branch that was not `main`.
-  **Resolved:** Commit when asked. For this host, `main` is the branch that matches the machine. `nixctl apply` is the exception: it commits locally and does not push. (2026-09-26, d3d0c0e0)
+  **Resolved:** Commit when asked. Push only when Riley asks. `nixctl apply` may commit locally and does not push. Deployed config now follows GitOps: commit and push `staging`, CI on the `nix-forge` runner lints and builds, `promote` fast-forwards `main`, and Comin switches this host within about 60 seconds. Undo with `git revert` on `staging`, not force-push on `main`. (2026-09-26, d3d0c0e0; updated for Nix-forge GitOps)
 
 ## Removed on purpose
 

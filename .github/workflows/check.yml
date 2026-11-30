@@ -4,6 +4,7 @@
 # if green, this workflow fast-forwards main to that exact commit ->
 # Comin on the desktop sees the new main commit and switches to it.
 # Never push to main by hand. A push that is not a fast-forward is refused.
+# pull_request and workflow_dispatch run lint and build only (no promote).
 #
 # Runs on the self-hosted runner on the desktop (label nix-forge), which
 # reuses the desktop's /nix/store. Nix is already installed there, so there

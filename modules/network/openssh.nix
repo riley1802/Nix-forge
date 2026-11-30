@@ -7,7 +7,7 @@ in
   options.my.network.openssh.enable = lib.mkEnableOption "OpenSSH on the tailnet";
 
   config = lib.mkIf cfg.enable {
-    # OpenSSH is reachable from the tailnet only.
+    # openFirewall stays false; port 22 is allowed only on tailscale0 below.
     services.openssh = {
       enable = true;
       openFirewall = false;

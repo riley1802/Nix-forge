@@ -1,4 +1,4 @@
-# Packages that replace the nixos-26.05 versions.
+# Local packages/ plus selected nixpkgs-unstable overrides (not only 26.05 replacements).
 { inputs, lib, ... }:
 let
   unstable = import inputs.nixpkgs-unstable {

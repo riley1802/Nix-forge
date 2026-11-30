@@ -36,7 +36,7 @@ in
       options = [
         "nosuid"
         "nodev"
-        "uid=1000" # rileyt
+        "uid=1000" # ntfs-3g requires the primary user's numeric UID for file ownership
         "gid=100"
         "dmask=077"
         "fmask=177"

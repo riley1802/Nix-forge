@@ -1,5 +1,5 @@
 # Google Antigravity CLI (agy).
-# shortcut: version/url/hash pinned to manifest, bump when build hash fails — https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json
+# Vendor binary tarball; version, URL, and hash are pinned in this expression.
 {
   lib,
   stdenv,

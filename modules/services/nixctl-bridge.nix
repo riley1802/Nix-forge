@@ -1,6 +1,4 @@
-# Loopback command bridge for the Discord operator. Callers must send header
-# X-Nixctl-Token matching /var/lib/nixctl-bridge/token (mode 0600). Read-only
-# commands run immediately. Saved commands run immediately. Anything else needs Discord.
+# Loopback command bridge for the Discord operator (loopback port 8094).
 {
   config,
   lib,
@@ -627,6 +625,9 @@ in
     lib.mkEnableOption "Loopback command bridge for the Discord operator.";
 
   config = lib.mkIf cfg.enable {
+    # Callers must send header X-Nixctl-Token matching
+    # /var/lib/nixctl-bridge/token (mode 0600). Read-only commands run
+    # immediately. Saved commands run immediately. Anything else needs Discord.
     systemd.services.nixctl-bridge = {
       description = "Loopback command bridge for the Discord operator";
       wantedBy = [ "multi-user.target" ];
@@ -642,8 +643,8 @@ in
         StateDirectory = "nixctl-bridge";
         StateDirectoryMode = "0700";
         # User= already sets HOME from the account. Set it explicitly so
-        # nixctl's state directory stays under /home/rileyt. There is no
-        # systemd Home= key.
+        # nixctl's state directory stays under the home directory for
+        # config.my.user. There is no systemd Home= key.
         Environment = [
           "HOME=/home/${config.my.user}"
           "PATH=/run/current-system/sw/bin"
