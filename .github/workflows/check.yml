@@ -1,16 +1,20 @@
-# DRAFT for riley1802/Nix-forge. Branches: staging (tested) -> main (deployed by Comin).
+# riley1802/Nix-forge check. Branches: staging (tested) -> main (deployed by Comin).
 #
-# Flow: push to the testing branch -> lint + full build -> if green, this
-# workflow fast-forwards main to that exact commit -> Comin on the desktop
-# sees the new main commit and switches to it.
+# Flow: push to staging -> lint + full build on the desktop's own runner ->
+# if green, this workflow fast-forwards main to that exact commit ->
+# Comin on the desktop sees the new main commit and switches to it.
 # Never push to main by hand. A push that is not a fast-forward is refused.
+#
+# Runs on the self-hosted runner on the desktop (label nix-forge), which
+# reuses the desktop's /nix/store. Nix is already installed there, so there
+# is no install step and no disk-clearing step.
 name: check
 
 on:
   push:
     branches:
-      - staging   # must NOT be testing-<hostname>
-      - main      # re-checks what Comin deploys
+      - staging
+      - main # only pushes made by hand; the promote push doesn't start a run
   pull_request:
   workflow_dispatch:
 
@@ -23,10 +27,10 @@ concurrency:
 
 jobs:
   lint:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, nix-forge]
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - uses: cachix/install-nix-action@v32
       - name: Format check (nixfmt)
         run: git ls-files -z '*.nix' | xargs -0 nix run --inputs-from . nixpkgs#nixfmt -- --check
       - name: Lint (statix)
@@ -36,17 +40,10 @@ jobs:
 
   build:
     needs: lint
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, nix-forge]
     timeout-minutes: 300
     steps:
-      # The desktop's system closure is ~27 GiB; a stock runner can't hold it.
-      # This must run before Nix is installed. Frees ~75 GiB for /nix.
-      - uses: wimpysworld/nothing-but-nix@v9
-        with:
-          hatchet-protocol: cleave
-          witness-carnage: true
       - uses: actions/checkout@v7
-      - uses: cachix/install-nix-action@v32
       - name: Flake check (evaluates every output)
         run: nix flake check --show-trace
       - name: Build the desktop system (no switch)
@@ -57,7 +54,8 @@ jobs:
   promote:
     needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/staging'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, nix-forge]
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
