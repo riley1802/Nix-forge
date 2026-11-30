@@ -116,6 +116,7 @@ in
       Defaults:${config.my.user} env_keep += "GST_PLUGIN_SYSTEM_PATH_1_0"
     '';
 
+    # TODO(nix-forge): change OnlyShowIn=KDE to Cinnamon or remove it — this desktop runs Cinnamon, so it never autostarts
     environment.etc."xdg/autostart/rustdesk.desktop".text = ''
       [Desktop Entry]
       Type=Application

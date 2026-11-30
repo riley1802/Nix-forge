@@ -16,6 +16,7 @@ on:
     branches:
       - staging
       - main # only pushes made by hand; the promote push doesn't start a run
+  # TODO(nix-forge): add a branch filter (e.g. branches: [staging]) — right now any PR runs on the self-hosted desktop runner
   pull_request:
   workflow_dispatch:
 

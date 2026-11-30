@@ -68,6 +68,7 @@ in
   options.my.network.tailscale.enable = lib.mkEnableOption "Tailscale";
 
   config = lib.mkIf cfg.enable {
+    # TODO(nix-forge): set --accept-dns=false (e.g. in extraUpFlags) — dnsproxy assumes Tailscale DNS is off, but nothing sets that
     services.tailscale.enable = true;
 
     # Concurrent `tailscale serve` calls raced on one config and dropped routes

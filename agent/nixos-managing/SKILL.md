@@ -1,5 +1,6 @@
 ---
 name: "nixos-managing"
+# TODO(nix-forge): update or remove Hermes references — Hermes was removed
 description: "Manage this NixOS computer (config in /etc/nixos) with the nixctl command. Use for any NixOS task, even small ones: install or remove a program, turn a service on or off, change a setting, fix a failed rebuild or broken service, update, free disk space, speed things up, roll back, reorganize the config into strict modules, or set up nixctl. Use it in Cursor whenever the user edits /etc/nixos or asks to change this machine. Small local models (LFM3 1.7B in Pi or Hermes) can follow Part 1."
 ---
 
@@ -377,6 +378,7 @@ Measure first, change one thing, then measure again. Don't add tweaks you can't 
 
 ## R6 Small models and harnesses
 
+<!-- # TODO(nix-forge): update or remove Hermes references in R6 — Hermes was removed -->
 **Install for Pi and Hermes.** Small models should get Part 1 only (about 2.5k tokens). Part 2 would just dilute their attention:
 
 ```bash

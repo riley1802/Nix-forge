@@ -13,6 +13,7 @@ in
       nvidia = {
         open = false;
         modesetting.enable = true;
+        # TODO(nix-forge): review powerManagement and videoAcceleration — both are off; decide on purpose
         powerManagement.enable = false;
         videoAcceleration = false;
         package = config.boot.kernelPackages.nvidiaPackages.stable;

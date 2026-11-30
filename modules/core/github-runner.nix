@@ -9,6 +9,7 @@
     url = "https://github.com/riley1802/Nix-forge";
     tokenFile = "/var/lib/github-runner-auth/token";
     name = "nixos";
+    # TODO(nix-forge): decide whether replace = true is wanted — this overwrites any runner named "nixos" on re-register
     replace = true;
     extraLabels = [ "nix-forge" ];
     # The lint step pipes file lists through xargs.

@@ -142,6 +142,7 @@ in
       {
         # Same mount dependency for every app that reads /vault/media.
         # A second definition, because this file already sets systemd.services.* above.
+        # TODO(nix-forge): add cleanuparr to this list — it's missing, so a fresh boot could start cleanuparr before its folders exist
         systemd.services =
           lib.genAttrs
             [

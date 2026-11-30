@@ -53,6 +53,7 @@ in
           in
           {
             inherit version;
+            # TODO(nix-forge): bump Cursor AppImage version manually as needed — this package is hard-pinned
             src = unstable.appimageTools.extract {
               pname = "cursor";
               inherit version;
