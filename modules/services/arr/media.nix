@@ -142,16 +142,18 @@ in
       {
         # Same mount dependency for every app that reads /vault/media.
         # A second definition, because this file already sets systemd.services.* above.
+        # Only for apps that are on: a switched-off app must not leave a unit
+        # behind with no ExecStart, or a switch tries to start it and fails.
         systemd.services =
           lib.genAttrs
-            [
+            (lib.filter (name: config.my.services.arr.${name}.enable) [
               "qbittorrent"
               "sonarr"
               "radarr"
               "lidarr"
               "jellyfin"
               "bazarr"
-            ]
+            ])
             (_: {
               wants = [ "media-directories.service" ];
               after = [ "media-directories.service" ];
