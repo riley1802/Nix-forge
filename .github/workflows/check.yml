@@ -4,7 +4,9 @@
 # if green, this workflow fast-forwards main to that exact commit ->
 # Comin on the desktop sees the new main commit and switches to it.
 # Never push to main by hand. A push that is not a fast-forward is refused.
-# pull_request and workflow_dispatch run lint and build only (no promote).
+# pull_request (only PRs into staging) and workflow_dispatch run lint and
+# build only (no promote). The filter keeps PRs aimed at any other branch off
+# the desktop's runner.
 #
 # Runs on the self-hosted runner on the desktop (label nix-forge), which
 # reuses the desktop's /nix/store. Nix is already installed there, so there
@@ -16,8 +18,9 @@ on:
     branches:
       - staging
       - main # only pushes made by hand; the promote push doesn't start a run
-  # TODO(nix-forge): add a branch filter (e.g. branches: [staging]) — right now any PR runs on the self-hosted desktop runner
   pull_request:
+    branches:
+      - staging
   workflow_dispatch:
 
 permissions:
