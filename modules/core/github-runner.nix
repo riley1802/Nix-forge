@@ -13,11 +13,13 @@
     replace = true;
     extraLabels = [ "nix-forge" ];
     # The lint step pipes file lists through xargs; curl and awk let test
-    # jobs check local service health without a nix shell.
+    # jobs check local service health without a nix shell; file identifies
+    # downloaded test inputs.
     extraPackages = [
       pkgs.findutils
       pkgs.curl
       pkgs.gawk
+      pkgs.file
     ];
     # GPU access for one-off model tests on this machine (Riley's OK, Dec 1).
     # The module's default sandbox hides /dev and runs in a user namespace,
