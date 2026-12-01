@@ -25,6 +25,7 @@ in
     #   shows   Sonarr, after an episode is imported
     #   music   Lidarr, after a release is imported
     #   uptime  Uptime Kuma, when a monitor changes state
+    #   deploy  the desktop's deploy report, only when a deploy fails
     #
     # Messages stay cached for 24 hours, so a phone that was offline overnight
     # still receives them. iOS cannot keep its own background connection, so
@@ -65,12 +66,18 @@ in
       };
     };
 
-    # Secrets are decrypted by activation before systemd starts services.
-    # /run is empty after a shutdown; the next boot fills it again.
-    # Start again if the process dies while the machine is coming up.
-    systemd.services.ntfy-sh.serviceConfig = {
-      Restart = "on-failure";
-      RestartSec = "5s";
+    systemd.services.ntfy-sh = {
+      # The users, tokens and topic access list come from ntfy-auth and are
+      # only read at start. Restart ntfy when that secret changes so an edit
+      # to it takes effect on the next deploy.
+      restartTriggers = [ config.age.secrets.ntfy-auth.file ];
+      # Secrets are decrypted by activation before systemd starts services.
+      # /run is empty after a shutdown; the next boot fills it again.
+      # Start again if the process dies while the machine is coming up.
+      serviceConfig = {
+        Restart = "on-failure";
+        RestartSec = "5s";
+      };
     };
 
     networking.firewall.interfaces.tailscale0.allowedTCPPorts = [

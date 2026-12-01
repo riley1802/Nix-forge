@@ -11,6 +11,13 @@
 # Runs on the self-hosted runner on the desktop (label nix-forge), which
 # reuses the desktop's /nix/store. Nix is already installed there, so there
 # is no install step and no disk-clearing step.
+#
+# Deploy watchdog: after main moves, the desktop posts the commit status
+# "deploy/desktop" once Comin has switched (modules/core/deploy-report.nix).
+# The watchdog job waits for it on a GitHub-hosted runner, so it still works
+# when the desktop is down. No report within 10 minutes counts as a failure.
+# A commit that doesn't change the system is marked green straight away,
+# because Comin skips it and no report comes.
 name: check
 
 on:
@@ -47,6 +54,8 @@ jobs:
     needs: lint
     runs-on: [self-hosted, nix-forge]
     timeout-minutes: 300
+    outputs:
+      system_changed: ${{ steps.compare.outputs.system_changed }}
     steps:
       - uses: actions/checkout@v7
       - name: Flake check (evaluates every output)
@@ -55,6 +64,37 @@ jobs:
         run: >
           nix build --print-build-logs --no-link
           .#nixosConfigurations.nixos.config.system.build.toplevel
+      # Compares this commit's system with the one Comin last deployed: main
+      # before this push (staging), or main before a hand push (main). Both
+      # are evaluated the same way, from a plain copy of each commit.
+      - name: Compare with the deployed system
+        id: compare
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then base="$BEFORE"; else base=main; fi
+          if ! git fetch --quiet --depth=1 origin "$base"; then
+            echo "system_changed=true" >> "$GITHUB_OUTPUT"
+            echo "No earlier main commit to compare with; counting it as a change."
+            exit 0
+          fi
+          base_sha="$(git rev-parse FETCH_HEAD)"
+          toplevel() {
+            dir="$(mktemp -d)"
+            git archive "$1" | tar -x -C "$dir"
+            nix eval --raw "path:$dir#nixosConfigurations.nixos.config.system.build.toplevel.outPath"
+            rm -rf "$dir"
+          }
+          new="$(toplevel "$GITHUB_SHA")"
+          old="$(toplevel "$base_sha")"
+          echo "this commit: $new"
+          echo "deployed ($base_sha): $old"
+          if [ "$new" = "$old" ]; then
+            echo "system_changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "system_changed=true" >> "$GITHUB_OUTPUT"
+          fi
 
   promote:
     needs: build
@@ -69,3 +109,43 @@ jobs:
           fetch-depth: 0
       - name: Fast-forward main to the commit that passed
         run: git push origin "${GITHUB_SHA}:refs/heads/main"
+
+  watchdog:
+    needs: [build, promote]
+    # Runs after a promote, and after a hand push to main.
+    if: >-
+      always() && github.event_name == 'push' && needs.build.result == 'success' &&
+      (needs.promote.result == 'success' || github.ref == 'refs/heads/main')
+    # GitHub-hosted, so it reports even when the desktop is down.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      statuses: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SYSTEM_CHANGED: ${{ needs.build.outputs.system_changed }}
+    steps:
+      - name: Wait for the desktop's deploy report
+        run: |
+          api="repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}"
+          post() {
+            gh api -X POST "$api" -f state="$1" -f context=deploy/desktop -f description="$2" > /dev/null
+          }
+          if [ "$SYSTEM_CHANGED" = "false" ]; then
+            post success "No system change; Comin skips this commit"
+            echo "No system change; marked green."
+            exit 0
+          fi
+          # 30 checks, 20 s apart: 10 minutes.
+          for _ in $(seq 1 30); do
+            state="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/statuses" \
+              --jq '[.[] | select(.context == "deploy/desktop")][0] | "\(.state) \(.description)"')"
+            case "$state" in
+              success*) echo "Desktop reported: $state"; exit 0 ;;
+              failure* | error*) echo "Desktop reported: $state"; exit 1 ;;
+            esac
+            sleep 20
+          done
+          post failure "No deploy report from the desktop within 10 minutes"
+          echo "No deploy report within 10 minutes; marked failed."
+          exit 1
