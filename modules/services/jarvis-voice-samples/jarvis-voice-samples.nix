@@ -232,12 +232,20 @@ in
       };
     };
 
-    # Starts the job a minute after the deploy, so the deploy itself does
-    # not wait for it.
-    systemd.timers.jarvis-voice-samples = {
-      description = "Start the one-off Jarvis voice samples, run ${runId}";
-      wantedBy = [ "timers.target" ];
-      timerConfig.OnActiveSec = "1min";
+    # Started by the deploy that changes runId. This small unit only queues
+    # the job (--no-block), so the deploy does not wait the half hour the
+    # job takes. A changed timer was not started again on the second run,
+    # so this replaced it.
+    systemd.services.jarvis-voice-samples-start = {
+      description = "Queue the one-off Jarvis voice samples, run ${runId}";
+      after = [ "network-online.target" ];
+      wants = [ "network-online.target" ];
+      wantedBy = [ "multi-user.target" ];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStart = "${pkgs.systemd}/bin/systemctl start --no-block jarvis-voice-samples.service";
+      };
     };
   };
 }

@@ -450,8 +450,8 @@ own share, Nemotron on the 3050 included).
 
 ## Jarvis voice samples (services/jarvis-voice-samples)
 
-A one-off job, not a voice service. About a minute after the deploy, unit
-`jarvis-voice-samples` makes the same short script with three setups, one at
+A one-off job, not a voice service. Right after the deploy that sets a new
+`runId`, unit `jarvis-voice-samples` makes the same short script with three setups, one at
 a time, then stops:
 
 1. Qwen3-TTS 1.7B VoiceDesign on the GTX 1660 SUPER, with a voice made from

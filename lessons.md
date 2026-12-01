@@ -353,4 +353,4 @@ These were installed, broke or got in the way, and Riley had them taken out. Do 
   **Resolved:** One tree at `/etc/nixos/agent/nixos-managing`, with symlinks into Cursor's skill folders, so the copies cannot drift. (2026-11-03, c6e1a544)
 
 - **Wrong:** Chatterbox Turbo in a fresh uv venv died with "'NoneType' object is not callable". resemble-perth imports `pkg_resources`, which setuptools 81+ no longer ships, and it hides that ImportError.
-  **Resolved:** Pin `setuptools==80.9.0` beside it (`services/jarvis-voice-samples`). GitHub artifact downloads are also unreachable from Claude's workspace, so that job's workflow prints its small files as base64 in the log. (2026-12-01)
+  **Resolved:** Pin `setuptools==80.9.0` beside it (`services/jarvis-voice-samples`). GitHub artifact downloads are also unreachable from Claude's workspace, so that job's workflow prints its small files as base64 in the log. A changed `OnActiveSec` timer was not started again by the next deploy; a small `wantedBy = multi-user.target` oneshot that runs `systemctl start --no-block` does start the job on each deploy that changes it. (2026-12-01)
