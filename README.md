@@ -30,7 +30,7 @@ modules/services/arr/             Sonarr, Radarr, Lidarr, Bazarr, Prowlarr, Seer
                                   and the shared media directories
 modules/services/                 Immich, n8n, ntfy, Uptime Kuma, Docker, Spark,
                                   nixctl-bridge, homelab-ask-bot, status-pages,
-                                  nemotron-speech, fluid-speech, d1,
+                                  nemotron-speech, fluid-speech,
                                   message-router, jarvis-voice-samples (one-off)
 modules/services/homelab-ask-bot.nix
 modules/services/status-pages.nix
@@ -119,7 +119,8 @@ The workstation uses:
 - unfree packages and redistributable firmware
 - the proprietary stable NVIDIA driver with modesetting
 - two NVIDIA GPUs, 6 GiB each. The RTX 3050 is the display card. The GTX
-  1660 SUPER is for the d1-2B decision model (Spark is off since Dec 1, 2026).
+  1660 SUPER is free for one-off GPU jobs (Spark is off and d1-2B removed,
+  both Dec 1, 2026).
 - KDE Plasma 6 on Wayland with SDDM. KWin is pinned to the RTX 3050 through
   `/run/display-gpu`, because `KWIN_DRM_DEVICES` is split on `:` and the PCI
   path contains colons. Plasma (X11) stays in the SDDM menu. Cinnamon remains
@@ -347,7 +348,7 @@ and leave open registration disabled.
 
 Machine learning for faces and search runs on CPU. The module default
 is one worker. The RTX 3050 is left to the desktop. The GTX 1660 SUPER
-is for the d1-2B decision model.
+is kept for GPU model jobs.
 
 On the phone:
 
@@ -384,8 +385,7 @@ URL stays on loopback HTTP because Spotify only allows that for
 
 ## Spark (services/spark)
 
-Off since Dec 1, 2026 (Riley): it filled the GTX 1660 SUPER, which now goes
-to the d1-2B decision model. Pi is off with it, because Pi only talks to
+Off since Dec 1, 2026 (Riley): it filled the GTX 1660 SUPER. Pi is off with it, because Pi only talks to
 Spark. Nothing is deleted; turning `my.services.spark.enable` and
 `my.apps.pi.enable` back on restores both.
 
@@ -424,30 +424,6 @@ port 8090. It is in the config but off: turning it on needs its GPU
 (`my.services.fluid-speech.gpu` and `gpuName`) and VRAM cap (`capMiB`), and
 the model hash, which the first build prints.
 
-## d1-2B decision model (services/d1)
-
-Liquid d1-2B (Q8_0, 1.85 GB) answers typed questions about a state (yes or
-no, one of several choices, a score) in one forward pass, without writing
-text. It is the step that decides whether a message needs Flint on Minty or
-the phone's own model can answer. It runs always on the GTX 1660 SUPER, in
-upstream llama.cpp v0.8.0 (`packages/llama-cpp-upstream.nix`; Spark's fork is
-older), unit `d1`, on <http://127.0.0.1:8086> (loopback only, no key yet):
-
-```sh
-curl http://127.0.0.1:8086/v1/systemone -H 'Content-Type: application/json' -d '{
-  "state": "fix my failing NixOS build and open a PR",
-  "questions": {"route": {"type": "choice", "instructions": "Who should answer?",
-    "criteria": {"phone": "Quick chat and facts", "flint": "Code, tools, long tasks"}}}}'
-```
-
-`gpu-vram-guard` caps it at 4.5 GiB on that card. `d1-bench` runs once after
-each deploy that changes it: it times a routing decision on three messages
-(first call and median of five) and reads the card's VRAM, then logs the
-result (`journalctl -u d1-bench`) and posts it to GitHub as the status
-`bench/d1` on the deployed commit. Two more statuses show VRAM at that moment:
-`vram/cards` (used and total per card) and `vram/programs` (each GPU program's
-own share, Nemotron on the 3050 included).
-
 ## Message router (services/message-router)
 
 Decides, for each message to the voice assistant, whether the phone's own
@@ -477,18 +453,17 @@ all of it from the desktop.
 ## Jarvis voice samples (services/jarvis-voice-samples)
 
 A one-off job, not a voice service. Right after the deploy that sets a new
-`runId`, unit `jarvis-voice-samples` makes the same short script with three setups, one at
-a time, then stops:
+`runId`, unit `jarvis-voice-samples` makes the same short script with two
+models, one at a time, then stops:
 
 1. Qwen3-TTS 1.7B VoiceDesign on the GTX 1660 SUPER, with a voice made from
    a text description (a calm British AI butler, no real person's voice).
 2. Chatterbox Turbo on the GTX 1660 SUPER, using that clip as its voice.
-3. Chatterbox Turbo on the CPU only, to time it.
 
-GPU runs go through `packages/gpu-vram-guard.nix` on the 1660 SUPER by UUID;
-the RTX 3050 is never used. d1 stays on that card, so a model that does not
-fit beside it is refused (Qwen then runs on the CPU), and the job stops itself
-before d1's own free-VRAM floor is reached. Python packages are pinned in the module's
+Run `2026-12-01b` made both on the CPU (d1-2B was on the card then); its
+results stay in `out/2026-12-01b/` and are not made again. GPU runs go
+through `packages/gpu-vram-guard.nix` on the 1660 SUPER by UUID; the RTX
+3050 is never used. Python packages are pinned in the module's
 `*-requirements.txt` and installed into throwaway uv venvs; venvs and model
 weights are deleted at the end. Clips, timings (`.json`), what Nemotron
 Speech heard, and `log.txt` stay in `/var/lib/jarvis-voice-samples/out/<runId>/`.

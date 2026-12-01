@@ -21,7 +21,7 @@
   my.gaming.steam.enable = true;
   my.services.homelab-ask-bot.enable = true;
   my.services.nixctl-bridge.enable = true;
-  # Off by Riley, Dec 1: it filled the 1660 Super, which goes to the d1-2B decision model. Nothing deleted.
+  # Off by Riley, Dec 1: it filled the 1660 Super. Nothing deleted.
   my.services.spark.enable = false;
   my.services.status-pages.enable = true;
   my.apps.openlogi.enable = true; # OpenLogi: Logitech MX Master 4 support (https://openlogi.org)
@@ -50,11 +50,10 @@
   my.services.arr.radarr.enable = true; # Radarr: movie library automation
   my.services.arr.seerr.enable = true; # Seerr (Jellyseerr): request UI for Jellyfin + *arr
   my.services.arr.sonarr.enable = true; # Sonarr: TV library automation
-  my.services.d1.enable = true; # Liquid d1-2B: decision model on the GTX 1660 SUPER (decides phone model vs Flint)
   my.services.docker.enable = true; # Docker Engine for containers
   # Off until Riley picks its GPU and VRAM cap (see modules/services/fluid-speech.nix).
   my.services.fluid-speech.enable = false; # Fluid Speech Pro: accurate speech-to-text for files, on demand
-  my.services.jarvis-voice-samples.enable = true; # One-off Jarvis voice samples (Qwen3-TTS, Chatterbox Turbo) on the GTX 1660 SUPER; runs once, nothing stays running
+  my.services.jarvis-voice-samples.enable = true; # One-off Jarvis voice samples (Qwen3-TTS, Chatterbox Turbo) on the GTX 1660 SUPER; runs once per runId, nothing stays running
   my.services.immich.enable = true; # Immich: self-hosted photo/video backup and gallery
   my.services.n8n.enable = true; # n8n: workflow automation editor on port 5678
   my.services.message-router.enable = true; # Message router: SetFit classifier on the CPU that sends each message to the phone's model or Flint; retrains nightly

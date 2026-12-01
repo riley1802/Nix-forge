@@ -1,24 +1,21 @@
 # One-off voice samples for picking Jarvis's voice. Not a voice service.
 #
 # Riley asked (Dec 1 2026) for samples made on this desktop's GPU of
-# Qwen3-TTS VoiceDesign and Chatterbox Turbo, plus Chatterbox Turbo on the
-# CPU alone, with speed numbers. This module runs that job once after the
-# deploy, then nothing stays running:
+# Qwen3-TTS VoiceDesign and Chatterbox Turbo, with speed numbers. This
+# module runs that job once after the deploy, then nothing stays running:
 #   1. Qwen3-TTS 1.7B VoiceDesign on the GTX 1660 SUPER (float16; bfloat16
-#      if float16 breaks; CPU float32 as a last resort). The voice is made
-#      from a text description (sample.py QWEN_INSTRUCT), not cloned from
-#      anyone.
+#      if float16 breaks). The voice is made from a text description
+#      (sample.py QWEN_INSTRUCT), not cloned from anyone.
 #   2. Chatterbox Turbo on the GTX 1660 SUPER, using the Qwen clip as its
 #      voice reference so both engines are heard with the same voice.
-#   3. Chatterbox Turbo on the CPU only (no GPU), for its CPU speed.
 # One model at a time. GPU runs go through packages/gpu-vram-guard on the
 # 1660 SUPER only (by UUID), so the RTX 3050 that drives the display is
-# never touched. The guard refuses to start without enough free VRAM.
-# services/d1 stays on that card the whole time (it is always on), so a
-# model that does not fit beside it is refused and, for Qwen, made on the
-# CPU instead; log.txt shows what each program on the card was using.
-# The floor here (512 MiB free) is above d1's own (256 MiB), so if VRAM
-# runs short this job is stopped before d1 is.
+# never touched. The guard refuses to start without enough free VRAM;
+# log.txt shows what each program on the card was using first.
+# Run 2026-12-01b made both on the CPU, because d1-2B held 3 GB of the card
+# then (d1 is removed since). Those CPU results stay in out/2026-12-01b and
+# are not made again; if Qwen fails on the GPU, Chatterbox uses that run's
+# Qwen clip as its voice.
 #
 # Python packages come from PyPI into throwaway uv venvs, pinned in
 # qwen-requirements.txt and chatterbox-requirements.txt (wheels only).
@@ -26,9 +23,9 @@
 #
 # Results: /var/lib/jarvis-voice-samples/out/<runId>/ (world-readable, so
 # .github/workflows/voice-samples.yml can upload them as an artifact):
-#   <n>-<engine>-<device>.wav   the clip
-#   <n>-<engine>-<device>.json  timings, VRAM peak, errors (see sample.py)
-#   <n>-<engine>-<device>.mp3   a small copy that voice-samples.yml prints
+#   <n>-<engine>-1660.wav       the clip
+#   <n>-<engine>-1660.json      timings, VRAM peak, errors (see sample.py)
+#   <n>-<engine>-1660.mp3       a small copy that voice-samples.yml prints
 #   <n>-...transcript.txt       what Nemotron Speech heard (a check)
 #   log.txt, done
 # The job always exits 0; a failed sample shows in its .json and log.txt.
@@ -45,7 +42,9 @@
 let
   cfg = config.my.services.jarvis-voice-samples;
 
-  runId = "2026-12-01b";
+  runId = "2026-12-01c";
+  # The CPU run, kept for its Qwen clip.
+  cpuRunDir = "${stateDir}/out/2026-12-01b";
   stateDir = "/var/lib/jarvis-voice-samples";
   outDir = "${stateDir}/out/${runId}";
 
@@ -107,6 +106,8 @@ let
       }
 
       # gpu <cap MiB> <name> <sample.py args...>: one run on the 1660 SUPER.
+      # The card is about 5.6 GiB usable with nothing on it, so the caps
+      # plus the 256 MiB reserve must stay under that.
       gpu() {
         local cap="$1" name="$2"
         shift 2
@@ -115,19 +116,8 @@ let
         ${smi} --id=${gpuUuid} --query-compute-apps=pid,process_name,used_memory --format=csv || true
         local rc=0
         gpu-vram-guard --smi ${smi} --gpu ${gpuUuid} --expect 1660 \
-          --cap "$cap" --reserve 512 --floor 512 --label "$name" \
+          --cap "$cap" --reserve 256 --floor 256 --label "$name" \
           -- "$@" --device cuda --smi ${smi} --out "$out" --name "$name" || rc=$?
-        echo "== $name exit $rc"
-        return "$rc"
-      }
-
-      # cpu <name> <sample.py args...>: one run with no GPU at all.
-      cpu() {
-        local name="$1"
-        shift
-        echo "== $name on the CPU only"
-        local rc=0
-        CUDA_VISIBLE_DEVICES="" "$@" --device cpu --out "$out" --name "$name" || rc=$?
         echo "== $name exit $rc"
         return "$rc"
       }
@@ -139,28 +129,27 @@ let
       if venv qwen ${./qwen-requirements.txt}; then
         q=("$work/venv-qwen/bin/python" -I "$sample" --engine qwen)
         rc=0
-        gpu 5500 1-qwen3-tts-1660 "''${q[@]}" --dtype float16 || rc=$?
+        gpu 5100 1-qwen3-tts-1660 "''${q[@]}" --dtype float16 || rc=$?
         if (( rc == 1 )); then
-          rm -f "$out/1-qwen3-tts-1660.json"
-          gpu 5500 1-qwen3-tts-1660 "''${q[@]}" --dtype bfloat16 || rc=$?
+          mv "$out/1-qwen3-tts-1660.json" "$out/1-qwen3-tts-1660-float16-failed.json" || true
+          gpu 5100 1-qwen3-tts-1660 "''${q[@]}" --dtype bfloat16 || true
         fi
-        if (( rc != 0 )); then
-          cpu 1-qwen3-tts-cpu "''${q[@]}" --dtype float32 || true
-        fi
-        for f in "$out"/1-qwen3-tts-*.wav; do
-          if [[ -f "$f" ]]; then ref="$f"; fi
-        done
       else
         echo "!! qwen install failed"
       fi
+      for f in "$out/1-qwen3-tts-1660.wav" "${cpuRunDir}/1-qwen3-tts-cpu.wav"; do
+        if [[ -z "$ref" && -f "$f" ]]; then ref="$f"; fi
+      done
       rm -rf "$work/venv-qwen" "$work/hf"
 
-      # 2 and 3. Chatterbox Turbo, same script, Qwen's voice if there is one.
+      # 2. Chatterbox Turbo, same script, Qwen's voice if there is one.
       if venv chatterbox ${./chatterbox-requirements.txt}; then
         c=("$work/venv-chatterbox/bin/python" -I "$sample" --engine chatterbox --dtype float32)
-        if [[ -n "$ref" ]]; then c+=(--ref "$ref"); fi
-        gpu 2400 2-chatterbox-turbo-1660 "''${c[@]}" || true
-        cpu 3-chatterbox-turbo-cpu "''${c[@]}" || true
+        if [[ -n "$ref" ]]; then
+          echo "== Chatterbox voice reference: $ref"
+          c+=(--ref "$ref")
+        fi
+        gpu 4000 2-chatterbox-turbo-1660 "''${c[@]}" || true
       else
         echo "!! chatterbox install failed"
       fi
