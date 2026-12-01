@@ -1,7 +1,7 @@
-# One-off read-only probe: how much is the desktop writing to its SSDs, and
-# is NVIDIA logging part of it? Reads /proc, cgroup io.stat, file sizes,
-# nvidia-smi, the node exporter (127.0.0.1:9100) and the journal gateway
-# (127.0.0.1:19531). Changes nothing. Runs on pushes to this probe branch only.
+# One-off read-only probe on the desktop. Second pass: which programs keep
+# crashing (systemd-coredump). Reads the journal gateway (127.0.0.1:19531),
+# coredump file names and sizes, coredump.conf, and unit state. Changes and
+# deletes nothing. Runs on pushes to this probe branch only.
 name: ssd-writes-probe
 
 on:
@@ -17,82 +17,53 @@ permissions:
 jobs:
   probe:
     runs-on: [self-hosted, nix-forge]
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
-      - name: Probe
-        shell: nix shell nixpkgs#curl nixpkgs#jq nixpkgs#coreutils nixpkgs#gawk nixpkgs#util-linux nixpkgs#procps --command bash {0}
+      - name: Crashes
+        shell: nix shell nixpkgs#curl nixpkgs#jq nixpkgs#coreutils nixpkgs#gawk nixpkgs#findutils --command bash {0}
         run: |
           set -u
-          echo "== date / uptime"; date -u; cat /proc/uptime; uptime
-          echo "== disks"; lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS,MODEL 2>&1 | head -30
-          echo "== filesystems"; findmnt -t ext4,btrfs,xfs,vfat,f2fs,ntfs3,ntfs -o TARGET,SOURCE,FSTYPE,OPTIONS 2>&1
-          echo "== df"; df -h -x tmpfs -x devtmpfs -x efivarfs 2>&1
-
-          snap_disk() { awk '$3 ~ /^(nvme[0-9]+n[0-9]+|sd[a-z]+)$/ {print $3, $10}' /proc/diskstats; }
-          snap_cg() {
-            find /sys/fs/cgroup -name io.stat -maxdepth 4 2>/dev/null | while read -r f; do
-              w=$(awk '{for(i=1;i<=NF;i++) if($i ~ /^wbytes=/){split($i,a,"=");s+=a[2]}} END{print s+0}' "$f" 2>/dev/null)
-              echo "${f%/io.stat} $w"
-            done
-          }
-          echo "== written since boot per disk (GiB) and average per day"
-          up=$(cut -d' ' -f1 /proc/uptime)
-          snap_disk | awk -v up="$up" '{g=$2*512/2^30; printf "%-10s %8.1f GiB since boot  = %7.1f GiB/day\n", $1, g, g/(up/86400)}'
-
-          echo "== top cgroups by bytes written since they started (GiB)"
-          snap_cg | sort -k2 -n -r | head -25 | awk '{printf "%8.2f  %s\n", $2/2^30, $1}'
-
-          snap_disk > "$RUNNER_TEMP/d0"; snap_cg > "$RUNNER_TEMP/c0"; t0=$(date +%s)
-
-          echo "== nvidia-smi"
-          smi=/run/current-system/sw/bin/nvidia-smi
-          [ -x "$smi" ] || smi=$(command -v nvidia-smi || true)
-          if [ -n "$smi" ]; then "$smi" --query-gpu=index,name,driver_version,pstate,temperature.gpu,power.draw --format=csv 2>&1; "$smi" 2>&1 | tail -20; else echo "no nvidia-smi"; fi
-          echo "== loaded nvidia module params of interest"
-          for p in NVreg_ResmanDebugLevel NVreg_RmLogonRC NVreg_RegistryDwords; do
-            f=/sys/module/nvidia/parameters/$p; [ -r "$f" ] && echo "$p=$(cat "$f")"
-          done
-          cat /proc/driver/nvidia/version 2>&1
-          echo "== nvidia processes/services"; ps -eo pid,user,comm | grep -i -E "nvidia|Xorg|Xwayland|kwin" | head
-          systemctl list-units --no-pager --all 'nvidia*' 2>&1 | head
-
-          echo "== journald config"; cat /etc/systemd/journald.conf 2>&1 | grep -v '^#' | grep -v '^$'
-          ls /etc/systemd/journald.conf.d 2>/dev/null && cat /etc/systemd/journald.conf.d/* 2>/dev/null
-          echo "== log sizes"
-          du -sh /var/log 2>/dev/null; du -sh /var/log/* 2>/dev/null | sort -h | tail -10
-          ls -la /var/log/journal/*/ 2>/dev/null | tail -15
-          echo "== journal gateway /machine"
-          curl -sS --max-time 10 http://127.0.0.1:19531/machine; echo
+          date -u
+          echo "== coredump.conf"; grep -v '^#' /etc/systemd/coredump.conf 2>&1 | grep -v '^$'
+          ls /etc/systemd/coredump.conf.d 2>/dev/null && cat /etc/systemd/coredump.conf.d/* 2>/dev/null
+          echo "== kernel.core_pattern"; cat /proc/sys/kernel/core_pattern
+          echo "== dumps on disk (names hold exe, uid, boot, pid, time)"
+          du -sh /var/lib/systemd/coredump 2>&1
+          ls -la --time-style=+%FT%T /var/lib/systemd/coredump 2>&1 | tail -40
+          echo "-- count per program in the file names"
+          ls /var/lib/systemd/coredump 2>/dev/null | awk -F. '{print $2}' | sort | uniq -c | sort -rn | head -20
 
           j=http://127.0.0.1:19531/entries
-          echo "== this boot: journal entries, top writers by bytes of message"
-          curl -sS --max-time 300 -H 'Accept: application/json' "$j?boot" > "$RUNNER_TEMP/j.json" || echo "gateway fetch failed"
-          ls -la "$RUNNER_TEMP/j.json"
+          curl -sS --max-time 300 -H 'Accept: application/json' "$j?SYSLOG_IDENTIFIER=systemd-coredump" > "$RUNNER_TEMP/c.json" || echo "fetch failed"
+          echo "== coredump journal entries kept: $(wc -l < "$RUNNER_TEMP/c.json")"
           jq -s -r '
-            (map(.__REALTIME_TIMESTAMP|tonumber) | [min,max]) as $t
-            | "entries: \(length), span hours: \((($t[1]-$t[0])/3.6e9)*100|round/100), first: \($t[0]/1e6|todate), last: \($t[1]/1e6|todate)",
-              "-- top 15 sources (entries, KiB of MESSAGE text):",
-              ( group_by(.SYSLOG_IDENTIFIER // ._COMM // "?")
-                | map({k:(.[0].SYSLOG_IDENTIFIER // .[0]._COMM // "?"), n:length, b:(map(.MESSAGE|tostring|length)|add)})
-                | sort_by(-.n) | .[:15][] | "\(.n)\t\(.b/1024|floor) KiB\t\(.k)" ),
-              "-- NVIDIA-related lines (NVRM, Xid, nvidia, nouveau): \( map(select((.MESSAGE|tostring) | test("NVRM|Xid|nvidia|nouveau";"i"))) | length )",
-              "-- last 15 of them:",
-              ( map(select((.MESSAGE|tostring) | test("NVRM|Xid|nvidia|nouveau";"i"))) | .[-15:][] | "\(.__REALTIME_TIMESTAMP|tonumber/1e6|todate) \(.SYSLOG_IDENTIFIER // ._COMM // "?"): \(.MESSAGE|tostring|.[0:200])" ),
-              "-- last hour entries: \( ($t[1]-3.6e9) as $c | map(select((.__REALTIME_TIMESTAMP|tonumber) > $c)) | length )"
-          ' "$RUNNER_TEMP/j.json" 2>&1 | head -80
-          rm -f "$RUNNER_TEMP/j.json"
+            map(select(.COREDUMP_EXE != null or .COREDUMP_COMM != null)) as $c
+            | "crashes with details: \($c|length)",
+              "-- per program: count, first, last, signals, units",
+              ( $c | group_by(.COREDUMP_EXE // .COREDUMP_COMM)
+                | map({e:(.[0].COREDUMP_EXE // .[0].COREDUMP_COMM), n:length,
+                       f:(map(.__REALTIME_TIMESTAMP|tonumber)|min/1e6|todate),
+                       l:(map(.__REALTIME_TIMESTAMP|tonumber)|max/1e6|todate),
+                       s:(map(.COREDUMP_SIGNAL_NAME // .COREDUMP_SIGNAL // "?")|unique|join(",")),
+                       u:(map(.COREDUMP_UNIT // .COREDUMP_USER_UNIT // "?")|unique|join(","))})
+                | sort_by(-.n) | .[] | "\(.n)\t\(.f) .. \(.l)\t\(.s)\t\(.u)\t\(.e)" ),
+              "-- crashes per day",
+              ( $c | group_by(.__REALTIME_TIMESTAMP|tonumber/1e6|todate|.[0:10]) | .[] | "\(.[0].__REALTIME_TIMESTAMP|tonumber/1e6|todate|.[0:10]) \(length)" ),
+              "-- last 3 crash messages (first 25 lines each)",
+              ( $c | .[-3:][] | "### \(.__REALTIME_TIMESTAMP|tonumber/1e6|todate) \(.COREDUMP_EXE // .COREDUMP_COMM)\n\((.MESSAGE|tostring) | split("\n") | .[0:25] | join("\n"))" )
+          ' "$RUNNER_TEMP/c.json" 2>&1 | head -150
+          echo "-- coredump lines without crash details (e.g. too large, skipped):"
+          jq -r 'select(.COREDUMP_EXE == null and .COREDUMP_COMM == null) | "\(.__REALTIME_TIMESTAMP|tonumber/1e6|todate) \(.MESSAGE|tostring|.[0:200])"' "$RUNNER_TEMP/c.json" 2>/dev/null | tail -15
 
-          echo "== sampling writes for 10 minutes"
-          sleep 600
-          t1=$(date +%s); dt=$((t1-t0))
-          snap_disk > "$RUNNER_TEMP/d1"; snap_cg > "$RUNNER_TEMP/c1"
-          echo "-- per disk over ${dt}s, scaled to a day"
-          join "$RUNNER_TEMP/d0" "$RUNNER_TEMP/d1" | awk -v dt="$dt" '{m=($3-$2)*512/2^20; printf "%-10s %8.1f MiB in window = %7.2f GiB/day\n", $1, m, m/1024*86400/dt}'
-          echo "-- top cgroups over the window (MiB), scaled to a day (GiB)"
-          join <(sort "$RUNNER_TEMP/c0") <(sort "$RUNNER_TEMP/c1") | awk -v dt="$dt" '{d=$3-$2; if(d>0) printf "%8.1f MiB  %7.2f GiB/day  %s\n", d/2^20, d/2^30*86400/dt, $1}' | sort -n -r | head -15
-          rm -f "$RUNNER_TEMP"/d0 "$RUNNER_TEMP"/d1 "$RUNNER_TEMP"/c0 "$RUNNER_TEMP"/c1
-          echo "== node exporter disk counters"
-          curl -sS --max-time 10 http://127.0.0.1:9100/metrics | grep -E '^node_disk_written_bytes_total' || true
-          echo "== NVMe lifetime writes (needs root; expect permission denied)"
-          for d in /dev/nvme[0-9]; do [ -e "$d" ] && echo "$d present, smart-log needs root"; done
+          # The same crashed units' own last lines before their newest crash.
+          units=$(jq -r '.COREDUMP_UNIT // empty' "$RUNNER_TEMP/c.json" | sort | uniq -c | sort -rn | head -3 | awk '{print $2}')
+          for u in $units; do
+            echo "== last 40 lines of $u"
+            curl -sS --max-time 60 -H 'Accept: application/json' -H 'Range: entries=:-40:40' "$j?_SYSTEMD_UNIT=$u" \
+              | jq -r '"\(.__REALTIME_TIMESTAMP|tonumber/1e6|todate) \(.MESSAGE|tostring|.[0:220])"' 2>&1 | tail -40
+            echo "-- state"; systemctl show -p ActiveState,SubState,NRestarts,Restart,ExecMainStartTimestamp "$u" 2>&1
+          done
+          rm -f "$RUNNER_TEMP/c.json"
+
+          echo "== failed units now"; systemctl --failed --no-pager 2>&1 | head -20
           true
