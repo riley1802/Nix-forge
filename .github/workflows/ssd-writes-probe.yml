@@ -1,7 +1,7 @@
-# One-off read-only probe on the desktop. Second pass: which programs keep
-# crashing (systemd-coredump). Reads the journal gateway (127.0.0.1:19531),
-# coredump file names and sizes, coredump.conf, and unit state. Changes and
-# deletes nothing. Runs on pushes to this probe branch only.
+# One-off read-only probe on the desktop. Third pass: did the OpenLogi
+# overlay fix (26df63b) land, and has the NoWaylandLib panic stopped? Reads
+# the journal gateway (127.0.0.1:19531), process list and ELF run paths.
+# Changes nothing. Runs on pushes to this probe branch only.
 name: ssd-writes-probe
 
 on:
@@ -19,51 +19,24 @@ jobs:
     runs-on: [self-hosted, nix-forge]
     timeout-minutes: 15
     steps:
-      - name: Crashes
-        shell: nix shell nixpkgs#curl nixpkgs#jq nixpkgs#coreutils nixpkgs#gawk nixpkgs#findutils --command bash {0}
+      - name: OpenLogi
+        shell: nix shell nixpkgs#curl nixpkgs#jq nixpkgs#coreutils nixpkgs#gawk nixpkgs#procps nixpkgs#patchelf --command bash {0}
         run: |
           set -u
           date -u
-          echo "== coredump.conf"; grep -v '^#' /etc/systemd/coredump.conf 2>&1 | grep -v '^$'
-          ls /etc/systemd/coredump.conf.d 2>/dev/null && cat /etc/systemd/coredump.conf.d/* 2>/dev/null
-          echo "== kernel.core_pattern"; cat /proc/sys/kernel/core_pattern
-          echo "== dumps on disk (names hold exe, uid, boot, pid, time)"
-          du -sh /var/lib/systemd/coredump 2>&1
-          ls -la --time-style=+%FT%T /var/lib/systemd/coredump 2>&1 | tail -40
-          echo "-- count per program in the file names"
-          ls /var/lib/systemd/coredump 2>/dev/null | awk -F. '{print $2}' | sort | uniq -c | sort -rn | head -20
-
-          j=http://127.0.0.1:19531/entries
-          curl -sS --max-time 300 -H 'Accept: application/json' "$j?SYSLOG_IDENTIFIER=systemd-coredump" > "$RUNNER_TEMP/c.json" || echo "fetch failed"
-          echo "== coredump journal entries kept: $(wc -l < "$RUNNER_TEMP/c.json")"
-          jq -s -r '
-            map(select(.COREDUMP_EXE != null or .COREDUMP_COMM != null)) as $c
-            | "crashes with details: \($c|length)",
-              "-- per program: count, first, last, signals, units",
-              ( $c | group_by(.COREDUMP_EXE // .COREDUMP_COMM)
-                | map({e:(.[0].COREDUMP_EXE // .[0].COREDUMP_COMM), n:length,
-                       f:(map(.__REALTIME_TIMESTAMP|tonumber)|min/1e6|todate),
-                       l:(map(.__REALTIME_TIMESTAMP|tonumber)|max/1e6|todate),
-                       s:(map(.COREDUMP_SIGNAL_NAME // .COREDUMP_SIGNAL // "?")|unique|join(",")),
-                       u:(map(.COREDUMP_UNIT // .COREDUMP_USER_UNIT // "?")|unique|join(","))})
-                | sort_by(-.n) | .[] | "\(.n)\t\(.f) .. \(.l)\t\(.s)\t\(.u)\t\(.e)" ),
-              "-- crashes per day",
-              ( $c | group_by(.__REALTIME_TIMESTAMP|tonumber/1e6|todate|.[0:10]) | .[] | "\(.[0].__REALTIME_TIMESTAMP|tonumber/1e6|todate|.[0:10]) \(length)" ),
-              "-- last 3 crash messages (first 25 lines each)",
-              ( $c | .[-3:][] | "### \(.__REALTIME_TIMESTAMP|tonumber/1e6|todate) \(.COREDUMP_EXE // .COREDUMP_COMM)\n\((.MESSAGE|tostring) | split("\n") | .[0:25] | join("\n"))" )
-          ' "$RUNNER_TEMP/c.json" 2>&1 | head -150
-          echo "-- coredump lines without crash details (e.g. too large, skipped):"
-          jq -r 'select(.COREDUMP_EXE == null and .COREDUMP_COMM == null) | "\(.__REALTIME_TIMESTAMP|tonumber/1e6|todate) \(.MESSAGE|tostring|.[0:200])"' "$RUNNER_TEMP/c.json" 2>/dev/null | tail -15
-
-          # The same crashed units' own last lines before their newest crash.
-          units=$(jq -r '.COREDUMP_UNIT // empty' "$RUNNER_TEMP/c.json" | sort | uniq -c | sort -rn | head -3 | awk '{print $2}')
-          for u in $units; do
-            echo "== last 40 lines of $u"
-            curl -sS --max-time 60 -H 'Accept: application/json' -H 'Range: entries=:-40:40' "$j?_SYSTEMD_UNIT=$u" \
-              | jq -r '"\(.__REALTIME_TIMESTAMP|tonumber/1e6|todate) \(.MESSAGE|tostring|.[0:220])"' 2>&1 | tail -40
-            echo "-- state"; systemctl show -p ActiveState,SubState,NRestarts,Restart,ExecMainStartTimestamp "$u" 2>&1
+          echo "== system generation"; readlink /run/current-system
+          new=$(readlink -f /run/current-system/sw/bin/openlogi-overlay)
+          echo "== installed overlay: $new"
+          echo "-- its run path:"; patchelf --print-rpath "$new" | tr ':' '\n' | grep -E 'wayland|libGL|vulkan' || echo "(no wayland/libGL/vulkan in run path)"
+          echo "== running OpenLogi processes (pid, start, binary)"
+          ps -eo pid,lstart,args | grep -E 'openlogi-(agent|overlay|desktop)' | grep -v grep || echo "none"
+          for p in $(pgrep -f 'openlogi-agent' || true); do
+            echo "agent pid $p runs $(readlink /proc/$p/exe 2>/dev/null || echo '(exe not readable)')"
           done
-          rm -f "$RUNNER_TEMP/c.json"
-
-          echo "== failed units now"; systemctl --failed --no-pager 2>&1 | head -20
+          j=http://127.0.0.1:19531/entries
+          curl -sS --max-time 120 -H 'Accept: application/json' "$j?boot&MESSAGE=called%20%60Result::unwrap()%60%20on%20an%20%60Err%60%20value:%20NoWaylandLib" > "$RUNNER_TEMP/p.json" || true
+          echo "== NoWaylandLib panics this boot: $(wc -l < "$RUNNER_TEMP/p.json")"
+          jq -r '.__REALTIME_TIMESTAMP|tonumber/1e6|todate' "$RUNNER_TEMP/p.json" | awk '{d=substr($1,1,13); c[d]++} END{for(k in c) print k":00", c[k]}' | sort | tail -8
+          echo "-- newest:"; jq -r '.__REALTIME_TIMESTAMP|tonumber/1e6|todate' "$RUNNER_TEMP/p.json" | tail -3
+          rm -f "$RUNNER_TEMP/p.json"
           true
