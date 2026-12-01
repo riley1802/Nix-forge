@@ -12,8 +12,13 @@
     # TODO(nix-forge): decide whether replace = true is wanted — this overwrites any runner named "nixos" on re-register
     replace = true;
     extraLabels = [ "nix-forge" ];
-    # The lint step pipes file lists through xargs.
-    extraPackages = [ pkgs.findutils ];
+    # The lint step pipes file lists through xargs; curl and awk let test
+    # jobs check local service health without a nix shell.
+    extraPackages = [
+      pkgs.findutils
+      pkgs.curl
+      pkgs.gawk
+    ];
     # GPU access for one-off model tests on this machine (Riley's OK, Dec 1).
     # The module's default sandbox hides /dev and runs in a user namespace,
     # where the NVIDIA device nodes are not visible; these open just the
