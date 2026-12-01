@@ -27,10 +27,22 @@ jobs:
       # The artifact store is not reachable from where Claude collects the
       # clips, so the newest run's small files are also printed as base64.
       - name: Print the newest run's clips and results
+        shell: nix shell nixpkgs#curl nixpkgs#jq nixpkgs#coreutils --command bash -e {0}
         run: |
           d=/var/lib/jarvis-voice-samples/out
           latest="$(ls -1td "$d"/*/ 2>/dev/null | head -n 1 || true)"
           [ -n "$latest" ] && [ -f "$latest/done" ] || { echo "not finished yet"; exit 0; }
+          # What Nemotron Speech (127.0.0.1:8089) hears in each clip, as a
+          # check that the words came out right.
+          model="$(curl -sS --max-time 10 http://127.0.0.1:8089/v1/models | jq -r '.data[0].id' || true)"
+          echo "nemotron model: $model"
+          for f in "$latest"/*.wav; do
+            [ -f "$f" ] || continue
+            echo "== heard in $(basename "$f"):"
+            curl -sS --max-time 120 -F file=@"$f" -F model="$model" \
+              http://127.0.0.1:8089/v1/audio/transcriptions || true
+            echo
+          done
           for f in "$latest"/*.mp3 "$latest"/*.json "$latest"/*.transcript.txt; do
             [ -f "$f" ] || continue
             echo "=====BEGIN $(basename "$f") $(sha256sum < "$f" | cut -c1-64)"
