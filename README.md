@@ -29,12 +29,14 @@ modules/services/arr/             Sonarr, Radarr, Lidarr, Bazarr, Prowlarr, Seer
                                   qBittorrent, Cleanuparr, Jellyfin, lidarr-drive,
                                   and the shared media directories
 modules/services/                 Immich, n8n, ntfy, Uptime Kuma, Docker, Spark,
-                                  nixctl-bridge, homelab-ask-bot, status-pages
+                                  nixctl-bridge, homelab-ask-bot, status-pages,
+                                  nemotron-speech, fluid-speech
 modules/services/homelab-ask-bot.nix
 modules/services/status-pages.nix
 modules/apps/                     openlogi.nix, rustdesk.nix, pi.nix
 pi/                               Pi agent config (models, settings, skills, extensions)
-packages/                         Lidarr build, llama-cpp, agy, homelab-ask-bot
+packages/                         Lidarr build, llama-cpp, agy, homelab-ask-bot,
+                                  nemo-speech-cpp, parakeet-cpp, gpu-vram-guard
 packages/agy.nix
 packages/homelab-ask-bot/
 .github/workflows/check.yml       lint, build, promote on the nix-forge runner
@@ -394,6 +396,31 @@ The model alias is `spark`. On this computer the API is
 `/var/lib/llama-cpp/models`. Inference uses the GTX 1660 SUPER with context
 32768. The API key comes from `secrets/llama-api-key.age`. The Nix module
 path is `services/spark`.
+
+## Speech to text (services/nemotron-speech, services/fluid-speech)
+
+Nemotron Speech Streaming EN 0.6B (Q8_0, 730 MB) is the live speech-to-text
+for the voice assistant. It runs in NeMo-Speech.cpp v0.3.0
+(`packages/nemo-speech-cpp.nix`) on the RTX 3050, unit `nemotron-speech`,
+on <http://127.0.0.1:8089> (loopback only, no key yet):
+
+- `POST /v1/audio/transcriptions` for files, `WS /v1/audio/transcriptions/realtime`
+  for live 16 kHz PCM16 audio, `GET /health`, the browser playground on `/`.
+- Chunks are 1.12 s (`rnnt_right_context` 13), the most accurate setting.
+
+The 3050 also drives the display, so `packages/gpu-vram-guard.nix` runs it:
+it refuses to start unless 1.75 GiB + 1 GiB is free on the 3050, and stops
+the server if it uses more than 1.75 GiB (Riley's cap) or if free VRAM on
+the card drops under 512 MiB. A stop exits 75: the unit stays failed instead
+of restarting, and the deploy report lists it. ggml has no hard VRAM limit
+on GeForce cards, so the cap is watched, not enforced by the driver. See what
+it uses with `nvidia-smi` and `journalctl -u nemotron-speech`.
+
+Fluid Speech Pro (Q8_0, 940 MB) is the more accurate model for files, in
+parakeet.cpp v0.6.1 (`packages/parakeet-cpp.nix`), unit `fluid-speech` on
+port 8090. It is in the config but off: turning it on needs its GPU
+(`my.services.fluid-speech.gpu` and `gpuName`) and VRAM cap (`capMiB`), and
+the model hash, which the first build prints.
 
 ## Pi
 

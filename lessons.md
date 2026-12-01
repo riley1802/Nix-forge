@@ -214,6 +214,12 @@ Taken from the saved Cursor chats on this computer, 2026-06-29 through 2026-11-0
 - **Wrong:** Kokoro was pointed at `python3Packages.torch-bin` to time the RTX 3050. That build compiles NCCL from source for every CUDA architecture and pegs the CPU for a long time. Loading Kokoro on the 3050 next to LFM3-Omni then died with `CUDA out of memory` (Kokoro wanted about 1.1 GiB reserved, Omni held about 3.6 GiB, the desktop about 0.9 GiB, the card is 6 GiB).
   **Resolved:** Time the card with the PyTorch cu128 wheel (`LD_LIBRARY_PATH` needs the Nix `libstdc++` and `/run/opengl-driver/lib`), and stop Omni only for that run. The always-on service stays on 16 CPU threads. (2026-11-04)
 
+- **Wrong:** parakeet.cpp applies its ggml patches at configure time with a script that needs `third_party/ggml` to be a git checkout. In a Nix build it is not, the script fails, and CMake only warns, so the build would succeed without the patches.
+  **Resolved:** `packages/parakeet-cpp.nix` applies `third_party/ggml-patches/*.patch` in `postPatch`, so a patch that no longer fits stops the build, and removes the script. (2026-12-01)
+
+- **Wrong:** ggml has no VRAM limit to set on GeForce cards, and the RTX 3050 also drives the display, so a speech model could take the compositor's memory.
+  **Resolved:** `packages/gpu-vram-guard.nix` starts the server only with enough free VRAM, watches its use every 2 s, and stops it (exit 75, no restart) over its cap or when the card runs short. Nemotron's cap is 1.75 GiB, Riley's number. (2026-12-01)
+
 ## Media stack and PIA
 
 - **Wrong:** The whole desktop was put on the VPN. Throughput dropped from ~28 MB/s to ~1.1 MB/s, and PIA's hostname scripts failed because DNS was reset.
