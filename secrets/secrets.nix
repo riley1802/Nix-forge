@@ -12,4 +12,6 @@ in
   "ntfy-auth.age".publicKeys = recipients;
   "ntfy-passwords.age".publicKeys = recipients;
   "llama-api-key.age".publicKeys = recipients;
+  # GitHub fine-grained token (Nix-forge only, Commit statuses: read and write) for the deploy report.
+  "github-deploy-status.age".publicKeys = recipients;
 }
