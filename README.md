@@ -20,7 +20,6 @@ hosts/nixos/hardware-configuration.nix
 modules/core/                     nix, boot, system, settings, users, nixctl, overlays
 modules/core/comin.nix            Git pull of main and switch (Comin)
 modules/core/github-runner.nix    self-hosted GitHub Actions runner (nix-forge)
-modules/core/e2e-marker.nix       marker file for deploy e2e checks
 modules/core/home.nix             Home Manager NixOS module (useGlobalPkgs, backups)
 modules/dev/shell.nix             interactive `nix dev` command
 modules/hardware/                 NVIDIA driver, vault disk, data disk, game drive
