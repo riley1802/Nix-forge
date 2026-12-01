@@ -224,12 +224,14 @@ in
     # Started by the deploy that changes runId. This small unit only queues
     # the job (--no-block), so the deploy does not wait the half hour the
     # job takes. A changed timer was not started again on the second run,
-    # so this replaced it.
+    # so this replaced it. runId must change a [Service] line (RUN_ID here):
+    # switch does not restart a unit whose only change is its Description.
     systemd.services.jarvis-voice-samples-start = {
       description = "Queue the one-off Jarvis voice samples, run ${runId}";
       after = [ "network-online.target" ];
       wants = [ "network-online.target" ];
       wantedBy = [ "multi-user.target" ];
+      environment.RUN_ID = runId;
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
