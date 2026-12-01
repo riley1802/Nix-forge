@@ -27,7 +27,6 @@
         "/dev/nvidia1 rw"
         "/dev/nvidia-uvm rw"
         "/dev/nvidia-uvm-tools rw"
-        "/dev/nvidia-modeset rw"
       ];
     };
   };
