@@ -115,7 +115,7 @@ The workstation uses:
 - unfree packages and redistributable firmware
 - the proprietary stable NVIDIA driver with modesetting
 - two NVIDIA GPUs, 6 GiB each. The RTX 3050 is the display card. The GTX
-  1660 SUPER runs Spark-X2.6-4B.
+  1660 SUPER is for the d1-2B decision model (Spark is off since Dec 1, 2026).
 - KDE Plasma 6 on Wayland with SDDM. KWin is pinned to the RTX 3050 through
   `/run/display-gpu`, because `KWIN_DRM_DEVICES` is split on `:` and the PCI
   path contains colons. Plasma (X11) stays in the SDDM menu. Cinnamon remains
@@ -343,7 +343,7 @@ and leave open registration disabled.
 
 Machine learning for faces and search runs on CPU. The module default
 is one worker. The RTX 3050 is left to the desktop. The GTX 1660 SUPER
-runs Spark-X2.6-4B.
+is for the d1-2B decision model.
 
 On the phone:
 
@@ -379,6 +379,11 @@ URL stays on loopback HTTP because Spotify only allows that for
 `127.0.0.1`.
 
 ## Spark (services/spark)
+
+Off since Dec 1, 2026 (Riley): it filled the GTX 1660 SUPER, which now goes
+to the d1-2B decision model. Pi is off with it, because Pi only talks to
+Spark. Nothing is deleted; turning `my.services.spark.enable` and
+`my.apps.pi.enable` back on restores both.
 
 Spark-X2.6-4B Q4_K_M runs in `llama-server` from `packages/llama-cpp.nix`
 (the XHToken fork for DSpark speculative decoding). The target GGUF is

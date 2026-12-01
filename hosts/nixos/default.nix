@@ -14,13 +14,15 @@
   my.lanInterface = "enp132s0";
 
   # nixctl: modules (one line per module that is on; nixctl enable/disable edit these lines)
-  my.apps.pi.enable = true;
+  # Off with Spark: Pi only talks to the Spark server.
+  my.apps.pi.enable = false;
   my.apps.rustdesk.enable = true;
   my.dev.shell.enable = true;
   my.gaming.steam.enable = true;
   my.services.homelab-ask-bot.enable = true;
   my.services.nixctl-bridge.enable = true;
-  my.services.spark.enable = true;
+  # Off by Riley, Dec 1: it filled the 1660 Super, which goes to the d1-2B decision model. Nothing deleted.
+  my.services.spark.enable = false;
   my.services.status-pages.enable = true;
   my.apps.openlogi.enable = true; # OpenLogi: Logitech MX Master 4 support (https://openlogi.org)
   my.desktop.chrome.enable = true; # Chrome/Chromium DNS policy tweaks for this machine
