@@ -57,6 +57,7 @@
   my.services.jarvis-voice-samples.enable = true; # One-off Jarvis voice samples (Qwen3-TTS, Chatterbox Turbo) on the GTX 1660 SUPER; runs once, nothing stays running
   my.services.immich.enable = true; # Immich: self-hosted photo/video backup and gallery
   my.services.n8n.enable = true; # n8n: workflow automation editor on port 5678
+  my.services.message-router.enable = true; # Message router: SetFit classifier on the CPU that sends each message to the phone's model or Flint; retrains nightly
   my.services.nemotron-speech.enable = true; # Nemotron Speech Streaming: live speech-to-text on the RTX 3050, capped at 1.75 GB VRAM
   my.services.ntfy.enable = true; # ntfy: simple HTTP-based push notifications
   my.services.uptime-kuma.enable = true; # Uptime Kuma: uptime monitoring and status pages

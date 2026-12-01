@@ -31,12 +31,12 @@ modules/services/arr/             Sonarr, Radarr, Lidarr, Bazarr, Prowlarr, Seer
 modules/services/                 Immich, n8n, ntfy, Uptime Kuma, Docker, Spark,
                                   nixctl-bridge, homelab-ask-bot, status-pages,
                                   nemotron-speech, fluid-speech, d1,
-                                  jarvis-voice-samples (one-off)
+                                  message-router, jarvis-voice-samples (one-off)
 modules/services/homelab-ask-bot.nix
 modules/services/status-pages.nix
 modules/apps/                     openlogi.nix, rustdesk.nix, pi.nix
 pi/                               Pi agent config (models, settings, skills, extensions)
-packages/                         Lidarr build, llama-cpp, agy, homelab-ask-bot,
+packages/                         Lidarr build, llama-cpp, agy, homelab-ask-bot, setfit,
                                   nemo-speech-cpp, parakeet-cpp, gpu-vram-guard,
                                   llama-cpp-upstream
 packages/agy.nix
@@ -447,6 +447,32 @@ result (`journalctl -u d1-bench`) and posts it to GitHub as the status
 `bench/d1` on the deployed commit. Two more statuses show VRAM at that moment:
 `vram/cards` (used and total per card) and `vram/programs` (each GPU program's
 own share, Nemotron on the 3050 included).
+
+## Message router (services/message-router)
+
+Decides, for each message to the voice assistant, whether the phone's own
+model answers (`phone`) or Flint on Minty is woken (`flint`). It is a SetFit
+classifier (Riley's pick over d1-2B, Dec 1, 2026): a small sentence-embedding
+model fine-tuned on example messages, with a logistic-regression head, on the
+CPU only. Unit `message-router` on <http://127.0.0.1:8091> (loopback only):
+
+```sh
+curl http://127.0.0.1:8091/route -d '{"text": "what time is it in tokyo"}'
+# {"route": "phone"|"flint", "confidence": 0-1, "ms": ..., "model": "models/<id>"}
+curl http://127.0.0.1:8091/feedback -d '{"text": "...", "route": "flint"}'  # a correction
+curl http://127.0.0.1:8091/health
+```
+
+All example messages live in `modules/services/message-router/examples.toml`:
+`[train]` to learn from and a held-out `[test]` to score with. Corrections
+sent to `/feedback` (for the future thumbs-up/down toast) land in
+`/var/lib/message-router/corrections.jsonl` and are trained on, never tested
+on. `message-router-train` runs nightly at 04:30 and after each deploy that
+changes the examples or code; it skips if nothing is new, and swaps a new
+model in only if it scores at least as well on `[test]` as the running one.
+`message-router-compare` scored three base models once, for picking
+`my.services.message-router.baseModel`. The `router-report` workflow prints
+all of it from the desktop.
 
 ## Jarvis voice samples (services/jarvis-voice-samples)
 
