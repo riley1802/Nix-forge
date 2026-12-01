@@ -1,0 +1,13 @@
+#!/bin/sh
+# Stops a push to main from this machine. main only moves when the check on
+# the desktop's runner passes for staging and promotes it, and Comin deploys
+# whatever is on main, so a hand push to main would skip the check.
+# Turn it on once, from /etc/nixos: git config core.hooksPath .githooks
+# A deliberate bypass is still possible with git push --no-verify.
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    echo "pre-push: not pushing to main. Push staging; the check promotes main when it passes." >&2
+    exit 1
+  fi
+done
+exit 0

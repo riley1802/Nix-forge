@@ -518,6 +518,14 @@ not by pushing straight to `main`.
 To undo a bad change: `git revert` on `staging` and push. Never force-push
 `main`; Comin refuses it.
 
+GitHub Free can't lock `main` on a private repo, so a hand push to `main`
+would skip the check and still deploy. `.githooks/pre-push` refuses pushes to
+`main` from this machine. Turn it on once, from `/etc/nixos`:
+
+```sh
+git config core.hooksPath .githooks
+```
+
 Local `nixctl` tools still exist for map, status, logs, and one-off applies on
 the machine. GitOps is how committed changes reach the running system after
 they land on `main`.
