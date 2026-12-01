@@ -149,7 +149,7 @@ let
       summary=""
       ${lib.concatMapStrings (name: ''
         first="$(time_one ${requests.${name}})"
-        answer="$(jq -r '"\(.answers.route.choice) \(.answers.route.confidence)"' /tmp/d1-bench-answer.json)"
+        answer="$(jq -r '"\(.answers.route.choice) \(.answers.route.confidence * 100 | round)%"' /tmp/d1-bench-answer.json)"
         runs=()
         for _ in 1 2 3 4 5; do runs+=("$(time_one ${requests.${name}})"); done
         median="$(printf '%s\n' "''${runs[@]}" | sort -n | sed -n 3p)"
@@ -164,10 +164,12 @@ let
 
       # VRAM on both cards at the same moment, with each GPU program's own
       # share (Nemotron on the 3050 included), so one status shows it all.
+      # nvidia-smi gives a program's whole command line as its name; only
+      # the program file's name is kept, so the status stays short.
       vram="$(${smi} --query-gpu=name,memory.used,memory.total --format=csv,noheader,nounits \
         | awk -F', ' '{ sub(/NVIDIA GeForce /, "", $1); printf "%s %s/%s MiB; ", $1, $2, $3 }')"
       apps="$(${smi} --query-compute-apps=process_name,used_memory --format=csv,noheader,nounits \
-        | awk -F', ' '{ n = $1; sub(/.*\//, "", n); printf "%s %s MiB; ", n, $2 }')"
+        | awk -F', ' '{ split($1, w, " "); n = w[1]; sub(/.*\//, "", n); printf "%s %s MiB; ", n, $2 }')"
       echo "d1-bench: cards: $vram"
       echo "d1-bench: programs: $apps"
 
