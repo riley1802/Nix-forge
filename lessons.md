@@ -357,3 +357,18 @@ These were installed, broke or got in the way, and Riley had them taken out. Do 
 
 - **Wrong:** The voice-sample job was set to share the GTX 1660 SUPER with d1-2B, which held 3 GB there, so both GPU samples were refused and ran on the CPU at 20 to 30 times slower than real time.
   **Resolved:** Riley removed d1 for good. Before a GPU job, check what already lives on the card and ask what to free. (2026-12-01)
+
+## A failed service is not started again by a deploy (Dec 1, 2026)
+
+- **What happened:** `services/jarvis-voice` first ran as a `DynamicUser`
+  unit. It exited within seconds three times, hit systemd's start limit
+  (`Result: start-limit-hit`) and stayed failed. The GitHub runner could not
+  see why: it cannot read the journal, and a DynamicUser state directory
+  sits under `/var/lib/private`, which other units cannot see.
+- **Resolved:** The fix shipped as a new unit name (`jarvis-voice-tts`), since
+  switch only restarts changed units that are running and a start-limited
+  unit refuses to start until `systemctl reset-failed` (needs sudo). It runs
+  as a fixed user with `StateDirectoryMode = "0755"` and writes each start's
+  output to a world-readable `service.log`, which `tts-check` prints.
+- **Next time:** For a long-running service the runner must check, use a
+  fixed user and a world-readable log from the start, not DynamicUser.

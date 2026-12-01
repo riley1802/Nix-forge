@@ -453,7 +453,7 @@ all of it from the desktop.
 ## Jarvis's voice (services/jarvis-voice)
 
 Chatterbox Turbo text-to-speech on the GTX 1660 SUPER, picked by Riley by
-ear on Dec 1, 2026 over Qwen3-TTS and Kokoro. Unit `jarvis-voice`, an
+ear on Dec 1, 2026 over Qwen3-TTS and Kokoro. Unit `jarvis-voice-tts`, an
 OpenAI-style API on <http://127.0.0.1:8092> (loopback only, no key yet):
 
 ```sh
@@ -474,7 +474,9 @@ Python packages are pinned in `requirements.txt` and installed into a uv
 venv in `/var/lib/jarvis-voice` (rebuilt only when that file changes); the
 weights come from Hugging Face at a pinned revision, once. So the first
 start takes a few minutes. `packages/gpu-vram-guard.nix` runs it on the 1660
-SUPER by UUID, capped at 5,000 MiB; the RTX 3050 is never used.
+SUPER by UUID, capped at 5,000 MiB; the RTX 3050 is never used. Each start
+logs to `/var/lib/jarvis-voice/service.log` (the one before is
+`service.log.1`), readable without sudo.
 
 `.github/workflows/tts-check.yml` (run by hand) speaks a test script on the
 desktop, prints the timings, has Nemotron Speech write down what it heard,

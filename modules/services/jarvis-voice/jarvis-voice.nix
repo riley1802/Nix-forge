@@ -20,6 +20,15 @@
 # once. The first start therefore takes a few minutes; /health says when it
 # is ready. packages/gpu-vram-guard runs it on the 1660 SUPER only (by
 # UUID), so the RTX 3050 that drives the display is never used.
+#
+# Each start writes its output to /var/lib/jarvis-voice/service.log (the
+# start before it is kept as service.log.1), world-readable, because the
+# GitHub runner cannot read the journal; tts-check prints it on failure.
+#
+# The unit is jarvis-voice-tts. The first version was called jarvis-voice,
+# ran as a DynamicUser and failed within seconds three times, which locked
+# it in systemd's start limit; a deploy does not start a failed unit again,
+# so the fix came under a new name, with the fixed user the samples job had.
 {
   config,
   lib,
@@ -56,6 +65,9 @@ let
     ];
     text = ''
       cd ${stateDir}
+      if [[ -f service.log ]]; then mv -f service.log service.log.1; fi
+      exec > >(tee service.log) 2>&1
+      echo "jarvis-voice starting $(date -Is)"
       export HOME=${stateDir} HF_HOME=${stateDir}/hf NUMBA_CACHE_DIR=${stateDir}/numba
       export UV_CACHE_DIR=${stateDir}/uv-cache UV_PYTHON_DOWNLOADS=never
       export HF_HUB_DISABLE_TELEMETRY=1 TOKENIZERS_PARALLELISM=false
@@ -107,7 +119,16 @@ in
       }
     ];
 
-    systemd.services.jarvis-voice = {
+    # A fixed user (not DynamicUser) so the state directory and its
+    # service.log are readable by the GitHub runner.
+    users.users.jarvis-voice = {
+      isSystemUser = true;
+      group = "jarvis-voice";
+      home = stateDir;
+    };
+    users.groups.jarvis-voice = { };
+
+    systemd.services.jarvis-voice-tts = {
       description = "Jarvis's voice: Chatterbox Turbo TTS (GTX 1660 SUPER)";
       after = [ "network-online.target" ];
       wants = [ "network-online.target" ];
@@ -115,8 +136,11 @@ in
       startLimitIntervalSec = 1800;
       startLimitBurst = 3;
       serviceConfig = {
-        DynamicUser = true;
+        User = "jarvis-voice";
+        Group = "jarvis-voice";
         StateDirectory = "jarvis-voice";
+        StateDirectoryMode = "0755";
+        UMask = "0022";
         WorkingDirectory = stateDir;
         ExecStart = lib.getExe run;
         Restart = "on-failure";
@@ -124,6 +148,7 @@ in
         RestartPreventExitStatus = [ guardExit ];
         TimeoutStopSec = 20;
         MemoryMax = "8G";
+        ProtectSystem = "strict";
         ProtectHome = true;
         PrivateTmp = true;
         NoNewPrivileges = true;
