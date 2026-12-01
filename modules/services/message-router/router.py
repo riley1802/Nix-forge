@@ -224,6 +224,9 @@ def cmd_train(a):
     models.mkdir(parents=True, exist_ok=True)
     current = state / "current"
 
+    # Left by the first run, before checkpoints moved to a scratch folder.
+    shutil.rmtree(state / "checkpoints", ignore_errors=True)
+
     train, test, n_corrections = load_data(a.examples, state / "corrections.jsonl")
     digest = data_hash(a.base, train, test)
     log(f"train {len(train)} messages ({n_corrections} corrections), test {len(test)}, base {a.base}")
@@ -291,12 +294,21 @@ def cmd_compare(a):
         shutil.rmtree(out)
     out.mkdir(parents=True)
     train, test, _ = load_data(a.examples, None)
+    current = Path(a.state) / "current" / "metrics.json"
+    running = json.loads(current.read_text()) if current.exists() else {}
     summary = []
     for base in a.base:
         name = base.replace("/", "--")
-        log(f"compare: training {base}")
         try:
-            m = train_one(base, "main", train, test, out / name, a.steps, a.batch_size, a.seed)
+            if running.get("data_hash") == data_hash(base, train, test):
+                # The running model is this base on these same examples:
+                # reuse its scores instead of training it a second time.
+                log(f"compare: {base} is the running model; reusing its scores")
+                m = running
+                (out / name).mkdir(exist_ok=True)
+            else:
+                log(f"compare: training {base}")
+                m = train_one(base, "main", train, test, out / name, a.steps, a.batch_size, a.seed)
             write_json(out / name / "metrics.json", m)
             summary.append({k: m[k] for k in (
                 "base_model", "base_commit", "accuracy", "balanced_accuracy", "per_route",

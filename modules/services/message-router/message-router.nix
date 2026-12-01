@@ -27,7 +27,8 @@
 # models/<id>/metrics.json (accuracy, misses, timing).
 #
 # message-router-compare trains each model in compareModels once (per
-# compareRun) and writes their scores side by side to
+# compareRun; the running model's own base is not trained again, its scores
+# are reused) and writes their scores side by side to
 # compare/<compareRun>/summary.json, so Riley can pick baseModel. It swaps
 # nothing. .github/workflows/router-report.yml prints all of it.
 #
