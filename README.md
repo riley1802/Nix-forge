@@ -467,7 +467,8 @@ before d1's own free-VRAM floor is reached. Python packages are pinned in the mo
 weights are deleted at the end. Clips, timings (`.json`), what Nemotron
 Speech heard, and `log.txt` stay in `/var/lib/jarvis-voice-samples/out/<runId>/`.
 Run `.github/workflows/voice-samples.yml` by hand to get them as an
-artifact. Change `runId` in the module to run it again. Once Riley picks a
+artifact; it also prints the newest run's mp3 copies and results as base64
+in its log. Change `runId` in the module to run it again. Once Riley picks a
 voice, remove the module, its enable line, the workflow, and that directory.
 
 ## Pi

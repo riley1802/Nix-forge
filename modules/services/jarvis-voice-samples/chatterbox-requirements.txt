@@ -99,7 +99,9 @@ safetensors==0.5.3
 scikit-learn==1.9.1
 scipy==1.17.1
 semantic-version==2.10.0
-setuptools==84.2.1
+# resemble-perth 1.0.1 imports pkg_resources, which setuptools 81+ no longer
+# ships; without it Chatterbox fails with "NoneType object is not callable".
+setuptools==80.9.0
 shellingham==1.5.4
 soundfile==0.14.0
 soxr==1.2.0

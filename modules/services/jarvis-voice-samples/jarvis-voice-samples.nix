@@ -28,6 +28,7 @@
 # .github/workflows/voice-samples.yml can upload them as an artifact):
 #   <n>-<engine>-<device>.wav   the clip
 #   <n>-<engine>-<device>.json  timings, VRAM peak, errors (see sample.py)
+#   <n>-<engine>-<device>.mp3   a small copy that voice-samples.yml prints
 #   <n>-...transcript.txt       what Nemotron Speech heard (a check)
 #   log.txt, done
 # The job always exits 0; a failed sample shows in its .json and log.txt.
@@ -44,7 +45,7 @@
 let
   cfg = config.my.services.jarvis-voice-samples;
 
-  runId = "2026-12-01a";
+  runId = "2026-12-01b";
   stateDir = "/var/lib/jarvis-voice-samples";
   outDir = "${stateDir}/out/${runId}";
 
@@ -170,6 +171,9 @@ let
         ffmpeg -loglevel error -y -i "$f" -ar 16000 -ac 1 "$work/16k.wav"
         curl -sS --max-time 120 -F file=@"$work/16k.wav" -F model=nemotron \
           http://127.0.0.1:8089/v1/audio/transcriptions > "''${f%.wav}.transcript.txt" || true
+        # Small copies for voice-samples.yml to print (artifact downloads
+        # are not reachable from where the clips are collected).
+        ffmpeg -loglevel error -y -i "$f" -c:a libmp3lame -b:a 96k "''${f%.wav}.mp3"
       done
       ls -la "$out"
     '';
