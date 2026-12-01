@@ -128,6 +128,8 @@ def run_qwen(args, result):
     def say(text):
         wavs, sr = model.generate_voice_design(text=text, instruct=QWEN_INSTRUCT, language="English")
         sync(args.device)
+        if args.device == "cuda":
+            torch.cuda.empty_cache()  # give cached VRAM back between calls
         return wavs[0], sr
 
     say("Hello.")  # warm-up, not timed

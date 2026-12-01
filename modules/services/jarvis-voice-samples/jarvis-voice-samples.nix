@@ -42,7 +42,7 @@
 let
   cfg = config.my.services.jarvis-voice-samples;
 
-  runId = "2026-12-01c";
+  runId = "2026-12-01d";
   # The CPU run, kept for its Qwen clip.
   cpuRunDir = "${stateDir}/out/2026-12-01b";
   stateDir = "/var/lib/jarvis-voice-samples";
@@ -90,6 +90,8 @@ let
       export HOME="$work/home" HF_HOME="$work/hf" NUMBA_CACHE_DIR="$work/numba"
       export UV_CACHE_DIR="$work/uv-cache" UV_PYTHON_DOWNLOADS=never
       export HF_HUB_DISABLE_TELEMETRY=1 TOKENIZERS_PARALLELISM=false
+      # Less VRAM lost to fragmentation in PyTorch's allocator.
+      export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
       # PyPI wheels need libstdc++ and friends; libcuda comes from the driver.
       export LD_LIBRARY_PATH="${
         lib.makeLibraryPath [
@@ -106,8 +108,10 @@ let
       }
 
       # gpu <cap MiB> <name> <sample.py args...>: one run on the 1660 SUPER.
-      # The card is about 5.6 GiB usable with nothing on it, so the caps
-      # plus the 256 MiB reserve must stay under that.
+      # The card is about 5.6 GiB usable with nothing on it (5676 MiB free
+      # on Dec 1, beside a 68 MiB llama-server), so a cap plus the 128 MiB
+      # reserve must stay under that. Run c stopped Qwen at 5110 MiB, over
+      # a 5100 MiB cap, while it made the whole script.
       gpu() {
         local cap="$1" name="$2"
         shift 2
@@ -116,7 +120,7 @@ let
         ${smi} --id=${gpuUuid} --query-compute-apps=pid,process_name,used_memory --format=csv || true
         local rc=0
         gpu-vram-guard --smi ${smi} --gpu ${gpuUuid} --expect 1660 \
-          --cap "$cap" --reserve 256 --floor 256 --label "$name" \
+          --cap "$cap" --reserve 128 --floor 128 --label "$name" \
           -- "$@" --device cuda --smi ${smi} --out "$out" --name "$name" || rc=$?
         echo "== $name exit $rc"
         return "$rc"
@@ -129,10 +133,10 @@ let
       if venv qwen ${./qwen-requirements.txt}; then
         q=("$work/venv-qwen/bin/python" -I "$sample" --engine qwen)
         rc=0
-        gpu 5100 1-qwen3-tts-1660 "''${q[@]}" --dtype float16 || rc=$?
+        gpu 5500 1-qwen3-tts-1660 "''${q[@]}" --dtype float16 || rc=$?
         if (( rc == 1 )); then
           mv "$out/1-qwen3-tts-1660.json" "$out/1-qwen3-tts-1660-float16-failed.json" || true
-          gpu 5100 1-qwen3-tts-1660 "''${q[@]}" --dtype bfloat16 || true
+          gpu 5500 1-qwen3-tts-1660 "''${q[@]}" --dtype bfloat16 || true
         fi
       else
         echo "!! qwen install failed"
