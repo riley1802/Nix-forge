@@ -14,5 +14,21 @@
     extraLabels = [ "nix-forge" ];
     # The lint step pipes file lists through xargs.
     extraPackages = [ pkgs.findutils ];
+    # GPU access for one-off model tests on this machine (Riley's OK, Dec 1).
+    # The module's default sandbox hides /dev and runs in a user namespace,
+    # where the NVIDIA device nodes are not visible; these open just the
+    # NVIDIA nodes, the same way the GPU services do.
+    serviceOverrides = {
+      PrivateDevices = false;
+      PrivateUsers = false;
+      DeviceAllow = [
+        "/dev/nvidiactl rw"
+        "/dev/nvidia0 rw"
+        "/dev/nvidia1 rw"
+        "/dev/nvidia-uvm rw"
+        "/dev/nvidia-uvm-tools rw"
+        "/dev/nvidia-modeset rw"
+      ];
+    };
   };
 }
