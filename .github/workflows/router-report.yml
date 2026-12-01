@@ -25,8 +25,6 @@ jobs:
           echo "== units"
           systemctl status --no-pager --lines=0 message-router message-router-train \
             message-router-compare message-router-train.timer || true
-          echo "== training log (last 40 lines)"
-          journalctl --no-pager -u message-router-train -u message-router-compare -n 40 || true
           echo "== last-train.json"
           cat "$d/last-train.json" 2>/dev/null || echo "none yet"
           echo "== running model metrics.json"
@@ -36,10 +34,10 @@ jobs:
             echo "== $f"
             cat "$f"
           done
-          echo "== corrections: $(wc -l < "$d/corrections.jsonl" 2>/dev/null || echo 0)"
+          echo "== corrections: $(cat "$d/corrections.jsonl" 2>/dev/null | wc -l)"
 
       - name: Live check
-        shell: nix shell nixpkgs#curl nixpkgs#jq nixpkgs#procps --command bash -e {0}
+        shell: nix shell nixpkgs#curl nixpkgs#jq nixpkgs#procps nixpkgs#gawk --command bash -e {0}
         run: |
           url=http://127.0.0.1:8091
           curl -sS --max-time 10 "$url/health" || { echo "service not answering"; exit 0; }

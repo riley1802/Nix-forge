@@ -176,7 +176,11 @@ def train_one(base, revision, train, test, out_dir, steps_per_example, batch_siz
 
     start = time.perf_counter()
     model = SetFitModel.from_pretrained(base, revision=revision, labels=LABELS)
+    # SetFit's trainer writes checkpoints; keep them out of the state
+    # directory and delete them once the model is saved.
+    scratch = out_dir.parent / f".{out_dir.name}.checkpoints"
     args = TrainingArguments(
+        output_dir=str(scratch),
         batch_size=batch_size,
         num_epochs=1,
         num_iterations=steps_per_example,
@@ -191,6 +195,7 @@ def train_one(base, revision, train, test, out_dir, steps_per_example, batch_siz
     train_seconds = round(time.perf_counter() - start, 1)
     model.to("cpu")
 
+    shutil.rmtree(scratch, ignore_errors=True)
     out_dir.mkdir(parents=True)
     model.save_pretrained(str(out_dir))
     model = load_model(out_dir)  # score what was saved, not what is in memory
@@ -271,7 +276,7 @@ def cmd_train(a):
 
     # Keep the running model and the newest few swapped-in ones.
     running = current.resolve().name if current.exists() else None
-    for old_dir in sorted(models.iterdir())[:-KEEP_MODELS]:
+    for old_dir in sorted(d for d in models.iterdir() if not d.name.startswith("."))[:-KEEP_MODELS]:
         if old_dir.name != running:
             shutil.rmtree(old_dir)
     return 0
