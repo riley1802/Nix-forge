@@ -30,7 +30,8 @@ modules/services/arr/             Sonarr, Radarr, Lidarr, Bazarr, Prowlarr, Seer
                                   and the shared media directories
 modules/services/                 Immich, n8n, ntfy, Uptime Kuma, Docker, Spark,
                                   nixctl-bridge, homelab-ask-bot, status-pages,
-                                  nemotron-speech, fluid-speech, d1
+                                  nemotron-speech, fluid-speech, d1,
+                                  jarvis-voice-samples (one-off)
 modules/services/homelab-ask-bot.nix
 modules/services/status-pages.nix
 modules/apps/                     openlogi.nix, rustdesk.nix, pi.nix
@@ -446,6 +447,28 @@ result (`journalctl -u d1-bench`) and posts it to GitHub as the status
 `bench/d1` on the deployed commit. Two more statuses show VRAM at that moment:
 `vram/cards` (used and total per card) and `vram/programs` (each GPU program's
 own share, Nemotron on the 3050 included).
+
+## Jarvis voice samples (services/jarvis-voice-samples)
+
+A one-off job, not a voice service. About a minute after the deploy, unit
+`jarvis-voice-samples` makes the same short script with three setups, one at
+a time, then stops:
+
+1. Qwen3-TTS 1.7B VoiceDesign on the GTX 1660 SUPER, with a voice made from
+   a text description (a calm British AI butler, no real person's voice).
+2. Chatterbox Turbo on the GTX 1660 SUPER, using that clip as its voice.
+3. Chatterbox Turbo on the CPU only, to time it.
+
+GPU runs go through `packages/gpu-vram-guard.nix` on the 1660 SUPER by UUID;
+the RTX 3050 is never used. d1 stays on that card, so a model that does not
+fit beside it is refused (Qwen then runs on the CPU), and the job stops itself
+before d1's own free-VRAM floor is reached. Python packages are pinned in the module's
+`*-requirements.txt` and installed into throwaway uv venvs; venvs and model
+weights are deleted at the end. Clips, timings (`.json`), what Nemotron
+Speech heard, and `log.txt` stay in `/var/lib/jarvis-voice-samples/out/<runId>/`.
+Run `.github/workflows/voice-samples.yml` by hand to get them as an
+artifact. Change `runId` in the module to run it again. Once Riley picks a
+voice, remove the module, its enable line, the workflow, and that directory.
 
 ## Pi
 

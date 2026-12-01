@@ -1,0 +1,32 @@
+# Collects the one-off Jarvis voice samples (modules/services/jarvis-voice-samples)
+# from the desktop as a build artifact. Run it by hand (workflow_dispatch);
+# it only reads /var/lib/jarvis-voice-samples/out and finishes in seconds,
+# so it never holds up check.yml. Remove it with that module.
+name: voice-samples
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    runs-on: [self-hosted, nix-forge]
+    timeout-minutes: 5
+    steps:
+      - name: Show progress
+        run: |
+          d=/var/lib/jarvis-voice-samples/out
+          ls -laR "$d" || echo "no results yet"
+          for log in "$d"/*/log.txt; do
+            [ -f "$log" ] || continue
+            echo "== $log (last 80 lines)"
+            tail -n 80 "$log"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: jarvis-voice-samples
+          path: /var/lib/jarvis-voice-samples/out
+          if-no-files-found: warn
+          retention-days: 7

@@ -54,6 +54,7 @@
   my.services.docker.enable = true; # Docker Engine for containers
   # Off until Riley picks its GPU and VRAM cap (see modules/services/fluid-speech.nix).
   my.services.fluid-speech.enable = false; # Fluid Speech Pro: accurate speech-to-text for files, on demand
+  my.services.jarvis-voice-samples.enable = true; # One-off Jarvis voice samples (Qwen3-TTS, Chatterbox Turbo) on the GTX 1660 SUPER; runs once, nothing stays running
   my.services.immich.enable = true; # Immich: self-hosted photo/video backup and gallery
   my.services.n8n.enable = true; # n8n: workflow automation editor on port 5678
   my.services.nemotron-speech.enable = true; # Nemotron Speech Streaming: live speech-to-text on the RTX 3050, capped at 1.75 GB VRAM
