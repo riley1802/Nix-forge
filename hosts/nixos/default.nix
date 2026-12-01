@@ -50,6 +50,7 @@
   my.services.arr.radarr.enable = true; # Radarr: movie library automation
   my.services.arr.seerr.enable = true; # Seerr (Jellyseerr): request UI for Jellyfin + *arr
   my.services.arr.sonarr.enable = true; # Sonarr: TV library automation
+  my.services.d1.enable = true; # Liquid d1-2B: decision model on the GTX 1660 SUPER (decides phone model vs Flint)
   my.services.docker.enable = true; # Docker Engine for containers
   # Off until Riley picks its GPU and VRAM cap (see modules/services/fluid-speech.nix).
   my.services.fluid-speech.enable = false; # Fluid Speech Pro: accurate speech-to-text for files, on demand

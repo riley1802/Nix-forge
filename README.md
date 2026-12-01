@@ -30,13 +30,14 @@ modules/services/arr/             Sonarr, Radarr, Lidarr, Bazarr, Prowlarr, Seer
                                   and the shared media directories
 modules/services/                 Immich, n8n, ntfy, Uptime Kuma, Docker, Spark,
                                   nixctl-bridge, homelab-ask-bot, status-pages,
-                                  nemotron-speech, fluid-speech
+                                  nemotron-speech, fluid-speech, d1
 modules/services/homelab-ask-bot.nix
 modules/services/status-pages.nix
 modules/apps/                     openlogi.nix, rustdesk.nix, pi.nix
 pi/                               Pi agent config (models, settings, skills, extensions)
 packages/                         Lidarr build, llama-cpp, agy, homelab-ask-bot,
-                                  nemo-speech-cpp, parakeet-cpp, gpu-vram-guard
+                                  nemo-speech-cpp, parakeet-cpp, gpu-vram-guard,
+                                  llama-cpp-upstream
 packages/agy.nix
 packages/homelab-ask-bot/
 .github/workflows/check.yml       lint, build, promote on the nix-forge runner
@@ -421,6 +422,30 @@ parakeet.cpp v0.6.1 (`packages/parakeet-cpp.nix`), unit `fluid-speech` on
 port 8090. It is in the config but off: turning it on needs its GPU
 (`my.services.fluid-speech.gpu` and `gpuName`) and VRAM cap (`capMiB`), and
 the model hash, which the first build prints.
+
+## d1-2B decision model (services/d1)
+
+Liquid d1-2B (Q8_0, 1.85 GB) answers typed questions about a state (yes or
+no, one of several choices, a score) in one forward pass, without writing
+text. It is the step that decides whether a message needs Flint on Minty or
+the phone's own model can answer. It runs always on the GTX 1660 SUPER, in
+upstream llama.cpp v0.8.0 (`packages/llama-cpp-upstream.nix`; Spark's fork is
+older), unit `d1`, on <http://127.0.0.1:8086> (loopback only, no key yet):
+
+```sh
+curl http://127.0.0.1:8086/v1/systemone -H 'Content-Type: application/json' -d '{
+  "state": "fix my failing NixOS build and open a PR",
+  "questions": {"route": {"type": "choice", "instructions": "Who should answer?",
+    "criteria": {"phone": "Quick chat and facts", "flint": "Code, tools, long tasks"}}}}'
+```
+
+`gpu-vram-guard` caps it at 4.5 GiB on that card. `d1-bench` runs once after
+each deploy that changes it: it times a routing decision on three messages
+(first call and median of five) and reads the card's VRAM, then logs the
+result (`journalctl -u d1-bench`) and posts it to GitHub as the status
+`bench/d1` on the deployed commit. Two more statuses show VRAM at that moment:
+`vram/cards` (used and total per card) and `vram/programs` (each GPU program's
+own share, Nemotron on the 3050 included).
 
 ## Pi
 
