@@ -471,11 +471,11 @@ The voice is `modules/services/jarvis-voice/voice.flac`: an 11 s clip that
 Qwen3-TTS VoiceDesign made from a text description (a calm, smooth British AI
 butler, no real person's voice). Chatterbox copies its timbre on start-up.
 Python packages are pinned in `requirements.txt` and installed into a uv
-venv in `/var/lib/jarvis-voice` (rebuilt only when that file changes); the
+venv in `/var/lib/jarvis-voice-tts` (rebuilt only when that file changes); the
 weights come from Hugging Face at a pinned revision, once. So the first
 start takes a few minutes. `packages/gpu-vram-guard.nix` runs it on the 1660
 SUPER by UUID, capped at 5,000 MiB; the RTX 3050 is never used. Each start
-logs to `/var/lib/jarvis-voice/service.log` (the one before is
+logs to `/var/lib/jarvis-voice-tts/service.log` (the one before is
 `service.log.1`), readable without sudo.
 
 `.github/workflows/tts-check.yml` (run by hand) speaks a test script on the

@@ -28,9 +28,9 @@ jobs:
           if ! curl -fsS "$url/health"; then
             echo; echo "== not ready; the service says:"
             systemctl status --no-pager jarvis-voice.service 2>&1 | head -12 || true
-            tail -n 60 /var/lib/jarvis-voice/service.log.1 2>/dev/null || true
+            tail -n 60 /var/lib/jarvis-voice-tts/service.log.1 2>/dev/null || true
             echo "-- latest start:"
-            tail -n 80 /var/lib/jarvis-voice/service.log 2>/dev/null || true
+            tail -n 80 /var/lib/jarvis-voice-tts/service.log 2>/dev/null || true
             exit 1
           fi
           echo

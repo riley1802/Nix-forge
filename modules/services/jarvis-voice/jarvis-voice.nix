@@ -21,19 +21,20 @@
 # is ready. packages/gpu-vram-guard runs it on the 1660 SUPER only (by
 # UUID), so the RTX 3050 that drives the display is never used.
 #
-# Each start writes its output to /var/lib/jarvis-voice/service.log (the
+# Each start writes its output to /var/lib/jarvis-voice-tts/service.log (the
 # start before it is kept as service.log.1), world-readable, because the
 # GitHub runner cannot read the journal; tts-check prints it on failure.
 #
-# The first deploy ran it as a DynamicUser and it failed within seconds:
-# inside the service, PyTorch's own libraries in the venv would not load
-# ("failed to map segment from shared object"), though they load fine
-# outside it. It now runs as a fixed user with a venv built fresh by that
-# user, and each start logs the mount flags and a test map of one library
-# so the log says why if it happens again. A unit that failed three times
-# was also locked out by systemd's start limit, and a deploy does not start
-# a failed unit again, so there is no start limit now: it retries every
-# minute until it is up (exit 75 from the guard still stops it).
+# The first deploy ran it as a DynamicUser, which made /var/lib/jarvis-voice
+# owned by "nobody". systemd 262 keeps such a directory on an id-mapped
+# mount, and that mount is noexec, so PyTorch's own libraries in the venv
+# could not load ("failed to map segment from shared object"). The state
+# directory is therefore a fresh one, /var/lib/jarvis-voice-tts, made by
+# the fixed user. The old one (about 6 GB of venv) is unused; removing it
+# needs sudo. Each start still logs the mount flags and a test map of one
+# torch library. There is no start limit: a unit locked out by it needs sudo
+# to start again, and a deploy does not start a failed unit, so it retries
+# every minute until it is up (exit 75 from the guard still stops it).
 {
   config,
   lib,
@@ -43,7 +44,7 @@
 let
   cfg = config.my.services.jarvis-voice;
   port = 8092;
-  stateDir = "/var/lib/jarvis-voice";
+  stateDir = "/var/lib/jarvis-voice-tts";
   smi = "${lib.getBin config.hardware.nvidia.package}/bin/nvidia-smi";
 
   # GTX 1660 SUPER, from `nvidia-smi -L` on this machine (as services/spark).
@@ -159,7 +160,7 @@ in
       serviceConfig = {
         User = "jarvis-voice";
         Group = "jarvis-voice";
-        StateDirectory = "jarvis-voice";
+        StateDirectory = "jarvis-voice-tts";
         StateDirectoryMode = "0755";
         UMask = "0022";
         WorkingDirectory = stateDir;

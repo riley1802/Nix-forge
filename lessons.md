@@ -358,23 +358,26 @@ These were installed, broke or got in the way, and Riley had them taken out. Do 
 - **Wrong:** The voice-sample job was set to share the GTX 1660 SUPER with d1-2B, which held 3 GB there, so both GPU samples were refused and ran on the CPU at 20 to 30 times slower than real time.
   **Resolved:** Riley removed d1 for good. Before a GPU job, check what already lives on the card and ask what to free. (2026-12-01)
 
-## A failed service is not started again by a deploy (Dec 1, 2026)
+## A DynamicUser state directory turns noexec for good (Dec 1, 2026)
 
 - **What happened:** `services/jarvis-voice` first ran as a `DynamicUser`
-  unit. It exited within seconds three times, hit systemd's start limit
-  (`Result: start-limit-hit`) and stayed failed. The GitHub runner could not
-  see why: it cannot read the journal, and a DynamicUser state directory
-  sits under `/var/lib/private`, which other units cannot see. A renamed
-  unit (`jarvis-voice-tts`) with a fixed user and a world-readable
-  `service.log` then showed the cause: PyTorch's libraries in the venv would
-  not load inside the service ("failed to map segment from shared object"),
-  though they load fine for the runner.
-- **Resolved:** Switch only restarts changed units that are running, and a
-  start-limited unit refuses to start until `systemctl reset-failed` (needs
-  sudo), so each fix had to ship under a unit name systemd had forgotten.
-  The unit is back to `jarvis-voice`, with no start limit (it retries every
-  minute), a fixed user, a venv rebuilt by that user, and a start-up log of
-  the mount flags plus a test map of one torch library.
-- **Next time:** For a long-running service the runner must check, use a
-  fixed user and a world-readable log from the start, not DynamicUser, and
-  no start limit (`startLimitIntervalSec = 0`) so a deploy can recover it.
+  unit. It exited within seconds, hit systemd's start limit
+  (`Result: start-limit-hit`) and stayed failed; the runner could not see
+  why (no journal access, and `/var/lib/private` is hidden from other
+  units). With a fixed user and a world-readable `service.log`, the cause
+  showed: `import torch` failed with "failed to map segment from shared
+  object". The start-up log then showed the state directory mounted
+  `rw,nosuid,nodev,noexec,relatime,idmapped`, and a test map of the library
+  with exec failed with EPERM.
+- **Why:** with DynamicUser, systemd 262 makes the state directory owned by
+  "nobody" on the host and id-maps it into the service. It keeps doing that
+  for an existing nobody-owned directory after DynamicUser is turned off,
+  and that mount is noexec. A venv's compiled libraries cannot load there.
+- **Resolved:** a fresh state directory (`/var/lib/jarvis-voice-tts`) made by
+  the fixed user. Switch only restarts changed units that are running, and a
+  start-limited unit needs `systemctl reset-failed` (sudo), so the unit has
+  no start limit now (`startLimitIntervalSec = 0`) and retries every minute.
+- **Next time:** a service that runs compiled code from its state directory
+  (pip or uv venvs, downloaded binaries) must not use DynamicUser. For a
+  long-running service the runner checks, use a fixed user and a
+  world-readable log from the start, and no start limit.
