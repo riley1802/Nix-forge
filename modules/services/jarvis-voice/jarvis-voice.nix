@@ -25,10 +25,15 @@
 # start before it is kept as service.log.1), world-readable, because the
 # GitHub runner cannot read the journal; tts-check prints it on failure.
 #
-# The unit is jarvis-voice-tts. The first version was called jarvis-voice,
-# ran as a DynamicUser and failed within seconds three times, which locked
-# it in systemd's start limit; a deploy does not start a failed unit again,
-# so the fix came under a new name, with the fixed user the samples job had.
+# The first deploy ran it as a DynamicUser and it failed within seconds:
+# inside the service, PyTorch's own libraries in the venv would not load
+# ("failed to map segment from shared object"), though they load fine
+# outside it. It now runs as a fixed user with a venv built fresh by that
+# user, and each start logs the mount flags and a test map of one library
+# so the log says why if it happens again. A unit that failed three times
+# was also locked out by systemd's start limit, and a deploy does not start
+# a failed unit again, so there is no start limit now: it retries every
+# minute until it is up (exit 75 from the guard still stops it).
 {
   config,
   lib,
@@ -81,14 +86,30 @@ let
         ]
       }:/run/opengl-driver/lib"
 
-      # Rebuild the venv only when requirements.txt changes.
+      # Rebuild the venv only when requirements.txt changes. The "fixed
+      # user" mark rebuilt the one the DynamicUser first deploy made.
       want="${requirements}"
-      if [[ ! -x venv/bin/python || "$(cat venv/.requirements 2>/dev/null)" != "$want" ]]; then
+      mark="$want fixed user"
+      echo "running as $(id -un) ($(id -u)); mounts of / and the state directory:"
+      grep -E " (/|${stateDir}|/var/lib) " /proc/self/mountinfo || true
+      lib=venv/lib/python3.12/site-packages/torch/lib/libtorch_global_deps.so
+      if [[ -f $lib ]]; then
+        ${python}/bin/python3 -I -c '
+      import mmap, os, sys
+      fd = os.open(sys.argv[1], os.O_RDONLY)
+      try:
+          mmap.mmap(fd, 4096, prot=mmap.PROT_READ | mmap.PROT_EXEC)
+          print("test map of a torch library with exec: ok")
+      except OSError as e:
+          print("test map of a torch library with exec failed:", e)
+      ' "$lib" || true
+      fi
+      if [[ ! -x venv/bin/python || "$(cat venv/.requirements 2>/dev/null)" != "$mark" ]]; then
         echo "installing the Python packages (first start or new requirements)"
         rm -rf venv.new
         uv venv --python ${python}/bin/python3.12 venv.new
         uv pip install --python venv.new/bin/python --only-binary :all: -r "$want"
-        echo "$want" > venv.new/.requirements
+        echo "$mark" > venv.new/.requirements
         rm -rf venv uv-cache
         mv venv.new venv
       fi
@@ -128,13 +149,13 @@ in
     };
     users.groups.jarvis-voice = { };
 
-    systemd.services.jarvis-voice-tts = {
+    systemd.services.jarvis-voice = {
       description = "Jarvis's voice: Chatterbox Turbo TTS (GTX 1660 SUPER)";
       after = [ "network-online.target" ];
       wants = [ "network-online.target" ];
       wantedBy = [ "multi-user.target" ];
-      startLimitIntervalSec = 1800;
-      startLimitBurst = 3;
+      # No start limit: a locked-out unit needs sudo to start again.
+      startLimitIntervalSec = 0;
       serviceConfig = {
         User = "jarvis-voice";
         Group = "jarvis-voice";
@@ -144,7 +165,7 @@ in
         WorkingDirectory = stateDir;
         ExecStart = lib.getExe run;
         Restart = "on-failure";
-        RestartSec = 30;
+        RestartSec = 60;
         RestartPreventExitStatus = [ guardExit ];
         TimeoutStopSec = 20;
         MemoryMax = "8G";

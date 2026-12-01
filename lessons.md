@@ -364,11 +364,17 @@ These were installed, broke or got in the way, and Riley had them taken out. Do 
   unit. It exited within seconds three times, hit systemd's start limit
   (`Result: start-limit-hit`) and stayed failed. The GitHub runner could not
   see why: it cannot read the journal, and a DynamicUser state directory
-  sits under `/var/lib/private`, which other units cannot see.
-- **Resolved:** The fix shipped as a new unit name (`jarvis-voice-tts`), since
-  switch only restarts changed units that are running and a start-limited
-  unit refuses to start until `systemctl reset-failed` (needs sudo). It runs
-  as a fixed user with `StateDirectoryMode = "0755"` and writes each start's
-  output to a world-readable `service.log`, which `tts-check` prints.
+  sits under `/var/lib/private`, which other units cannot see. A renamed
+  unit (`jarvis-voice-tts`) with a fixed user and a world-readable
+  `service.log` then showed the cause: PyTorch's libraries in the venv would
+  not load inside the service ("failed to map segment from shared object"),
+  though they load fine for the runner.
+- **Resolved:** Switch only restarts changed units that are running, and a
+  start-limited unit refuses to start until `systemctl reset-failed` (needs
+  sudo), so each fix had to ship under a unit name systemd had forgotten.
+  The unit is back to `jarvis-voice`, with no start limit (it retries every
+  minute), a fixed user, a venv rebuilt by that user, and a start-up log of
+  the mount flags plus a test map of one torch library.
 - **Next time:** For a long-running service the runner must check, use a
-  fixed user and a world-readable log from the start, not DynamicUser.
+  fixed user and a world-readable log from the start, not DynamicUser, and
+  no start limit (`startLimitIntervalSec = 0`) so a deploy can recover it.

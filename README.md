@@ -453,7 +453,7 @@ all of it from the desktop.
 ## Jarvis's voice (services/jarvis-voice)
 
 Chatterbox Turbo text-to-speech on the GTX 1660 SUPER, picked by Riley by
-ear on Dec 1, 2026 over Qwen3-TTS and Kokoro. Unit `jarvis-voice-tts`, an
+ear on Dec 1, 2026 over Qwen3-TTS and Kokoro. Unit `jarvis-voice`, an
 OpenAI-style API on <http://127.0.0.1:8092> (loopback only, no key yet):
 
 ```sh
