@@ -37,8 +37,9 @@ let
   # choice. Text only for now, so the picture encoder (mmproj) is not loaded.
   model = pkgs.fetchurl {
     name = "d1-2B-Q8_0.gguf";
+    # Hash from the first CI fetch over HTTPS (Dec 1, 2026); 1,846,240,576 bytes.
     url = "https://huggingface.co/LiquidAI/d1-2B-GGUF/resolve/main/d1-2B-Q8_0.gguf";
-    hash = lib.fakeHash;
+    hash = "sha256-BzMT2StTsKyBk9tukGyzx4qYGD0kSxW3uPVCYRXGc4w=";
   };
 
   run = pkgs.writeShellScript "d1-run" ''
