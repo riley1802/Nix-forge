@@ -53,7 +53,7 @@
   my.services.docker.enable = true; # Docker Engine for containers
   # Off until Riley picks its GPU and VRAM cap (see modules/services/fluid-speech.nix).
   my.services.fluid-speech.enable = false; # Fluid Speech Pro: accurate speech-to-text for files, on demand
-  my.services.jarvis-voice-samples.enable = true; # One-off Jarvis voice samples (Qwen3-TTS, Chatterbox Turbo) on the GTX 1660 SUPER; runs once per runId, nothing stays running
+  my.services.jarvis-voice.enable = true; # Jarvis's voice: Chatterbox Turbo TTS on the GTX 1660 SUPER, OpenAI-style API on 127.0.0.1:8092
   my.services.immich.enable = true; # Immich: self-hosted photo/video backup and gallery
   my.services.n8n.enable = true; # n8n: workflow automation editor on port 5678
   my.services.message-router.enable = true; # Message router: SetFit classifier on the CPU that sends each message to the phone's model or Flint; retrains nightly

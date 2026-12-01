@@ -31,7 +31,7 @@ modules/services/arr/             Sonarr, Radarr, Lidarr, Bazarr, Prowlarr, Seer
 modules/services/                 Immich, n8n, ntfy, Uptime Kuma, Docker, Spark,
                                   nixctl-bridge, homelab-ask-bot, status-pages,
                                   nemotron-speech, fluid-speech,
-                                  message-router, jarvis-voice-samples (one-off)
+                                  message-router, jarvis-voice
 modules/services/homelab-ask-bot.nix
 modules/services/status-pages.nix
 modules/apps/                     openlogi.nix, rustdesk.nix, pi.nix
@@ -119,8 +119,8 @@ The workstation uses:
 - unfree packages and redistributable firmware
 - the proprietary stable NVIDIA driver with modesetting
 - two NVIDIA GPUs, 6 GiB each. The RTX 3050 is the display card. The GTX
-  1660 SUPER is free for one-off GPU jobs (Spark is off and d1-2B removed,
-  both Dec 1, 2026).
+  1660 SUPER runs Jarvis's voice (Chatterbox Turbo); Spark is off and d1-2B
+  removed, both Dec 1, 2026.
 - KDE Plasma 6 on Wayland with SDDM. KWin is pinned to the RTX 3050 through
   `/run/display-gpu`, because `KWIN_DRM_DEVICES` is split on `:` and the PCI
   path contains colons. Plasma (X11) stays in the SDDM menu. Cinnamon remains
@@ -348,7 +348,7 @@ and leave open registration disabled.
 
 Machine learning for faces and search runs on CPU. The module default
 is one worker. The RTX 3050 is left to the desktop. The GTX 1660 SUPER
-is kept for GPU model jobs.
+runs Jarvis's voice.
 
 On the phone:
 
@@ -450,27 +450,37 @@ model in only if it scores at least as well on `[test]` as the running one.
 `my.services.message-router.baseModel`. The `router-report` workflow prints
 all of it from the desktop.
 
-## Jarvis voice samples (services/jarvis-voice-samples)
+## Jarvis's voice (services/jarvis-voice)
 
-A one-off job, not a voice service. Right after the deploy that sets a new
-`runId`, unit `jarvis-voice-samples` makes the same short script with two
-models, one at a time, then stops:
+Chatterbox Turbo text-to-speech on the GTX 1660 SUPER, picked by Riley by
+ear on Dec 1, 2026 over Qwen3-TTS and Kokoro. Unit `jarvis-voice`, an
+OpenAI-style API on <http://127.0.0.1:8092> (loopback only, no key yet):
 
-1. Qwen3-TTS 1.7B VoiceDesign on the GTX 1660 SUPER, with a voice made from
-   a text description (a calm British AI butler, no real person's voice).
-2. Chatterbox Turbo on the GTX 1660 SUPER, using that clip as its voice.
+```sh
+curl http://127.0.0.1:8092/v1/audio/speech -H 'Content-Type: application/json' \
+  -d '{"input": "Good evening, Riley.", "response_format": "mp3"}' -o hello.mp3
+```
 
-Run `2026-12-01b` made both on the CPU (d1-2B was on the card then); its
-results stay in `out/2026-12-01b/` and are not made again. GPU runs go
-through `packages/gpu-vram-guard.nix` on the 1660 SUPER by UUID; the RTX
-3050 is never used. Python packages are pinned in the module's
-`*-requirements.txt` and installed into throwaway uv venvs; venvs and model
-weights are deleted at the end. Clips, timings (`.json`), what Nemotron
-Speech heard, and `log.txt` stay in `/var/lib/jarvis-voice-samples/out/<runId>/`.
-Run `.github/workflows/voice-samples.yml` by hand to get them as an
-artifact; it also prints the newest run's mp3 copies and results as base64
-in its log. Change `runId` in the module to run it again. Once Riley picks a
-voice, remove the module, its enable line, the workflow, and that directory.
+Formats: mp3 (default), wav, flac, opus, aac, pcm (raw 24 kHz 16-bit mono).
+`model` and `voice` are ignored, and `speed` is not supported. Replies carry
+`X-Generation-Seconds` and `X-Audio-Seconds`. `GET /health` is 503 until the
+model is loaded. Input up to 4,096 characters is spoken in pieces of whole
+sentences of up to 350 characters, one request at a time.
+
+The voice is `modules/services/jarvis-voice/voice.flac`: an 11 s clip that
+Qwen3-TTS VoiceDesign made from a text description (a calm, smooth British AI
+butler, no real person's voice). Chatterbox copies its timbre on start-up.
+Python packages are pinned in `requirements.txt` and installed into a uv
+venv in `/var/lib/jarvis-voice` (rebuilt only when that file changes); the
+weights come from Hugging Face at a pinned revision, once. So the first
+start takes a few minutes. `packages/gpu-vram-guard.nix` runs it on the 1660
+SUPER by UUID, capped at 5,000 MiB; the RTX 3050 is never used.
+
+`.github/workflows/tts-check.yml` (run by hand) speaks a test script on the
+desktop, prints the timings, has Nemotron Speech write down what it heard,
+and prints the clip as base64. The voice samples that led to the pick
+(Kokoro George, Qwen3-TTS, Chatterbox Turbo, CPU and GPU) were made by a
+one-off job, since removed; they are in the project files, `jarvis-voice/`.
 
 ## Pi
 

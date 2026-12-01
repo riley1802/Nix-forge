@@ -1,0 +1,138 @@
+# Jarvis's voice: Chatterbox Turbo text-to-speech on the GTX 1660 SUPER,
+# picked by Riley by ear on Dec 1 2026 over Qwen3-TTS and Kokoro.
+#
+# The voice is voice.flac, a 11 s clip that Qwen3-TTS VoiceDesign made from
+# a text description (a calm, smooth British AI butler; no real person's
+# voice). Chatterbox copies its timbre, so the service sounds like the test
+# clip Riley chose (run 2026-12-01d of the old jarvis-voice-samples job).
+#
+# OpenAI-style API on 127.0.0.1:8092, loopback only, no key yet:
+#   POST /v1/audio/speech  {"input": "...", "response_format": "mp3"}
+#   GET  /v1/models, GET /health (503 while loading)
+# See server.py for the formats and the timing headers.
+#
+# Measured on this card (Dec 1 2026): 0.6 s for the first sentence, 2.9 s
+# for 10 s of speech, 3.4 GB of VRAM at peak (float32).
+#
+# Python packages come from PyPI into a uv venv in the state directory,
+# pinned in requirements.txt (wheels only); it is rebuilt only when that
+# file changes. The weights come from Hugging Face at a pinned revision,
+# once. The first start therefore takes a few minutes; /health says when it
+# is ready. packages/gpu-vram-guard runs it on the 1660 SUPER only (by
+# UUID), so the RTX 3050 that drives the display is never used.
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  cfg = config.my.services.jarvis-voice;
+  port = 8092;
+  stateDir = "/var/lib/jarvis-voice";
+  smi = "${lib.getBin config.hardware.nvidia.package}/bin/nvidia-smi";
+
+  # GTX 1660 SUPER, from `nvidia-smi -L` on this machine (as services/spark).
+  gpu = "GPU-f2ae9716-6783-f900-4fed-c05b9cb3a6aa";
+  # Peak was 3,460 MiB for 11 s of speech in the samples; longer pieces
+  # (up to 350 characters) need more. The card has about 5.6 GiB free.
+  capMiB = 5000;
+  reserveMiB = 256;
+  floorMiB = 128;
+  guardExit = 75;
+
+  # ResembleAI/chatterbox-turbo on Hugging Face, the revision the samples used.
+  revision = "749d1c1a46eb10492095d68fbcf55691ccf137cd";
+
+  python = pkgs.python312;
+  requirements = ./requirements.txt;
+
+  run = pkgs.writeShellApplication {
+    name = "jarvis-voice";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.gpu-vram-guard
+      pkgs.uv
+    ];
+    text = ''
+      cd ${stateDir}
+      export HOME=${stateDir} HF_HOME=${stateDir}/hf NUMBA_CACHE_DIR=${stateDir}/numba
+      export UV_CACHE_DIR=${stateDir}/uv-cache UV_PYTHON_DOWNLOADS=never
+      export HF_HUB_DISABLE_TELEMETRY=1 TOKENIZERS_PARALLELISM=false
+      export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+      # PyPI wheels need libstdc++ and friends; libcuda comes from the driver.
+      export LD_LIBRARY_PATH="${
+        lib.makeLibraryPath [
+          pkgs.stdenv.cc.cc.lib
+          pkgs.zlib
+          pkgs.libsndfile
+        ]
+      }:/run/opengl-driver/lib"
+
+      # Rebuild the venv only when requirements.txt changes.
+      want="${requirements}"
+      if [[ ! -x venv/bin/python || "$(cat venv/.requirements 2>/dev/null)" != "$want" ]]; then
+        echo "installing the Python packages (first start or new requirements)"
+        rm -rf venv.new
+        uv venv --python ${python}/bin/python3.12 venv.new
+        uv pip install --python venv.new/bin/python --only-binary :all: -r "$want"
+        echo "$want" > venv.new/.requirements
+        rm -rf venv uv-cache
+        mv venv.new venv
+      fi
+
+      exec gpu-vram-guard --smi ${smi} --gpu ${gpu} --expect 1660 \
+        --cap ${toString capMiB} --reserve ${toString reserveMiB} \
+        --floor ${toString floorMiB} --label jarvis-voice \
+        -- venv/bin/python -I ${./server.py} \
+        --host 127.0.0.1 --port ${toString port} \
+        --voice ${./voice.flac} --revision ${revision} \
+        --ffmpeg ${lib.getExe pkgs.ffmpeg-headless}
+    '';
+  };
+in
+{
+  options.my.services.jarvis-voice.enable =
+    lib.mkEnableOption "Jarvis's voice, Chatterbox Turbo text-to-speech on the GTX 1660 SUPER";
+
+  config = lib.mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = config.my.hardware.nvidia.enable;
+        message = "services/jarvis-voice needs hardware/nvidia (nixctl enable hardware/nvidia)";
+      }
+      {
+        assertion = !config.my.services.spark.enable;
+        message = "services/jarvis-voice and services/spark both need the GTX 1660 SUPER; turn one off";
+      }
+    ];
+
+    systemd.services.jarvis-voice = {
+      description = "Jarvis's voice: Chatterbox Turbo TTS (GTX 1660 SUPER)";
+      after = [ "network-online.target" ];
+      wants = [ "network-online.target" ];
+      wantedBy = [ "multi-user.target" ];
+      startLimitIntervalSec = 1800;
+      startLimitBurst = 3;
+      serviceConfig = {
+        DynamicUser = true;
+        StateDirectory = "jarvis-voice";
+        WorkingDirectory = stateDir;
+        ExecStart = lib.getExe run;
+        Restart = "on-failure";
+        RestartSec = 30;
+        RestartPreventExitStatus = [ guardExit ];
+        TimeoutStopSec = 20;
+        MemoryMax = "8G";
+        ProtectHome = true;
+        PrivateTmp = true;
+        NoNewPrivileges = true;
+        # CUDA JIT and the driver need writable executable pages, and the
+        # GPU device nodes are not visible inside a user namespace.
+        MemoryDenyWriteExecute = false;
+        PrivateUsers = false;
+        PrivateDevices = false;
+      };
+    };
+  };
+}
