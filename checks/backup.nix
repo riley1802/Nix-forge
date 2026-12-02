@@ -2,9 +2,28 @@
 # `nix flake check` and so by check.yml. A local folder stands in for Google
 # Drive, and plain files stand in for the agenix secrets. The test runs the
 # real service three times, checks what prune removed, then restores the
-# snapshot and reads the files and the Postgres dump back.
+# snapshot and reads the files and the Postgres dump back. Last, it breaks a
+# run and checks that the failure, and only the failure, reaches ntfy (a
+# small stand-in server that records what it is sent).
 { pkgs }:
 let
+  ntfySink = pkgs.writeText "ntfy-sink.py" ''
+    import http.server
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            with open("/tmp/ntfy-posts", "a") as f:
+                f.write(self.path + "\n")
+                f.write("title: " + str(self.headers.get("Title")) + "\n")
+                f.write("auth: " + str(self.headers.get("Authorization")) + "\n")
+                f.write(body.decode(errors="replace") + "\n--\n")
+            self.send_response(200)
+            self.end_headers()
+
+    http.server.HTTPServer(("127.0.0.1", 2586), H).serve_forever()
+  '';
+
   # The two options of agenix the module uses, without decryption.
   agenixStub =
     { lib, ... }:
@@ -55,6 +74,11 @@ pkgs.testers.runNixOSTest {
           "/var/backup/postgresql"
           "/srv/data"
         ];
+        alertTopic = "backup-test";
+      };
+      systemd.services.ntfy-sink = {
+        wantedBy = [ "multi-user.target" ];
+        serviceConfig.ExecStart = "${pkgs.python3}/bin/python3 ${ntfySink}";
       };
       # The local backend in place of Drive; the remote keeps its name.
       services.restic.backups.desktop.rcloneConfig = lib.mkForce { type = "local"; };
@@ -63,7 +87,9 @@ pkgs.testers.runNixOSTest {
 
   testScript = ''
     machine.wait_for_unit("postgresql.target")
+    machine.wait_for_open_port(2586)
     machine.succeed("install -d -m 0755 /run/agenix")
+    machine.succeed("printf 'apps_token = tk_test\\n' > /run/agenix/ntfy-passwords")
     machine.succeed("head -c 32 /dev/urandom | base64 > /run/agenix/restic-password")
     # Same shape as the real sign-in file (a quoted JSON token); the local
     # backend ignores it, and systemd has to parse it.
@@ -95,5 +121,17 @@ pkgs.testers.runNixOSTest {
     machine.succeed("grep -q 'CREATE DATABASE testdb' /tmp/r/var/backup/postgresql/all.sql")
     machine.succeed("grep -q '^424242$' /tmp/r/var/backup/postgresql/all.sql")
     machine.succeed("restic-desktop check")
+
+    # Three good runs sent nothing.
+    machine.succeed("test ! -e /tmp/ntfy-posts")
+
+    # A run with the password gone fails, and the failure is posted.
+    machine.succeed("mv /run/agenix/restic-password /run/agenix/restic-password.off")
+    machine.fail("systemctl start restic-backups-desktop.service")
+    machine.wait_until_succeeds("grep -qx /backup-test /tmp/ntfy-posts", timeout=60)
+    machine.succeed("grep -qx 'title: Desktop backup failed' /tmp/ntfy-posts")
+    machine.succeed("grep -qx 'auth: Bearer tk_test' /tmp/ntfy-posts")
+    print(machine.succeed("cat /tmp/ntfy-posts"))
+    machine.succeed("test $(grep -cx /backup-test /tmp/ntfy-posts) = 1")
   '';
 }
