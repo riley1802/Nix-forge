@@ -23,6 +23,8 @@
 #   secrets/restic-password.age  the repository password, made by a command
 #                                 that never shows it (README, "Backups")
 #   secrets/rclone-drive.age     the Drive sign-in, made by drive-signin
+# A failed run posts the last lines of its log to ntfy (alertTopic), as the
+# "apps" user, like the deploy report. A good night sends nothing.
 # Losing the restic password loses the backup, so the password is encrypted
 # to more than one key (secrets/secrets.nix).
 # https://restic.readthedocs.io/en/stable/030_preparing_a_new_repo.html
@@ -78,6 +80,37 @@ let
       echo "Saved secrets/rclone-drive.age. Commit and push it."
     '';
   };
+
+  # Started by systemd when the backup unit fails (OnFailure). Posts the
+  # last lines of that run's log to ntfy on this machine.
+  # https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html#OnFailure=
+  # https://docs.ntfy.sh/publish/
+  backupAlert = pkgs.writeShellApplication {
+    name = "backup-alert";
+    runtimeInputs = [
+      pkgs.curl
+      pkgs.gnused
+      pkgs.coreutils
+      config.systemd.package
+    ];
+    text = ''
+      token="$(sed -nE 's/^apps_token[[:space:]]*[=:][[:space:]]*//p' ${cfg.ntfyTokenFile} | head -n 1 | tr -d '\r\n')"
+      if [[ -z "$token" ]]; then
+        echo "backup-alert: no apps_token in ${cfg.ntfyTokenFile}" >&2
+        exit 1
+      fi
+      unit=restic-backups-desktop.service
+      run="$(systemctl show -p InvocationID --value "$unit")"
+      log="$(journalctl --no-pager -o cat -n 8 "_SYSTEMD_INVOCATION_ID=$run" | tail -c 1500)"
+      curl --fail --silent --show-error --max-time 15 --retry 3 \
+        -H @<(printf 'Authorization: Bearer %s\n' "$token") \
+        -H "Title: Desktop backup failed" \
+        -H "Priority: high" \
+        -H "Tags: warning" \
+        --data-binary "''${log:-no log lines; see journalctl -u $unit}" \
+        "${cfg.ntfyUrl}/${cfg.alertTopic}" > /dev/null
+    '';
+  };
 in
 {
   options.my.infra.backup = {
@@ -104,6 +137,23 @@ in
       ];
       defaultText = lib.literalExpression ''[ "/var/backup/postgresql" "/vault/immich" … "/home/''${config.my.user}" ]'';
       description = "What the backup copies. A missing path fails the run.";
+    };
+
+    alertTopic = lib.mkOption {
+      type = lib.types.str;
+      description = "ntfy topic a failed run posts to. Nothing is sent when a run succeeds.";
+    };
+
+    ntfyUrl = lib.mkOption {
+      type = lib.types.str;
+      default = "http://127.0.0.1:2586";
+      description = "The ntfy server, on this machine.";
+    };
+
+    ntfyTokenFile = lib.mkOption {
+      type = lib.types.str;
+      default = "/run/agenix/ntfy-passwords";
+      description = "File with the apps user's line `apps_token = ...` (modules/services/ntfy.nix).";
     };
   };
 
@@ -170,8 +220,19 @@ in
       systemd.services.restic-backups-desktop = {
         after = [ "postgresql.target" ];
         wants = [ "postgresql.target" ];
-        # Starts only once /vault (Immich) is mounted.
-        unitConfig.RequiresMountsFor = [ "/vault" ];
+        unitConfig = {
+          # Starts only once /vault (Immich) is mounted.
+          RequiresMountsFor = [ "/vault" ];
+          OnFailure = [ "backup-alert.service" ];
+        };
+      };
+
+      systemd.services.backup-alert = {
+        description = "Post a failed backup to ntfy";
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = lib.getExe backupAlert;
+        };
       };
     })
   ];

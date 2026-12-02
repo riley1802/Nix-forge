@@ -315,6 +315,7 @@ pkexec cat /run/agenix/ntfy-passwords
 | `shows` | Sonarr | An episode file is imported |
 | `music` | Lidarr | A release is imported |
 | `uptime` | Uptime Kuma | A monitor changes state |
+| `backup` | The nightly backup | A run fails (a good night sends nothing) |
 
 A grab, which is the moment a torrent is added, does not notify. An
 upgrade to a better copy does not notify either. Those switches are in

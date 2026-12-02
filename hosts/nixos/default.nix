@@ -59,6 +59,7 @@
   my.infra.fluent-bit.enable = true; # Fluent Bit: sends the journal to Loki
   # Off until secrets/restic-password.age and secrets/rclone-drive.age exist (README, "Backups").
   my.infra.backup.enable = false; # Backup: nightly 5 AM restic copy to Google Drive, one year kept
+  my.infra.backup.alertTopic = "backup"; # ntfy topic for a failed backup (a good night sends nothing)
   my.services.podman.enable = true; # Podman: container engine, with a Docker-compatible socket
   my.services.immich.enable = true; # Immich: self-hosted photo/video backup and gallery
   my.services.n8n.enable = true; # n8n: workflow automation editor on port 5678
