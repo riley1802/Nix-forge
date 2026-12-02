@@ -1,4 +1,4 @@
-# One-off read-only probe on the desktop. Third pass: did the OpenLogi
+# One-off read-only probe on the desktop. Fourth pass (after his re-login): did the OpenLogi
 # overlay fix (26df63b) land, and has the NoWaylandLib panic stopped? Reads
 # the journal gateway (127.0.0.1:19531), process list and ELF run paths.
 # Changes nothing. Runs on pushes to this probe branch only.
@@ -36,7 +36,10 @@ jobs:
           j=http://127.0.0.1:19531/entries
           curl -sS --max-time 120 -H 'Accept: application/json' "$j?boot&MESSAGE=called%20%60Result::unwrap()%60%20on%20an%20%60Err%60%20value:%20NoWaylandLib" > "$RUNNER_TEMP/p.json" || true
           echo "== NoWaylandLib panics this boot: $(wc -l < "$RUNNER_TEMP/p.json")"
-          jq -r '.__REALTIME_TIMESTAMP|tonumber/1e6|todate' "$RUNNER_TEMP/p.json" | awk '{d=substr($1,1,13); c[d]++} END{for(k in c) print k":00", c[k]}' | sort | tail -8
-          echo "-- newest:"; jq -r '.__REALTIME_TIMESTAMP|tonumber/1e6|todate' "$RUNNER_TEMP/p.json" | tail -3
+          echo "-- per 10 minutes (UTC):"
+          jq -r '.__REALTIME_TIMESTAMP|tonumber/1e6|todate' "$RUNNER_TEMP/p.json" | awk '{d=substr($1,1,15); c[d]++} END{for(k in c) print k"0", c[k]}' | sort | tail -12
+          echo "-- newest (time, binary):"; jq -r '[(.__REALTIME_TIMESTAMP|tonumber/1e6|todate), (._EXE//"-")]|@tsv' "$RUNNER_TEMP/p.json" | tail -3
+          echo "== desktop session logins this boot:"
+          curl -sS --max-time 60 -H 'Accept: application/json' "$j?boot&SYSLOG_IDENTIFIER=systemd-logind" | jq -r 'select(.MESSAGE|test("New session|Removed session")) | [(.__REALTIME_TIMESTAMP|tonumber/1e6|todate), .MESSAGE]|@tsv' | tail -6
           rm -f "$RUNNER_TEMP/p.json"
           true
