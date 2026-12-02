@@ -1,4 +1,4 @@
-# One-off read-only probe on the desktop. Fifth pass: what still starts the old build: did the OpenLogi
+# One-off read-only probe on the desktop. Sixth pass: after he restarted openlogi-agent (04:19Z): did the OpenLogi
 # overlay fix (26df63b) land, and has the NoWaylandLib panic stopped? Reads
 # the journal gateway (127.0.0.1:19531), process list and ELF run paths.
 # Changes nothing. Runs on pushes to this probe branch only.
@@ -24,6 +24,7 @@ jobs:
         run: |
           set -u
           date -u
+          echo "== waiting 3 minutes so a crash would show"; timeout 180 tail -f /dev/null || true; date -u
           echo "== uptime: $(cut -d' ' -f1 /proc/uptime) s; booted $(date -u -d "@$(( $(date +%s) - $(cut -d. -f1 /proc/uptime) ))")"
           old=/nix/store/y9w9i8sss9hn3k1j354dhdk1r58mykh1-openlogi-0.8.19
           echo "== old build present: $(test -e $old && echo yes || echo no)"
@@ -41,7 +42,7 @@ jobs:
           j=http://127.0.0.1:19531/entries
           q='MESSAGE=called%20%60Result::unwrap()%60%20on%20an%20%60Err%60%20value:%20NoWaylandLib'
           echo "== newest panic entries: time, exe, user unit, unit, cgroup, pid, comm"
-          curl -sS --max-time 120 -H 'Accept: application/json' -H 'Range: entries=:-5:5' "$j?boot&$q" \
+          curl -sS --max-time 120 -H 'Accept: application/json' -H 'Range: entries=:-3:3' "$j?boot&$q" \
             | jq -r '[(.__REALTIME_TIMESTAMP|tonumber/1e6|todate), (._EXE//"-"), (._SYSTEMD_USER_UNIT//"-"), (._SYSTEMD_UNIT//"-"), (._SYSTEMD_CGROUP//"-"), (._PID//"-"), (._COMM//"-")]|@tsv'
           echo "== openlogi-agent unit start/stop lines this boot (newest 15):"
           curl -sS --max-time 60 -H 'Accept: application/json' "$j?boot&USER_UNIT=openlogi-agent.service" \
