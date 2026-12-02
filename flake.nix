@@ -62,6 +62,10 @@
         pkgs = nixpkgs.legacyPackages.x86_64-linux;
         postgresql = inputs.self.nixosConfigurations.nixos.config.services.postgresql.package;
       };
+      # The backup module in a test VM: backs up, prunes, restores.
+      checks.x86_64-linux.backup = import ./checks/backup.nix {
+        pkgs = nixpkgs.legacyPackages.x86_64-linux;
+      };
       formatter.x86_64-linux = nixpkgs.legacyPackages.x86_64-linux.nixpkgs-fmt;
     };
 }
