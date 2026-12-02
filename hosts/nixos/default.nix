@@ -53,6 +53,7 @@
   # Off until Riley picks its GPU and VRAM cap (see modules/services/fluid-speech.nix).
   my.services.fluid-speech.enable = false; # Fluid Speech Pro: accurate speech-to-text for files, on demand
   my.services.jarvis-voice.enable = true; # Jarvis's voice: Chatterbox Turbo TTS on the GTX 1660 SUPER, OpenAI-style API on 127.0.0.1:8092
+  my.infra.prometheus.enable = true; # Prometheus: one year of machine stats, 127.0.0.1:9090
   my.services.podman.enable = true; # Podman: container engine, with a Docker-compatible socket
   my.services.immich.enable = true; # Immich: self-hosted photo/video backup and gallery
   my.services.n8n.enable = true; # n8n: workflow automation editor on port 5678
