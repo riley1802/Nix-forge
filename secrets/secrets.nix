@@ -16,6 +16,10 @@ in
   # Losing both copies means the installed app can't be updated.
   "cassini-keystore.age".publicKeys = recipients;
   "cassini-keystore-password.age".publicKeys = recipients;
+  # Ledger Rush's app signing key and its password (modules/services/ledger-rush-signing-key).
+  # Losing both copies means the installed game can't be updated.
+  "ledger-rush-keystore.age".publicKeys = recipients;
+  "ledger-rush-keystore-password.age".publicKeys = recipients;
   # GitHub fine-grained token (Nix-forge only, Commit statuses: read and write) for the deploy report.
   "github-deploy-status.age".publicKeys = recipients;
   # Grafana secret key (signs stored data source secrets). Riley creates it.

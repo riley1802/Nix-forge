@@ -69,6 +69,7 @@
   # fingerprint is in passkey.appCertSha256.
   my.services.jarvis-hub.passkey.rpId = "nixos.taile9f484.ts.net";
   my.services.cassini-signing-key.enable = true; # Cassini app's signing key, decrypted root-only and checked at boot; nothing signs with it yet
+  my.services.ledger-rush-signing-key.enable = true; # Ledger Rush's signing key, decrypted root-only and checked at boot; nothing signs with it yet
   my.services.nemotron-speech.enable = true; # Nemotron Speech Streaming: live speech-to-text on the RTX 3050, capped at 1.75 GB VRAM
   my.services.ntfy.enable = true; # ntfy: simple HTTP-based push notifications
   my.services.uptime-kuma.enable = true; # Uptime Kuma: uptime monitoring and status pages
