@@ -197,7 +197,8 @@ The NixOS firewall stays enabled.
   `127.0.0.1:3000`. Tailscale Serve presents HTTPS for
   `nixos.taile9f484.ts.net:3000`. Prometheus (`127.0.0.1:9090`) is its data
   source. The first sign-in is admin/admin; change it at once. The secret key
-  is `secrets/grafana-secret-key.age`.
+  is `secrets/grafana-secret-key.age`. The Node Exporter Full dashboard is a
+  pinned, read-only file in `modules/infra/grafana-dashboards/`.
 - n8n accepts TCP port 5678 on `tailscale0` only. The process listens on
   `127.0.0.1:5678`. Tailscale Serve presents HTTPS for
   `nixos.taile9f484.ts.net:5678`. This computer uses
