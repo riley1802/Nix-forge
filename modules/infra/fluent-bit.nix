@@ -42,11 +42,15 @@ in
               name = "systemd";
               tag = "journal";
               # Where it left off, so a restart neither skips nor repeats.
-              # On the very first start it reads the whole journal (about 5
-              # days at the 500 MB cap).
+              # On the very first start (Dec 2) it read the whole journal, but
+              # Loki only takes lines up to an hour older than the newest line
+              # of the same stream, so most of the older days were refused.
               db = "/var/lib/fluent-bit/journal.db";
               strip_underscores = "on";
               lowercase = "on";
+              # While Loki can't take lines, stop reading the journal at this
+              # much held in memory, and pick up from the cursor later.
+              mem_buf_limit = "50MB";
             }
           ];
           filters = [
@@ -68,6 +72,13 @@ in
               # Only `message` is left, so the line is the plain log text.
               drop_single_key = "raw";
               line_format = "json";
+              # The default is one retry, then the lines are dropped. On Dec 2
+              # Loki answered 500 for its first seconds after start and those
+              # lines were lost. Loki's 5xx and 429 answers are retried with
+              # backoff (up to about 33 minutes apart); a 400 (a line Loki
+              # will never take) is still dropped, so nothing loops forever.
+              # https://docs.fluentbit.io/manual/administration/scheduling-and-retries
+              retry_limit = "no_limits";
             }
           ];
         };
