@@ -9,7 +9,8 @@ let
   cfg = config.my.network.tailscale;
   # One list, so the serve lines, the serve-off lines, and the status
   # check cannot drift. A route with `on = false` is one this machine
-  # used to publish. tailscaled keeps it until `serve off`.
+  # used to publish. tailscaled keeps it until `serve off`. `target` is the
+  # local port when it differs from the tailnet port.
   # Retired serve ports: 3010 Homepage, 19999 Netdata, 7575 homarr, 8081–8082 llama.cpp,
   # 8084–8085 breeze-tts, 8087 kokoro, 8088 open-webui — modules removed.
   routes = [
@@ -41,7 +42,21 @@ let
       port = 3000;
       on = config.my.infra.grafana.enable;
     }
+    # Cassini hub: tailnet only, sign-in required (jarvis-hub.nix).
+    {
+      port = 8443;
+      target = 8093;
+      on = config.my.services.jarvis-hub.enable;
+    }
   ];
+  # The one public route: Funnel on 443 serves only Cassini's passkey file
+  # (assetlinks.py on 127.0.0.1:8094), and only once the app's signing key
+  # is set. Funnel also needs the "funnel" attribute for this machine in the
+  # tailnet policy, which only the tailnet's admin can add.
+  hub = config.my.services.jarvis-hub;
+  funnelOn = hub.enable && hub.passkey.rpId != "" && hub.passkey.appCertSha256 != [ ];
+  funnelPort = 443;
+  funnelTarget = 8094;
   active = builtins.filter (route: route.on) routes;
   retiredPortsExplicit = [
     3010
@@ -57,7 +72,9 @@ let
   retired =
     retiredPortsExplicit ++ map (route: route.port) (builtins.filter (route: !route.on) routes);
   serveOn = lib.concatMapStrings (route: ''
-    "$ts" serve --bg --yes --https=${toString route.port} http://127.0.0.1:${toString route.port}
+    "$ts" serve --bg --yes --https=${toString route.port} http://127.0.0.1:${
+      toString (route.target or route.port)
+    }
   '') active;
   serveOff = lib.concatMapStrings (port: ''
     if "$ts" serve status | ${pkgs.gnugrep}/bin/grep -q ':${toString port}'; then
@@ -126,6 +143,50 @@ in
               exit 1
             }
           done
+        '';
+      };
+    };
+
+    # Its own unit, after tailscale-serve, so a Funnel that isn't allowed yet
+    # fails here alone and leaves the tailnet routes as they are.
+    # https://tailscale.com/kb/1223/funnel
+    systemd.services.tailscale-funnel = {
+      description = "Tailscale Funnel: only Cassini's passkey file on the public internet";
+      after = [ "tailscale-serve.service" ];
+      requires = [ "tailscale-serve.service" ];
+      wantedBy = [ "multi-user.target" ];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        TimeoutStartSec = 60;
+        ExecStart = pkgs.writeShellScript "tailscale-funnel" ''
+          set -euo pipefail
+          ts=${pkgs.tailscale}/bin/tailscale
+          jq=${pkgs.jq}/bin/jq
+          funneled() {
+            "$ts" serve status --json \
+              | "$jq" -e '(.AllowFunnel // {}) | to_entries | any(.key | endswith(":${toString funnelPort}") and .value)' >/dev/null
+          }
+          ${
+            if funnelOn then
+              ''
+                # Without the policy's funnel attribute, `tailscale funnel` prints
+                # an approval link and waits; the timeout turns that into a
+                # plain failure.
+                if ! ${pkgs.coreutils}/bin/timeout 30 "$ts" funnel --bg --yes --https=${toString funnelPort} http://127.0.0.1:${toString funnelTarget}; then
+                  echo "Funnel isn't allowed for this machine yet: add Funnel to the tailnet policy in the Tailscale admin console" >&2
+                  exit 1
+                fi
+                funneled || { echo "Funnel on port ${toString funnelPort} is not on" >&2; exit 1; }
+              ''
+            else
+              ''
+                # Off: make sure nothing of this machine is public.
+                if funneled; then
+                  "$ts" funnel --https=${toString funnelPort} off
+                fi
+              ''
+          }
         '';
       };
     };

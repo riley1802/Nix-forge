@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import json
 import time
 import uuid
@@ -29,6 +30,17 @@ async def until(ws, pred, timeout=10.0):
 
 def stages(events, mid):
     return [e["stage"] for e in events if e["type"] == "flint.stage" and e["message_id"] == mid]
+
+
+@contextlib.asynccontextmanager
+async def signed_in(stack):
+    """A connection that has signed in with the PIN."""
+    async with connect(stack.url) as ws:
+        assert (await recv(ws))["type"] == "ready"
+        await ws.send(json.dumps({"type": "auth.pin", "pin": stack.pin}))
+        ok = await recv(ws)
+        assert ok == {"type": "auth.ok", "method": "pin"}, ok
+        yield ws
 
 
 async def send(ws, text, mode=None, chat_id=None):
@@ -74,8 +86,7 @@ async def test_health(stack):
 
 async def test_flint_asleep_shows_every_stage_in_order(stack):
     stack.flint.state = "asleep"
-    async with connect(stack.url) as ws:
-        await recv(ws)
+    async with signed_in(stack) as ws:
         await send(ws, "anything", mode="flint")
         ack = await recv(ws)
         assert ack["type"] == "chat.ack" and ack["route"] == "flint" and ack["route_by"] == "riley"
@@ -93,8 +104,7 @@ async def test_flint_asleep_shows_every_stage_in_order(stack):
 
 
 async def test_flint_loaded_skips_loading(stack):
-    async with connect(stack.url) as ws:
-        await recv(ws)
+    async with signed_in(stack) as ws:
         await send(ws, "anything", mode="flint")
         ack = await recv(ws)
         events = await until(ws, lambda e: e["type"] == "chat.reply")
@@ -104,8 +114,7 @@ async def test_flint_loaded_skips_loading(stack):
 async def test_flint_unreachable_says_so_and_stops(stack):
     stack.flint_server.should_exit = True
     await asyncio.sleep(0.3)
-    async with connect(stack.url) as ws:
-        await recv(ws)
+    async with signed_in(stack) as ws:
         await send(ws, "anything", mode="flint")
         ack = await recv(ws)
         events = await until(ws, lambda e: e["type"] == "chat.error", timeout=8)
@@ -115,8 +124,7 @@ async def test_flint_unreachable_says_so_and_stops(stack):
 
 async def test_second_chat_is_queued_youre_next(stack):
     stack.flint.hold = asyncio.Event()
-    async with connect(stack.url) as ws:
-        await recv(ws)
+    async with signed_in(stack) as ws:
         await send(ws, "first", mode="flint")
         first = await recv(ws)
         await until(ws, lambda e: e.get("stage") == "server_up")
@@ -136,8 +144,7 @@ async def test_second_chat_is_queued_youre_next(stack):
 
 
 async def test_flint_gets_the_whole_chat(stack):
-    async with connect(stack.url) as ws:
-        await recv(ws)
+    async with signed_in(stack) as ws:
         await send(ws, "one", mode="flint")
         ack = await recv(ws)
         await until(ws, lambda e: e["type"] == "chat.reply")
@@ -151,8 +158,7 @@ async def test_flint_gets_the_whole_chat(stack):
 
 
 async def test_auto_asks_the_router(stack):
-    async with connect(stack.url) as ws:
-        await recv(ws)
+    async with signed_in(stack) as ws:
         await send(ws, "what time is it")
         phone = await recv(ws)
         await send(ws, "a hard question", chat_id=phone["chat_id"])
@@ -164,8 +170,7 @@ async def test_auto_asks_the_router(stack):
 
 
 async def test_fast_and_smart_skip_the_router(stack):
-    async with connect(stack.url) as ws:
-        await recv(ws)
+    async with signed_in(stack) as ws:
         await send(ws, "a hard question", mode="smart")
         smart = await recv(ws)
         await send(ws, "a hard question", mode="fast", chat_id=smart["chat_id"])
@@ -176,8 +181,7 @@ async def test_fast_and_smart_skip_the_router(stack):
 
 
 async def test_mode_is_remembered_per_chat(stack):
-    async with connect(stack.url) as ws:
-        await recv(ws)
+    async with signed_in(stack) as ws:
         await send(ws, "hi", mode="smart")
         a = await recv(ws)
         await send(ws, "again", chat_id=a["chat_id"])  # no mode: the chat's own
@@ -197,8 +201,7 @@ async def test_mode_is_remembered_per_chat(stack):
 
 async def test_router_down_tells_riley_to_pick(stack):
     stack.hub.s.router_url = "http://127.0.0.1:9"
-    async with connect(stack.url) as ws:
-        await recv(ws)
+    async with signed_in(stack) as ws:
         await send(ws, "hello")
         err = await recv(ws)
     assert err["type"] == "chat.error" and "Fast, Smart or Flint" in err["text"]
@@ -208,9 +211,7 @@ async def test_router_down_tells_riley_to_pick(stack):
 
 
 async def test_phone_reply_is_stored_and_shared(stack):
-    async with connect(stack.url) as phone, connect(stack.url) as other:
-        await recv(phone)
-        await recv(other)
+    async with signed_in(stack) as phone, signed_in(stack) as other:
         await send(phone, "hi", mode="fast")
         ack = await recv(phone)
         seen = await recv(other)
@@ -228,20 +229,17 @@ async def test_phone_reply_is_stored_and_shared(stack):
 
 
 async def test_resend_after_reconnect_is_not_doubled(stack):
-    async with connect(stack.url) as ws:
-        await recv(ws)
+    async with signed_in(stack) as ws:
         msg = await send(ws, "hi", mode="fast")
         first = await recv(ws)
-    async with connect(stack.url) as ws:
-        await recv(ws)
+    async with signed_in(stack) as ws:
         await ws.send(json.dumps(msg))
         again = await recv(ws)
     assert again["duplicate"] is True and again["message_id"] == first["message_id"]
 
 
 async def test_bad_messages_get_an_error_not_a_hangup(stack):
-    async with connect(stack.url) as ws:
-        await recv(ws)
+    async with signed_in(stack) as ws:
         await ws.send(json.dumps({"type": "chat.send", "client_id": "x", "text": "  "}))
         assert (await recv(ws))["type"] == "error"
         await ws.send(json.dumps({"type": "nope"}))
@@ -263,8 +261,7 @@ async def test_migrations_run_once(stack):
 
 async def test_flint_not_set_up_says_so(stack):
     stack.hub.flint.base = ""
-    async with connect(stack.url) as ws:
-        await recv(ws)
+    async with signed_in(stack) as ws:
         await send(ws, "anything", mode="flint")
         await recv(ws)
         events = await until(ws, lambda e: e["type"] == "chat.error")
