@@ -12,3 +12,6 @@ pi/extensions/**/node_modules/
 
 # Cursor plan scratch files
 .cursor/plans/
+
+# Python bytecode
+__pycache__/
