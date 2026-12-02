@@ -88,8 +88,8 @@ async def test_wrong_pin_counts_down_and_right_pin_resets(stack):
         assert r == {"type": "auth.fail", "for": "auth.pin", "reason": "wrong_pin", "tries_left": 9}
         r = await ask(ws, {"type": "auth.pin", "pin": "0001"})
         assert r["tries_left"] == 8
-        assert await ask(ws, {"type": "auth.pin", "pin": stack.pin}) == {"type": "auth.ok",
-                                                                        "method": "pin"}
+        ok = await ask(ws, {"type": "auth.pin", "pin": stack.pin})
+        assert ok["type"] == "auth.ok" and ok["method"] == "pin"
     finally:
         await ws.close()
     rows = await db(stack, "SELECT failed, locked_until FROM auth_pin")
@@ -178,7 +178,7 @@ async def test_the_first_app_sets_the_pin_and_is_signed_in(stack):
     try:
         assert (await ask(ws, {"type": "auth.pin.first", "pin": "12"}))["reason"] == "bad_pin"
         r = await ask(ws, {"type": "auth.pin.first", "pin": "2468"})
-        assert r == {"type": "auth.ok", "method": "pin"}
+        assert r["type"] == "auth.ok" and r["method"] == "pin"
         await send(ws, "hi", mode="fast")
         assert (await recv(ws))["type"] == "chat.ack"
     finally:
@@ -252,7 +252,7 @@ async def test_add_a_passkey_then_sign_in_with_it(stack):
     assert added["type"] == "passkey.added" and added["name"] == "Fold 7"
     ws, done = await passkey_sign_in(stack, key)
     try:
-        assert done == {"type": "auth.ok", "method": "passkey"}
+        assert done["type"] == "auth.ok" and done["method"] == "passkey"
         await send(ws, "hi", mode="fast")
         assert (await recv(ws))["type"] == "chat.ack"
     finally:
@@ -358,3 +358,90 @@ def test_android_origin_is_the_base64url_signing_key_hash():
     assert android_origin(hexed) == android_origin(hexed.replace(":", "").lower())
     assert android_origin(hexed) == "android:apk-key-hash:" + \
         "q6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq80"
+
+
+# ------------------------------------------------------------ until the app closes
+
+
+async def pin_sign_in(stack):
+    ws, _ = await fresh(stack)
+    ok = await ask(ws, {"type": "auth.pin", "pin": stack.pin})
+    assert ok["type"] == "auth.ok" and ok["resumed"] is False and len(ok["resume_token"]) >= 40
+    return ws, ok["resume_token"]
+
+
+async def test_a_reconnect_resumes_without_asking_again(stack):
+    ws, token = await pin_sign_in(stack)
+    await ws.close()  # e.g. Wi-Fi to mobile data
+    ws, _ = await fresh(stack)
+    try:
+        ok = await ask(ws, {"type": "auth.resume", "token": token})
+        assert ok == {"type": "auth.ok", "method": "pin", "resumed": True, "resume_token": token}
+        await send(ws, "hi", mode="fast")
+        assert (await recv(ws))["type"] == "chat.ack"
+    finally:
+        await ws.close()
+    # Only a hash is stored.
+    rows = await db(stack, "SELECT token_hash FROM auth_sessions")
+    assert len(rows) == 1 and token.encode() not in rows[0]["token_hash"]
+
+
+async def test_a_made_up_token_does_not_resume(stack):
+    ws, _ = await fresh(stack)
+    try:
+        for token in ("nope", "", None, 5, "x" * 500):
+            r = await ask(ws, {"type": "auth.resume", "token": token})
+            assert r["reason"] == "resume_expired", r
+        r = await ask(ws, {"type": "chat.send", "client_id": "a", "text": "hi"})
+        assert r["reason"] == "sign_in_first"
+    finally:
+        await ws.close()
+
+
+async def test_a_token_unused_for_12_hours_is_forgotten(stack):
+    ws, token = await pin_sign_in(stack)
+    await ws.close()
+    await asyncio.sleep(0.2)  # the close updates last_used_at
+    await db(stack, "UPDATE auth_sessions SET last_used_at = now() - interval '12 hours 1 minute'")
+    ws, _ = await fresh(stack)
+    try:
+        r = await ask(ws, {"type": "auth.resume", "token": token})
+        assert r["reason"] == "resume_expired"
+    finally:
+        await ws.close()
+    assert not await db(stack, "SELECT 1 FROM auth_sessions")
+
+
+async def test_closing_the_connection_restarts_the_12_hours(stack):
+    ws, token = await pin_sign_in(stack)
+    await db(stack, "UPDATE auth_sessions SET last_used_at = now() - interval '11 hours'")
+    await ws.close()
+    await asyncio.sleep(0.2)
+    rows = await db(stack, "SELECT now() - last_used_at < interval '1 minute' AS fresh"
+                           " FROM auth_sessions")
+    assert rows[0]["fresh"] is True
+
+
+async def test_sign_out_ends_the_token(stack):
+    ws, token = await pin_sign_in(stack)
+    try:
+        assert await ask(ws, {"type": "auth.signout"}) == {"type": "auth.signed_out"}
+        r = await ask(ws, {"type": "chat.send", "client_id": "a", "text": "hi"})
+        assert r["reason"] == "sign_in_first"
+    finally:
+        await ws.close()
+    ws, _ = await fresh(stack)
+    try:
+        r = await ask(ws, {"type": "auth.resume", "token": token})
+        assert r["reason"] == "resume_expired"
+    finally:
+        await ws.close()
+
+
+async def test_each_sign_in_gets_its_own_token(stack):
+    a, ta = await pin_sign_in(stack)
+    b, tb = await pin_sign_in(stack)
+    await a.close()
+    await b.close()
+    assert ta != tb
+    assert len(await db(stack, "SELECT 1 FROM auth_sessions")) == 2

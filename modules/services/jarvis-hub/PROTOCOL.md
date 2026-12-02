@@ -18,8 +18,13 @@ The hub sends `ready` straight away, from state it already holds:
 Then the app signs in. Until it has, the hub answers only `ping` and the
 `auth.*` messages below; anything else gets `error` with
 `"reason": "sign_in_first"`, and no events (chat, Flint's state) are sent
-to that connection. A sign-in lasts as long as its WebSocket: every new
-connection signs in again.
+to that connection.
+
+A sign-in lasts until the app closes. `auth.ok` carries a `resume_token`:
+keep it in memory only (never on disk, so closing the app ends it), and on
+a reconnect send `auth.resume` with it before anything else. If it comes
+back `resume_expired`, show the sign-in screen. The hub forgets a token
+that hasn't been used for 12 hours. Send `auth.signout` to end it early.
 
 ## Signing in
 
@@ -27,6 +32,8 @@ connection signs in again.
 |---|---|---|
 | `auth.pin.first` | `pin` (4 digits) | only while no PIN exists (`pin_set: false`): sets it and signs in, `auth.ok`. Once a PIN exists: `auth.fail` `pin_set` |
 | `auth.pin` | `pin` | `auth.ok`, or `auth.fail` |
+| `auth.resume` | `token` | `auth.ok` with `resumed: true` and the same token, or `auth.fail` `resume_expired` |
+| `auth.signout` | | `auth.signed_out`; the token stops working |
 | `auth.passkey.start` | | `auth.passkey.options` with `options`: pass it as `requestJson` to Credential Manager's `GetPublicKeyCredentialOption` |
 | `auth.passkey.finish` | `credential`: the JSON object Credential Manager returned (`PublicKeyCredential.authenticationResponseJson`, parsed) | `auth.ok`, or `auth.fail` |
 
@@ -39,7 +46,7 @@ Adding a passkey (signed in only, usually right after the PIN on the phone):
 
 Each `*.start` gives one challenge, good for 5 minutes and one `*.finish`.
 
-`auth.ok`: `{"type": "auth.ok", "method": "pin" | "passkey"}`.
+`auth.ok`: `{"type": "auth.ok", "method": "pin" | "passkey", "resumed": false, "resume_token": "..."}`.
 
 `auth.fail`: `{"type": "auth.fail", "for": <the message type>, "reason": ...}`
 with, by reason:
@@ -53,6 +60,7 @@ with, by reason:
 | `pin_set` | `text` | `auth.pin.first` after a PIN exists |
 | `passkey_off` | `text` | the hub has no app signing key set yet; use the PIN |
 | `no_passkeys` | `text` | no passkey added yet; sign in with the PIN and add one |
+| `resume_expired` | `text` | the resume token is unknown, signed out, or unused for 12 hours: sign in again |
 | `passkey_failed` | `text` | the passkey answer didn't check out (wrong app signature, no fingerprint, unknown key, old challenge) |
 
 Passkeys need the app signed with one fixed key whose SHA-256 fingerprint
