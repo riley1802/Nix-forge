@@ -117,7 +117,9 @@ in
       };
       appId = lib.mkOption {
         type = lib.types.str;
-        default = "dev.riley.jarvis";
+        # Riley's pick, Dec 2 2026. Fixed once passkeys point at it: a new id
+        # is a new app on the phone and breaks its passkeys.
+        default = "dev.riley.cassini";
         description = "The app's Android package name, as in its build.gradle applicationId.";
       };
       appCertSha256 = lib.mkOption {

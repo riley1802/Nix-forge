@@ -18,7 +18,7 @@ from conftest import TEST_CERT, free_port  # noqa: E402
 @pytest.fixture
 def site():
     port = free_port()
-    body = assetlinks.statement("dev.riley.jarvis", [TEST_CERT])
+    body = assetlinks.statement("dev.riley.cassini", [TEST_CERT])
     server = ThreadingHTTPServer(("127.0.0.1", port), assetlinks.handler(body))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
@@ -36,7 +36,7 @@ def test_serves_the_statement_as_json(site):
     assert st["relation"] == ["delegate_permission/common.handle_all_urls",
                               "delegate_permission/common.get_login_creds"]
     assert st["target"]["namespace"] == "android_app"
-    assert st["target"]["package_name"] == "dev.riley.jarvis"
+    assert st["target"]["package_name"] == "dev.riley.cassini"
     [fp] = st["target"]["sha256_cert_fingerprints"]
     assert fp.replace(":", "").lower() == TEST_CERT and fp == fp.upper() and fp.count(":") == 31
     assert httpx.head(site + "/.well-known/assetlinks.json", trust_env=False).status_code == 200
@@ -57,5 +57,5 @@ def test_only_get_and_head(site):
 
 def test_a_bad_fingerprint_is_refused():
     with pytest.raises(ValueError):
-        assetlinks.statement("dev.riley.jarvis", ["AB:CD"])
+        assetlinks.statement("dev.riley.cassini", ["AB:CD"])
     json.loads(assetlinks.statement("p", ["ab" * 32]))

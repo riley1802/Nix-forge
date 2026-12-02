@@ -42,7 +42,7 @@ class SoftKey:
     def _client_data(self, kind, challenge, origin=None):
         return json.dumps({"type": kind, "challenge": challenge,
                            "origin": origin or self.origin,
-                           "androidPackageName": "dev.riley.jarvis"}).encode()
+                           "androidPackageName": "dev.riley.cassini"}).encode()
 
     def create(self, options, *, origin=None, rp_id=None, user_verified=True):
         """A new credential for the hub's passkey.add.options."""
