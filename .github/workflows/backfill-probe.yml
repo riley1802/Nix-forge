@@ -1,0 +1,25 @@
+name: backfill-probe
+on:
+  push:
+    branches: [claude/project-thread-c4198c]
+    paths: [.github/workflows/backfill-probe.yml]
+jobs:
+  probe:
+    runs-on: [self-hosted, nix-forge]
+    timeout-minutes: 30
+    steps:
+      - name: Read the loki-backfill results (read-only)
+        run: |
+          cat > "$RUNNER_TEMP/p.sh" <<'SH'
+          for i in $(seq 150); do
+            s=$(systemctl show loki-backfill -p ActiveState --value)
+            [ "$s" = active ] || [ "$s" = activating ] || break
+            sleep 10
+          done
+          systemctl show loki-backfill -p ActiveState,SubState,Result,ExecMainStatus,ExecMainStartTimestamp,ExecMainExitTimestamp
+          echo "== unit output"
+          curl -s -H "Accept: text/plain" -H "Range: entries=:-80:80" "http://127.0.0.1:19531/entries?_SYSTEMD_UNIT=loki-backfill.service"
+          echo "== loki and fluent-bit state"
+          systemctl show loki fluent-bit -p Id,ActiveState,NRestarts,MemoryCurrent
+          SH
+          nix shell nixpkgs#coreutils nixpkgs#gnugrep nixpkgs#systemd nixpkgs#curl --command bash "$RUNNER_TEMP/p.sh"
