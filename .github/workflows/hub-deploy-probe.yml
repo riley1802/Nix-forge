@@ -18,21 +18,18 @@ jobs:
     runs-on: [self-hosted, nix-forge]
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - name: Why did Postgres and Immich restart
-        shell: bash {0}
+        shell: nix shell --inputs-from . nixpkgs#diffutils nixpkgs#gnutar --command bash {0}
         run: |
-          ls -l /nix/var/nix/profiles/ | grep system- | tail -n 4
-          new=/run/current-system
-          old="$(ls -d /nix/var/nix/profiles/system-*-link | sort -t- -k2 -n | tail -n 2 | head -n 1)"
-          echo "old: $(readlink -f "$old")"; echo "new: $(readlink -f "$new")"
-          for u in postgresql.service immich-server.service immich-machine-learning.service postgresql-setup.service; do
+          top() { d="$(mktemp -d)"; git archive "$1" | tar -x -C "$d"; nix eval --raw "path:$d#nixosConfigurations.nixos.config.system.build.toplevel.outPath"; rm -rf "$d"; }
+          old="$(top 4f5a73b)"; new="$(top e7868b4)"
+          echo "before hub (4f5a73b): $old"; echo "with hub (e7868b4): $new"; echo "running: $(readlink -f /run/current-system)"
+          for u in postgresql.service postgresql-setup.service immich-server.service immich-machine-learning.service; do
             echo "== $u"
-            diff <(cat "$old/etc/systemd/system/$u" 2>/dev/null) <(cat "$new/etc/systemd/system/$u") | head -n 40
-            for d in "$old" "$new"; do ls "$d/etc/systemd/system/$u.d" 2>/dev/null | sed "s|^|$d drop-in: |"; done
+            for d in "$old" "$new"; do [ -e "$d" ] || echo "not in store: $d"; done
+            diff "$old/etc/systemd/system/$u" "$new/etc/systemd/system/$u" | head -n 40
+            diff -r "$old/etc/systemd/system/$u.d" "$new/etc/systemd/system/$u.d" 2>&1 | head -n 20
           done
-          echo "== postgresql unit ExecStart / X-Restart"
-          grep -E 'ExecStart=|X-Restart|X-Reload|Environment=' $new/etc/systemd/system/postgresql.service | head
-          echo "== postgresql.conf diff"
-          oc="$(grep -o '/nix/store/[^ ]*postgresql.conf' "$old/etc/systemd/system/postgresql.service" | head -1)"
-          nc="$(grep -o '/nix/store/[^ ]*postgresql.conf' "$new/etc/systemd/system/postgresql.service" | head -1)"
-          echo "$oc"; echo "$nc"; diff "$oc" "$nc" | head -40
