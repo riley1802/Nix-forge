@@ -58,7 +58,11 @@
   my.services.immich.enable = true; # Immich: self-hosted photo/video backup and gallery
   my.services.n8n.enable = true; # n8n: workflow automation editor on port 5678
   my.services.message-router.enable = true; # Message router: SetFit classifier on the CPU that sends each message to the phone's model or Flint; retrains nightly
-  my.services.jarvis-hub.enable = true; # Cassini hub: chat from the app to the router and Flint, on 127.0.0.1:8093 until sign-in exists; "jarvis" database in the existing Postgres
+  my.services.jarvis-hub.enable = true; # Cassini hub: chat from the app to the router and Flint; tailnet-only on :8443 with sign-in; "jarvis" database in the existing Postgres
+  # Passkeys' relying party: this machine's tailnet name. Passkeys (and the
+  # one public file, through Funnel) stay off until the app's signing-key
+  # fingerprint is in passkey.appCertSha256.
+  my.services.jarvis-hub.passkey.rpId = "nixos.taile9f484.ts.net";
   my.services.nemotron-speech.enable = true; # Nemotron Speech Streaming: live speech-to-text on the RTX 3050, capped at 1.75 GB VRAM
   my.services.ntfy.enable = true; # ntfy: simple HTTP-based push notifications
   my.services.uptime-kuma.enable = true; # Uptime Kuma: uptime monitoring and status pages

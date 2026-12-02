@@ -8,19 +8,34 @@
 #   hub/         the service: FastAPI, async, one WebSocket per app (app.py),
 #                Flint on Minty with observed stages and a queue (flint.py),
 #                the "jarvis" database and its numbered schema steps (db.py)
+#                and sign-in: passkey or 4-digit PIN, 15-minute lockout after
+#                10 wrong tries (auth.py)
+#   assetlinks.py  the one public file (see Passkeys below)
 #   PROTOCOL.md  every WebSocket message, for the app
 #   tests/       run by `nix flake check` (checks.jarvis-hub in flake.nix):
-#                a throwaway Postgres, a fake Flint and a fake router
+#                a throwaway Postgres, a fake Flint, a fake router and a
+#                software passkey
 #
-# Listens on 127.0.0.1:8093 only. Nothing else can reach it until sign-in
-# exists; the tailnet route comes with sign-in, in its own change.
+# Listens on 127.0.0.1:8093. The app reaches it over the tailnet only, at
+# https://<this machine's tailnet name>:8443, through Tailscale Serve
+# (modules/network/tailscale.nix). Every connection signs in first.
+#
+# Passkeys: Android lets the app use a passkey for the tailnet name only if
+# Google's servers can fetch https://<that name>/.well-known/assetlinks.json
+# naming the app and its signing key. So that one file, and nothing else, is
+# public: assetlinks.py on 127.0.0.1:8094, published on 443 by Tailscale
+# Funnel (Riley's pick, Dec 2 2026). Both stay off until passkey.appCertSha256
+# holds the app's signing key; until then only the PIN works.
 #
 # Database: a "jarvis" database in the desktop's existing Postgres, the one
 # Immich uses (Riley's pick, Dec 1 2026, on the condition that it causes no
 # harm). The hub signs in over the local socket as the "jarvis" system user
-# (peer auth); the database and role are made by postgresql-setup, which
-# doesn't restart Postgres, so Immich isn't interrupted. After the first
-# deploy, check Immich still loads, searches and uploads.
+# (peer auth); the database and role are made by postgresql-setup.
+# Any change to this module's ensureDatabases or ensureUsers restarts
+# Postgres, and Immich with it, for a few seconds: postgresql.service is
+# partOf postgresql.target, which requires postgresql-setup, so restarting
+# postgresql-setup stops and starts the whole target (seen on the first
+# deploy, Dec 2 2026, 00:40 Central). Say so before merging such a change.
 #
 # Flint: llama-server on Minty (flintUrl), reached over Tailscale. The hub
 # never starts or stops it: Minty's llama-server unloads Flint after 20 idle
@@ -34,20 +49,35 @@
 let
   cfg = config.my.services.jarvis-hub;
   port = 8093;
+  assetlinksPort = 8094;
+  passkeysOn = cfg.passkey.rpId != "" && cfg.passkey.appCertSha256 != [ ];
 
   python = pkgs.python3.withPackages (ps: [
     ps.asyncpg
     ps.fastapi
     ps.httpx
     ps.uvicorn
+    ps.webauthn
     ps.websockets
   ]);
   src = lib.fileset.toSource {
     root = ./.;
     fileset = lib.fileset.unions [
       ./main.py
+      ./assetlinks.py
       ./hub
     ];
+  };
+  hardening = {
+    ProtectSystem = "strict";
+    ProtectHome = true;
+    PrivateTmp = true;
+    PrivateDevices = true;
+    NoNewPrivileges = true;
+    ProtectKernelTunables = true;
+    ProtectKernelModules = true;
+    ProtectControlGroups = true;
+    RestrictNamespaces = true;
   };
 in
 {
@@ -74,6 +104,32 @@ in
       ];
       default = "fast";
       description = "The phone model that answers when Auto's router picks the phone.";
+    };
+    passkey = {
+      rpId = lib.mkOption {
+        type = lib.types.str;
+        default = "";
+        example = "nixos.taile9f484.ts.net";
+        description = ''
+          The passkeys' relying party: this machine's tailnet name. Changing it
+          later breaks every passkey made under the old one.
+        '';
+      };
+      appId = lib.mkOption {
+        type = lib.types.str;
+        default = "dev.riley.jarvis";
+        description = "The app's Android package name, as in its build.gradle applicationId.";
+      };
+      appCertSha256 = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+        example = [ "AB:CD:...:EF" ];
+        description = ''
+          SHA-256 fingerprints of the certificates the app is signed with (as
+          keytool or Gradle's signingReport prints them). Empty: passkeys are
+          off, the public file and Funnel are off, and only the PIN works.
+        '';
+      };
     };
   };
 
@@ -111,6 +167,10 @@ in
         JARVIS_FLINT_URL = cfg.flintUrl;
         JARVIS_AUTO_PHONE_MODEL = cfg.autoPhoneModel;
       }
+      // lib.optionalAttrs passkeysOn {
+        JARVIS_RP_ID = cfg.passkey.rpId;
+        JARVIS_APP_CERTS = lib.concatStringsSep "," cfg.passkey.appCertSha256;
+      }
       // lib.optionalAttrs (cfg.flintKeyFile != null) {
         JARVIS_FLINT_KEY_FILE = "%d/flint-key";
       };
@@ -122,15 +182,6 @@ in
         RestartSec = 2;
         LoadCredential = lib.optional (cfg.flintKeyFile != null) "flint-key:${cfg.flintKeyFile}";
         MemoryMax = "1G";
-        ProtectSystem = "strict";
-        ProtectHome = true;
-        PrivateTmp = true;
-        PrivateDevices = true;
-        NoNewPrivileges = true;
-        ProtectKernelTunables = true;
-        ProtectKernelModules = true;
-        ProtectControlGroups = true;
-        RestrictNamespaces = true;
         RestrictAddressFamilies = [
           "AF_INET"
           "AF_INET6"
@@ -144,7 +195,43 @@ in
           "fd7a:115c:a1e0::/48"
         ];
         IPAddressDeny = "any";
-      };
+      }
+      // hardening;
+    };
+
+    # The public file for passkeys. Loopback only; Tailscale Funnel is what
+    # makes it public (modules/network/tailscale.nix, tailscale-funnel).
+    systemd.services.cassini-assetlinks = lib.mkIf passkeysOn {
+      description = "Cassini's passkey file (assetlinks.json) on 127.0.0.1:${toString assetlinksPort}";
+      wantedBy = [ "multi-user.target" ];
+      serviceConfig = {
+        ExecStart = lib.escapeShellArgs (
+          [
+            "${pkgs.python3}/bin/python3"
+            "-I"
+            "${src}/assetlinks.py"
+            "--port"
+            (toString assetlinksPort)
+            "--package"
+            cfg.passkey.appId
+          ]
+          ++ lib.concatMap (c: [
+            "--cert"
+            c
+          ]) cfg.passkey.appCertSha256
+        );
+        DynamicUser = true;
+        Restart = "always";
+        RestartSec = 2;
+        MemoryMax = "64M";
+        RestrictAddressFamilies = [
+          "AF_INET"
+          "AF_INET6"
+        ];
+        IPAddressAllow = "localhost";
+        IPAddressDeny = "any";
+      }
+      // hardening;
     };
   };
 }

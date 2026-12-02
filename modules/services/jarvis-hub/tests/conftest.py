@@ -3,6 +3,7 @@ real hub, each a real server on 127.0.0.1, so the WebSocket, the HTTP
 streaming and the SQL are all exercised as they run on the desktop."""
 
 import asyncio
+import hashlib
 import json
 import os
 import shutil
@@ -21,6 +22,13 @@ from fastapi.responses import JSONResponse, StreamingResponse
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from hub.app import Settings, create_app  # noqa: E402
+from hub.auth import android_origin  # noqa: E402
+
+# The app's signing certificate and the relying party, as the tests use them.
+TEST_CERT = hashlib.sha256(b"test signing certificate").hexdigest()
+TEST_RP_ID = "hub.test"
+TEST_ORIGIN = android_origin(TEST_CERT)
+TEST_PIN = "4711"
 
 
 def free_port():
@@ -157,6 +165,8 @@ async def stack(dsn):
         "JARVIS_FLINT_KEY_FILE": str(key_dir / "key"),
         "JARVIS_FLINT_START_TIMEOUT": "2",
         "JARVIS_FLINT_WATCH_EVERY": "0.2",
+        "JARVIS_RP_ID": TEST_RP_ID,
+        "JARVIS_APP_CERTS": TEST_CERT,
     })
     servers = []
     servers.append(await serve(flint.app, flint_port))
@@ -174,6 +184,8 @@ async def stack(dsn):
     s.http = f"http://127.0.0.1:{hub_port}"
     s.hub = hub_app.state.hub
     s.dsn = dsn
+    s.pin = TEST_PIN
+    await s.hub.auth.set_pin(TEST_PIN)
     try:
         yield s
     finally:
