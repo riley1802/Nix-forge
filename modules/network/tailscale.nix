@@ -50,13 +50,15 @@ let
     }
   ];
   # The one public route: Funnel on 443 serves only Cassini's passkey file
-  # (assetlinks.py on 127.0.0.1:8094), and only once the app's signing key
-  # is set. Funnel also needs the "funnel" attribute for this machine in the
-  # tailnet policy, which only the tailnet's admin can add.
+  # (assetlinks.py on 127.0.0.1, port hub.passkey.filePort), and only once
+  # the app's signing key is set. Before going public, tailscale-funnel checks
+  # that the port really serves that file for the app; anything else there
+  # (on Dec 2 2026 it was nixctl-bridge) turns Funnel off instead. Funnel also
+  # needs the "funnel" attribute for this machine in the tailnet policy.
   hub = config.my.services.jarvis-hub;
   funnelOn = hub.enable && hub.passkey.rpId != "" && hub.passkey.appCertSha256 != [ ];
   funnelPort = 443;
-  funnelTarget = 8094;
+  funnelTarget = hub.passkey.filePort;
   active = builtins.filter (route: route.on) routes;
   retiredPortsExplicit = [
     3010
@@ -152,24 +154,44 @@ in
     # https://tailscale.com/kb/1223/funnel
     systemd.services.tailscale-funnel = {
       description = "Tailscale Funnel: only Cassini's passkey file on the public internet";
-      after = [ "tailscale-serve.service" ];
+      after = [ "tailscale-serve.service" ] ++ lib.optional funnelOn "cassini-assetlinks.service";
       requires = [ "tailscale-serve.service" ];
+      wants = lib.optional funnelOn "cassini-assetlinks.service";
       wantedBy = [ "multi-user.target" ];
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
-        TimeoutStartSec = 60;
+        TimeoutStartSec = 90;
         ExecStart = pkgs.writeShellScript "tailscale-funnel" ''
           set -euo pipefail
           ts=${pkgs.tailscale}/bin/tailscale
           jq=${pkgs.jq}/bin/jq
           funneled() {
             "$ts" serve status --json \
-              | "$jq" -e '(.AllowFunnel // {}) | to_entries | any(.key | endswith(":${toString funnelPort}") and .value)' >/dev/null
+              | "$jq" -e '(.AllowFunnel // {}) | to_entries | any((.key | endswith(":${toString funnelPort}")) and .value)' >/dev/null
           }
           ${
             if funnelOn then
               ''
+                # Publish only Cassini's passkey file: check the port serves it
+                # for this app (a few tries, the service may still be starting).
+                # Anything else on the port stays private and this unit fails.
+                serves_file() {
+                  ${pkgs.curl}/bin/curl -fsS --max-time 3 http://127.0.0.1:${toString funnelTarget}/.well-known/assetlinks.json \
+                    | "$jq" -e --arg app ${lib.escapeShellArg hub.passkey.appId} 'any(.[]; .target.package_name == $app)' >/dev/null
+                }
+                ok=
+                for _ in 1 2 3 4 5 6 7 8 9 10; do
+                  if serves_file; then ok=1; break; fi
+                  ${pkgs.coreutils}/bin/sleep 2
+                done
+                if [ -z "$ok" ]; then
+                  if funneled; then
+                    "$ts" funnel --https=${toString funnelPort} off
+                  fi
+                  echo "127.0.0.1:${toString funnelTarget} does not serve Cassini's passkey file; Funnel stays off" >&2
+                  exit 1
+                fi
                 # Without the policy's funnel attribute, `tailscale funnel` prints
                 # an approval link and waits; the timeout turns that into a
                 # plain failure.
