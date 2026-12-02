@@ -23,7 +23,7 @@
 # Passkeys: Android lets the app use a passkey for the tailnet name only if
 # Google's servers can fetch https://<that name>/.well-known/assetlinks.json
 # naming the app and its signing key. So that one file, and nothing else, is
-# public: assetlinks.py on 127.0.0.1:8094, published on 443 by Tailscale
+# public: assetlinks.py on 127.0.0.1:8097, published on 443 by Tailscale
 # Funnel (Riley's pick, Dec 2 2026). Both stay off until passkey.appCertSha256
 # holds the app's signing key; until then only the PIN works.
 #
@@ -49,7 +49,7 @@
 let
   cfg = config.my.services.jarvis-hub;
   port = 8093;
-  assetlinksPort = 8094;
+  assetlinksPort = cfg.passkey.filePort;
   passkeysOn = cfg.passkey.rpId != "" && cfg.passkey.appCertSha256 != [ ];
 
   python = pkgs.python3.withPackages (ps: [
@@ -121,6 +121,14 @@ in
         # is a new app on the phone and breaks its passkeys.
         default = "dev.riley.cassini";
         description = "The app's Android package name, as in its build.gradle applicationId.";
+      };
+      filePort = lib.mkOption {
+        type = lib.types.port;
+        # 8094 is nixctl-bridge's. Sharing it put the bridge on Funnel on
+        # Dec 2 2026; tailscale-funnel now checks this port serves the file.
+        default = 8097;
+        readOnly = true;
+        description = "Loopback port of the passkey file (assetlinks.py); Tailscale Funnel publishes it on 443.";
       };
       appCertSha256 = lib.mkOption {
         type = lib.types.listOf lib.types.str;

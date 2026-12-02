@@ -2,7 +2,7 @@
 Links file, which tells Google's servers that the Cassini app may use
 passkeys for the desktop's tailnet name.
 
-  python3 -I assetlinks.py --port 8094 --package dev.riley.cassini --cert AB:CD:...
+  python3 -I assetlinks.py --port 8097 --package dev.riley.cassini --cert AB:CD:...
 
 Serves GET and HEAD /.well-known/assetlinks.json on 127.0.0.1 and nothing
 else (404). Tailscale Funnel publishes this port alone on 443; the hub is on
@@ -72,7 +72,7 @@ def handler(body):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--host", default="127.0.0.1")
-    p.add_argument("--port", type=int, default=8094)
+    p.add_argument("--port", type=int, default=8097)
     p.add_argument("--package", required=True)
     p.add_argument("--cert", action="append", required=True)
     a = p.parse_args()
