@@ -28,7 +28,7 @@ modules/network/                  Tailscale, DNS, SSH, NetworkManager, PIA, fire
 modules/services/arr/             Sonarr, Radarr, Lidarr, Bazarr, Prowlarr, Seerr,
                                   qBittorrent, Cleanuparr, Jellyfin, lidarr-drive,
                                   and the shared media directories
-modules/services/                 Immich, n8n, ntfy, Uptime Kuma, Docker, Spark,
+modules/services/                 Immich, n8n, ntfy, Uptime Kuma, Podman, Spark,
                                   nixctl-bridge, homelab-ask-bot, status-pages,
                                   nemotron-speech, fluid-speech,
                                   message-router, jarvis-voice
@@ -129,10 +129,10 @@ The workstation uses:
 - PipeWire for ALSA and PulseAudio clients
 - KDE Connect
 - Tailscale with manual login and no automatically provisioned auth key
-- Docker, enabled at boot with its default local Unix socket. Published
-  container ports bind to `127.0.0.1` by default, because Docker's own
-  iptables rules bypass the NixOS firewall. Use `-p 0.0.0.0:PORT:PORT` only
-  for a port that should really be open on the home network.
+- Podman, the container engine, with its Docker-compatible socket on
+  `/run/docker.sock` for tools that expect Docker. Podman's port rules bypass
+  the NixOS firewall, so every OCI container in Nix-forge must publish its
+  ports on `127.0.0.1`; the build fails otherwise.
 - a local DNS proxy on `127.0.0.1:53` that forwards lookups over TLS.
   Names under `taile9f484.ts.net` go to MagicDNS at `100.100.100.100`
   instead, because 1.1.1.1 does not know them. Tailscale's own DNS client
@@ -142,7 +142,7 @@ The workstation uses:
   resolve `nixos.taile9f484.ts.net`.
 
 The normal user is `rileyt`, with membership in `wheel`, `networkmanager`,
-`docker`, and `media`. Git's name and email, the gh alias `co`, and the laptop SSH public key are declared in the config (`home.nix` and `modules/network/openssh.nix`). Docker group membership is effectively root-equivalent
+`podman`, and `media`. Git's name and email, the gh alias `co`, and the laptop SSH public key are declared in the config (`home.nix` and `modules/network/openssh.nix`). Podman group membership is effectively root-equivalent
 and should only be granted to trusted users.
 
 Cursor (`code-cursor`), Discord, GitHub CLI (`gh`), Git, Google Chrome,

@@ -5,7 +5,7 @@
     isNormalUser = true;
     description = "riley thomason";
     extraGroups =
-      lib.optionals config.my.services.docker.enable [ "docker" ]
+      lib.optionals config.my.services.podman.enable [ "podman" ]
       ++ lib.optionals config.my.services.arr.media.enable [ "media" ]
       ++ [
         "networkmanager"
