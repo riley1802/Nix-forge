@@ -1,0 +1,59 @@
+# One-off, read-only look at the desktop after the Cassini hub's first
+# deploy: is the hub up and answering "ready", and is Immich (same Postgres)
+# still serving. Runs on a push to this work branch only; changes nothing.
+name: hub-deploy-probe
+
+on:
+  push:
+    branches:
+      - claude/project-thread-wk1v6l
+    paths:
+      - .github/workflows/hub-deploy-probe.yml
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: [self-hosted, nix-forge]
+    timeout-minutes: 10
+    steps:
+      - name: Look
+        shell: bash {0}
+        run: |
+          echo "== deployed system"; readlink /run/current-system
+          echo "== units"
+          for u in jarvis-hub postgresql postgresql-setup immich-server immich-machine-learning message-router; do
+            systemctl show "$u" -p Id,ActiveState,SubState,NRestarts,ActiveEnterTimestamp,Result --no-pager | tr '\n' ' '; echo
+          done
+          echo "== hub health"; curl -sS --max-time 5 http://127.0.0.1:8093/v1/health; echo
+          echo "== hub websocket"
+          py="$(systemctl show jarvis-hub -p ExecStart --value | grep -o '/nix/store/[^ ;]*/bin/python3' | head -1)"
+          echo "python: $py"
+          "$py" -I - <<'PY'
+          import asyncio, json, time
+          from websockets.asyncio.client import connect
+          async def main():
+              times = []
+              for _ in range(5):
+                  t0 = time.perf_counter()
+                  async with connect("ws://127.0.0.1:8093/v1/ws") as ws:
+                      ready = json.loads(await ws.recv())
+                      times.append(round((time.perf_counter() - t0) * 1000, 1))
+                      await ws.send(json.dumps({"type": "ping", "t": 7}))
+                      pong = json.loads(await ws.recv())
+              print("ready:", ready)
+              print("pong:", pong)
+              print("connect-to-ready ms:", times)
+          asyncio.run(main())
+          PY
+          echo "== immich"
+          curl -sS --max-time 5 -o /dev/null -w "web page: HTTP %{http_code}, %{size_download} bytes, %{time_total} s\n" http://127.0.0.1:2283/
+          curl -sS --max-time 5 http://127.0.0.1:2283/api/server/ping; echo
+          curl -sS --max-time 5 http://127.0.0.1:2283/api/server/version; echo
+          curl -sS --max-time 5 -o /dev/null -w "search without sign-in: HTTP %{http_code}\n" \
+            -H 'Content-Type: application/json' -d '{"query":"x"}' http://127.0.0.1:2283/api/search/smart
+          echo "== immich log since the hub deploy (if readable)"
+          journalctl -u immich-server --since "2026-12-02 06:40" --no-pager -p warning 2>&1 | tail -n 20
+          echo "== hub log (if readable)"
+          journalctl -u jarvis-hub --no-pager -n 20 2>&1 | tail -n 20
