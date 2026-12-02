@@ -18,9 +18,12 @@
 # Database: a "jarvis" database in the desktop's existing Postgres, the one
 # Immich uses (Riley's pick, Dec 1 2026, on the condition that it causes no
 # harm). The hub signs in over the local socket as the "jarvis" system user
-# (peer auth); the database and role are made by postgresql-setup, which
-# doesn't restart Postgres, so Immich isn't interrupted. After the first
-# deploy, check Immich still loads, searches and uploads.
+# (peer auth); the database and role are made by postgresql-setup.
+# Any change to this module's ensureDatabases or ensureUsers restarts
+# Postgres, and Immich with it, for a few seconds: postgresql.service is
+# partOf postgresql.target, which requires postgresql-setup, so restarting
+# postgresql-setup stops and starts the whole target (seen on the first
+# deploy, Dec 2 2026, 00:40 Central). Say so before merging such a change.
 #
 # Flint: llama-server on Minty (flintUrl), reached over Tailscale. The hub
 # never starts or stops it: Minty's llama-server unloads Flint after 20 idle
