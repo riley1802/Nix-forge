@@ -67,6 +67,42 @@ MIGRATIONS = [
     );
     CREATE INDEX messages_chat_time ON messages (chat_id, created_at);
     """,
+    # 2: sign-in (plan item 12; hub/auth.py). One person, so one PIN row
+    # and one passkey user handle; any number of passkeys.
+    """
+    CREATE TABLE auth_pin (
+        id           int PRIMARY KEY CHECK (id = 1),
+        hash         bytea NOT NULL,
+        salt         bytea NOT NULL,
+        failed       int NOT NULL DEFAULT 0,
+        locked_until timestamptz,
+        changed_at   timestamptz NOT NULL DEFAULT now()
+    );
+
+    CREATE TABLE auth_user (
+        id     int PRIMARY KEY CHECK (id = 1),
+        handle bytea NOT NULL
+    );
+
+    CREATE TABLE passkeys (
+        credential_id bytea PRIMARY KEY,
+        public_key    bytea NOT NULL,
+        sign_count    bigint NOT NULL DEFAULT 0,
+        name          text NOT NULL,
+        backed_up     boolean NOT NULL DEFAULT false,
+        created_at    timestamptz NOT NULL DEFAULT now(),
+        last_used_at  timestamptz
+    );
+
+    -- Every sign-in try, right or wrong; no PINs or keys, only the outcome.
+    CREATE TABLE auth_events (
+        id     bigserial PRIMARY KEY,
+        at     timestamptz NOT NULL DEFAULT now(),
+        method text NOT NULL,
+        ok     boolean NOT NULL,
+        reason text
+    );
+    """,
 ]
 
 

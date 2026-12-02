@@ -7,6 +7,10 @@ list is in PROTOCOL.md next to this package.
 On connect the hub answers "ready" at once, from state it already holds
 (the database pool, Flint's state from a 5 s watcher), so the app can show
 "connected, ready" without waiting on anything (the 200 ms target).
+
+Then the app signs in (hub/auth.py): with a passkey or the PIN. Until it
+has, the hub takes only "ping" and "auth.*" messages from that connection
+and sends it nothing but their answers.
 """
 
 import asyncio
@@ -19,6 +23,7 @@ import httpx
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
 from . import db
+from .auth import Auth, Challenge, Fail
 from .flint import CHAT, Flint, FlintError
 
 MAX_TEXT = 20000
@@ -35,12 +40,27 @@ class Settings:
         # Which phone model answers when Auto's router picks the phone.
         self.auto_phone_model = env.get("JARVIS_AUTO_PHONE_MODEL", "fast")
         self.flint_watch_every = float(env.get("JARVIS_FLINT_WATCH_EVERY", "5"))
+        # Passkeys: the relying party (the desktop's tailnet name) and the
+        # SHA-256 of each signing certificate the app may be signed with.
+        # Either one empty: passkeys are off and only the PIN works.
+        self.rp_id = env.get("JARVIS_RP_ID", "")
+        self.app_certs = [c for c in env.get("JARVIS_APP_CERTS", "").replace(",", " ").split() if c]
+
+
+class Conn:
+    """One app connection's own state."""
+
+    def __init__(self, ws):
+        self.ws = ws
+        self.signed_in = None  # "pin" or "passkey" once signed in
+        self.challenge = None
 
 
 class Hub:
     def __init__(self, settings):
         self.s = settings
         self.store = None
+        self.auth = None
         self.flint = None
         self.http = None
         self.clients = set()
@@ -51,6 +71,7 @@ class Hub:
         # trust_env=False: only loopback and tailnet addresses, never a proxy.
         self.http = httpx.AsyncClient(timeout=httpx.Timeout(5.0, read=600.0), trust_env=False)
         self.store = db.Store(await db.connect(self.s.db_dsn))
+        self.auth = Auth(self.store.pool, self.s.rp_id, self.s.app_certs)
         self.flint = Flint(
             self.s.flint_url,
             self.s.flint_key,
@@ -109,12 +130,72 @@ class Hub:
             return "flint", None, "router", result
         return "phone", self.s.auto_phone_model, "router", result
 
+    # ------------------------------------------------------------ sign-in
+
+    async def handle_auth(self, conn, msg):
+        kind = msg.get("type")
+        ws = conn.ws
+        try:
+            if kind == "auth.pin":
+                await self.auth.check_pin(msg.get("pin"))
+                await self.signed_in(conn, "pin")
+            elif kind == "auth.pin.first":
+                await self.auth.first_pin(msg.get("pin"))
+                await self.signed_in(conn, "pin")
+            elif kind == "auth.passkey.start":
+                options, challenge = await self.auth.sign_in_options()
+                conn.challenge = Challenge("sign_in", challenge)
+                await ws.send_json({"type": "auth.passkey.options", "options": options})
+            elif kind == "auth.passkey.finish":
+                challenge = conn.challenge.take("sign_in") if conn.challenge else None
+                conn.challenge = None
+                if challenge is None:
+                    raise Fail("passkey_failed", text="Start the passkey sign-in again.")
+                await self.auth.sign_in_finish(msg.get("credential"), challenge)
+                await self.signed_in(conn, "passkey")
+            else:
+                raise BadRequest(f"unknown message type {kind!r}")
+        except Fail as e:
+            await ws.send_json({"type": "auth.fail", "for": kind, "reason": e.reason, **e.fields})
+
+    async def signed_in(self, conn, method):
+        conn.signed_in = method
+        self.clients.add(conn.ws)
+        await conn.ws.send_json({"type": "auth.ok", "method": method})
+
+    async def passkey_add(self, conn, msg):
+        kind = msg.get("type")
+        try:
+            if kind == "passkey.add.start":
+                options, challenge = await self.auth.add_options()
+                conn.challenge = Challenge("add", challenge)
+                await conn.ws.send_json({"type": "passkey.add.options", "options": options})
+            else:
+                challenge = conn.challenge.take("add") if conn.challenge else None
+                conn.challenge = None
+                if challenge is None:
+                    raise Fail("passkey_failed", text="Start adding the passkey again.")
+                added = await self.auth.add_finish(msg.get("credential"), challenge,
+                                                   msg.get("name"))
+                await conn.ws.send_json({"type": "passkey.added", **added})
+        except Fail as e:
+            await conn.ws.send_json({"type": "auth.fail", "for": kind, "reason": e.reason,
+                                     **e.fields})
+
     # ------------------------------------------------------------ handlers
 
-    async def handle(self, ws, msg):
+    async def handle(self, conn, msg):
         kind = msg.get("type")
+        ws = conn.ws
         if kind == "ping":
             await ws.send_json({"type": "pong", "t": msg.get("t")})
+        elif isinstance(kind, str) and kind.startswith("auth."):
+            await self.handle_auth(conn, msg)
+        elif not conn.signed_in:
+            await ws.send_json({"type": "error", "for": kind, "reason": "sign_in_first",
+                                "client_id": msg.get("client_id"), "text": "Sign in first."})
+        elif kind in ("passkey.add.start", "passkey.add.finish"):
+            await self.passkey_add(conn, msg)
         elif kind == "chat.send":
             await self.chat_send(ws, msg)
         elif kind == "chat.mode":
@@ -258,12 +339,14 @@ def create_app(settings=None):
     async def ws_endpoint(ws: WebSocket):
         t0 = time.perf_counter()
         await ws.accept()
-        hub.clients.add(ws)
+        conn = Conn(ws)
+        auth = await hub.auth.state()
         await ws.send_json({
             "type": "ready",
             "hub": "ok",
             "flint": hub.flint.state,
             "auto_phone_model": hub.s.auto_phone_model,
+            "auth": {"signed_in": False, **auth},
             "server_ms": round((time.perf_counter() - t0) * 1000, 2),
         })
         try:
@@ -273,7 +356,7 @@ def create_app(settings=None):
                     await ws.send_json({"type": "error", "text": "send a JSON object"})
                     continue
                 try:
-                    await hub.handle(ws, msg)
+                    await hub.handle(conn, msg)
                 except BadRequest as e:
                     await ws.send_json({"type": "error", "for": msg.get("type"),
                                         "client_id": msg.get("client_id"), "text": str(e)})
