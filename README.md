@@ -547,6 +547,40 @@ n8n homelab workflows: Prometheus node exporter metrics at
 `http://127.0.0.1:9100/metrics` and the systemd journal gateway at
 `http://127.0.0.1:19531`. Nothing is opened on the LAN or tailnet.
 
+## Backups
+
+`modules/infra/backup.nix` backs the desktop up to Google Drive every night
+at 5:00 AM with restic, through rclone (`gdrive:Backups/desktop`). It dumps
+every Postgres database first, then copies Immich, the dump, the Sonarr,
+Radarr, Lidarr, Jellyfin and Grafana settings, `/var/lib/private` and the
+home folder. It keeps 7 daily, 4 weekly and 12 monthly snapshots, prunes
+after each run, and then checks the structure plus 1% of the data. The music
+library is left out (lidarr-drive copies it).
+
+It is off until two secrets exist. Run both from `/etc/nixos`, then commit
+and push the two `.age` files:
+
+1. The repository password. This makes a random one and encrypts it without
+   showing it, and refuses to replace an existing one (a new password would
+   lock out the backups made with the old one):
+
+   ```
+   [ ! -e secrets/restic-password.age ] && head -c 32 /dev/urandom | base64 | AGENIX_RULES=secrets/secrets.nix agenix -e secrets/restic-password.age
+   ```
+
+2. The Drive sign-in, once you have your own Google client ID (rclone's
+   shared one stops working during 2026). The app must be published, not left
+   in Testing, or the sign-in expires after a week
+   (https://rclone.org/drive/#making-your-own-client-id):
+
+   ```
+   drive-signin
+   ```
+
+Restores: `sudo restic-desktop snapshots`, then
+`sudo restic-desktop restore latest --target /tmp/restore --include <path>`.
+The Postgres dump is `/var/backup/postgresql/all.sql` inside the snapshot.
+
 ## lidarr-drive
 
 `modules/services/arr/lidarr-drive.nix` uses the existing user rclone config

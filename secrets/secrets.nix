@@ -16,4 +16,9 @@ in
   "github-deploy-status.age".publicKeys = recipients;
   # Grafana secret key (signs stored data source secrets). Riley creates it.
   "grafana-secret-key.age".publicKeys = recipients;
+  # Backup (modules/infra/backup.nix). The restic repository password, made
+  # by the command in the README; losing it loses the backup.
+  "restic-password.age".publicKeys = recipients;
+  # The Drive sign-in for the backup (rclone remote "gdrive"), made by drive-signin.
+  "rclone-drive.age".publicKeys = recipients;
 }
