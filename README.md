@@ -20,6 +20,7 @@ hosts/nixos/hardware-configuration.nix
 modules/core/                     nix, boot, system, settings, users, nixctl, overlays
 modules/core/comin.nix            Git pull of main and switch (Comin)
 modules/core/github-runner.nix    self-hosted GitHub Actions runner (nix-forge)
+modules/services/ledger-rush-release/  second runner (Ledger-rush): signs and publishes release APKs
 modules/core/home.nix             Home Manager NixOS module (useGlobalPkgs, backups)
 modules/dev/shell.nix             interactive `nix dev` command
 modules/infra/                    Prometheus, Grafana, Loki, Fluent Bit (more infra services move here)
@@ -112,8 +113,9 @@ by `nixos-generate-config` and should not be edited by hand.
   matches `modules/services/cassini-signing-key/cert.pem`.
 - `secrets/ledger-rush-keystore.age` and
   `secrets/ledger-rush-keystore-password.age` are the Ledger Rush game's
-  signing key and its password, decrypted root-only (`0400`) to
-  `/run/agenix/`. Every release of the game must be signed with this key.
+  signing key and its password, decrypted to `/run/agenix/` (`0440`, readable
+  only by root and the `ledger-rush-runner` group). Every release of the game
+  must be signed with this key.
   `ledger-rush-signing-key-check` checks at boot that it opens and matches
   `modules/services/ledger-rush-signing-key/cert.pem`.
 - `pia/ca.rsa.4096.crt` and `pia/pia-servers.json` are public PIA material

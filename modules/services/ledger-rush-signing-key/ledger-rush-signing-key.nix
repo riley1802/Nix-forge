@@ -9,8 +9,8 @@
 #                                            to Nov 2056
 # secrets/ledger-rush-keystore-password.age  its password (store and key)
 #
-# Both decrypt to /run/agenix, root-only. Nothing signs with them yet; the
-# Ledger Rush release job will be given access when it exists.
+# Both decrypt to /run/agenix, root-only, or readable by readerGroup too
+# (the release runner in modules/services/ledger-rush-release).
 #
 # cert.pem beside this file is the key's public certificate. It is public by
 # nature (it ships inside every copy of the game). certSha256 below is its
@@ -43,20 +43,25 @@ in
       default = "8917803236F6B056C36B2F3626B3E0452D6464D459DA8FDE0A9BBE9197198619";
       description = "SHA-256 of cert.pem in DER form: the Ledger Rush app's signing-certificate fingerprint.";
     };
+    readerGroup = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = "A group that may read the decrypted key and password (the release runner's). Null keeps both root-only.";
+    };
   };
 
   config = lib.mkIf cfg.enable {
     age.secrets.ledger-rush-keystore = {
       file = ../../../secrets/ledger-rush-keystore.age;
       owner = "root";
-      group = "root";
-      mode = "0400";
+      group = if cfg.readerGroup == null then "root" else cfg.readerGroup;
+      mode = if cfg.readerGroup == null then "0400" else "0440";
     };
     age.secrets.ledger-rush-keystore-password = {
       file = ../../../secrets/ledger-rush-keystore-password.age;
       owner = "root";
-      group = "root";
-      mode = "0400";
+      group = if cfg.readerGroup == null then "root" else cfg.readerGroup;
+      mode = if cfg.readerGroup == null then "0400" else "0440";
     };
 
     systemd.services.ledger-rush-signing-key-check = {
