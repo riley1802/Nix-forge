@@ -42,30 +42,34 @@ in
       openFirewall = false;
     };
 
-    # The module's tmpfiles rule for mediaLocation is type "e". That adjusts
-    # an existing directory and leaves a non-default path for us to create.
-    # The immich user and group come from the module.
-    # https://github.com/NixOS/nixpkgs/issues/491953
-    systemd.services.immich-media-directory = {
-      description = "Create the Immich library on the vault disk";
-      after = [ "vault.mount" ];
-      bindsTo = [ "vault.mount" ];
-      before = [ "immich-server.service" ];
-      # Requires from immich-server, so a failed create keeps the server down.
-      requiredBy = [ "immich-server.service" ];
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
+    systemd.services = {
+      # The module's tmpfiles rule for mediaLocation is type "e". That adjusts
+      # an existing directory and leaves a non-default path for us to create.
+      # The immich user and group come from the module.
+      # https://github.com/NixOS/nixpkgs/issues/491953
+      immich-media-directory = {
+        description = "Create the Immich library on the vault disk";
+        after = [ "vault.mount" ];
+        bindsTo = [ "vault.mount" ];
+        before = [ "immich-server.service" ];
+        # Requires from immich-server, so a failed create keeps the server down.
+        requiredBy = [ "immich-server.service" ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+        };
+        script = ''
+          install -d -m 0700 -o immich -g immich /vault/immich
+        '';
       };
-      script = ''
-        install -d -m 0700 -o immich -g immich /vault/immich
-      '';
-    };
 
-    # List options merge with the module, so postgresql.target stays in
-    # `after` and this unit is appended.
-    systemd.services.immich-server.after = [ "immich-media-directory.service" ];
-    systemd.services.immich-server.wants = [ "immich-media-directory.service" ];
+      # List options merge with the module, so postgresql.target stays in
+      # `after` and this unit is appended.
+      immich-server = {
+        after = [ "immich-media-directory.service" ];
+        wants = [ "immich-media-directory.service" ];
+      };
+    };
 
     networking.firewall.interfaces.tailscale0.allowedTCPPorts = [
       2283 # Immich

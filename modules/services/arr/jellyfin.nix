@@ -119,14 +119,15 @@ in
         export JELLYFIN_INTEL_RENDER=${intelRender}
         ${jellyfinEncodingPreStart}
       '';
+      serviceConfig = {
+        # The module sets its own umask. 0002 lets the media group write new files.
+        UMask = lib.mkForce "0002";
+        # The module's TimeoutSec=15 also covers shutdown. The library is on
+        # the USB disk. Killing Jellyfin at 15 seconds leaves its database
+        # half written, and the next boot opens a broken library.
+        TimeoutStopSec = "2min";
+      };
     };
-
-    # The module sets its own umask. 0002 lets the media group write new files.
-    systemd.services.jellyfin.serviceConfig.UMask = lib.mkForce "0002";
-    # The module's TimeoutSec=15 also covers shutdown. The library is on
-    # the USB disk. Killing Jellyfin at 15 seconds leaves its database
-    # half written, and the next boot opens a broken library.
-    systemd.services.jellyfin.serviceConfig.TimeoutStopSec = "2min";
 
     networking.firewall.interfaces.tailscale0.allowedTCPPorts = [
       8096 # Jellyfin. The home LAN rule below is also intentional.
