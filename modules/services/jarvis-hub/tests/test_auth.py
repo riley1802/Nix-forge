@@ -398,11 +398,11 @@ async def test_a_made_up_token_does_not_resume(stack):
         await ws.close()
 
 
-async def test_a_token_unused_for_12_hours_is_forgotten(stack):
+async def test_a_token_unused_for_24_hours_is_forgotten(stack):
     ws, token = await pin_sign_in(stack)
     await ws.close()
     await asyncio.sleep(0.2)  # the close updates last_used_at
-    await db(stack, "UPDATE auth_sessions SET last_used_at = now() - interval '12 hours 1 minute'")
+    await db(stack, "UPDATE auth_sessions SET last_used_at = now() - interval '24 hours 1 minute'")
     ws, _ = await fresh(stack)
     try:
         r = await ask(ws, {"type": "auth.resume", "token": token})
@@ -412,9 +412,21 @@ async def test_a_token_unused_for_12_hours_is_forgotten(stack):
     assert not await db(stack, "SELECT 1 FROM auth_sessions")
 
 
-async def test_closing_the_connection_restarts_the_12_hours(stack):
+async def test_a_token_unused_for_23_hours_still_resumes(stack):
     ws, token = await pin_sign_in(stack)
-    await db(stack, "UPDATE auth_sessions SET last_used_at = now() - interval '11 hours'")
+    await ws.close()
+    await asyncio.sleep(0.2)
+    await db(stack, "UPDATE auth_sessions SET last_used_at = now() - interval '23 hours 59 minutes'")
+    ws, _ = await fresh(stack)
+    try:
+        assert (await ask(ws, {"type": "auth.resume", "token": token}))["type"] == "auth.ok"
+    finally:
+        await ws.close()
+
+
+async def test_closing_the_connection_restarts_the_24_hours(stack):
+    ws, token = await pin_sign_in(stack)
+    await db(stack, "UPDATE auth_sessions SET last_used_at = now() - interval '23 hours'")
     await ws.close()
     await asyncio.sleep(0.2)
     rows = await db(stack, "SELECT now() - last_used_at < interval '1 minute' AS fresh"
