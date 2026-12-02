@@ -1,8 +1,8 @@
 # The backup module (modules/infra/backup.nix) in a test VM, run by
 # `nix flake check` and so by check.yml. A local folder stands in for Google
 # Drive, and plain files stand in for the agenix secrets. The test runs the
-# real service twice, then restores the snapshot and reads the files and the
-# Postgres dump back.
+# real service three times, checks what prune removed, then restores the
+# snapshot and reads the files and the Postgres dump back.
 { pkgs }:
 let
   # The two options of agenix the module uses, without decryption.
@@ -75,11 +75,18 @@ pkgs.testers.runNixOSTest {
     machine.succeed("systemctl start restic-backups-desktop.service")
     machine.succeed("test \"$(restic-desktop snapshots --json | jq length)\" = 1")
 
-    # Second run the same day: --keep-daily 7 keeps one snapshot a day,
-    # so forget --prune removes the first.
+    # Two more runs the same day. --keep-daily 7 keeps the newest snapshot
+    # of each day, and restic also keeps the oldest while there are fewer
+    # days than the policy asks for (restic docs, "Removing snapshots
+    # according to a policy"). So the third run's forget --prune removes
+    # the second snapshot and keeps the first and third.
+    machine.succeed("systemctl start restic-backups-desktop.service")
+    machine.succeed("test \"$(restic-desktop snapshots --json | jq length)\" = 2")
+    second = machine.succeed("restic-desktop snapshots --json | jq -r 'sort_by(.time) | .[1].id'").strip()
     machine.succeed("echo again > /srv/data/b.txt")
     machine.succeed("systemctl start restic-backups-desktop.service")
-    machine.succeed("test \"$(restic-desktop snapshots --json | jq length)\" = 1")
+    machine.succeed("test \"$(restic-desktop snapshots --json | jq length)\" = 2")
+    machine.fail(f"restic-desktop snapshots --json | jq -e --arg id {second} 'any(.[]; .id == $id)'")
 
     # Restore and read back.
     machine.succeed("restic-desktop restore latest --target /tmp/r")
