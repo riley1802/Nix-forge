@@ -110,6 +110,12 @@ by `nixos-generate-config` and should not be edited by hand.
   (`0400`) to `/run/agenix/`. Every release of the app must be signed with
   this key. `cassini-signing-key-check` checks at boot that it opens and
   matches `modules/services/cassini-signing-key/cert.pem`.
+- `secrets/ledger-rush-keystore.age` and
+  `secrets/ledger-rush-keystore-password.age` are the Ledger Rush game's
+  signing key and its password, decrypted root-only (`0400`) to
+  `/run/agenix/`. Every release of the game must be signed with this key.
+  `ledger-rush-signing-key-check` checks at boot that it opens and matches
+  `modules/services/ledger-rush-signing-key/cert.pem`.
 - `pia/ca.rsa.4096.crt` and `pia/pia-servers.json` are public PIA material
   used to reach a server by IP when the VPN hostnames are filtered.
 
