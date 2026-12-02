@@ -57,6 +57,11 @@
     in
     {
       nixosConfigurations.nixos = mkHost "nixos";
+      # Tests that `nix flake check` runs (check.yml): the Cassini hub's.
+      checks.x86_64-linux.jarvis-hub = import ./checks/jarvis-hub.nix {
+        pkgs = nixpkgs.legacyPackages.x86_64-linux;
+        postgresql = inputs.self.nixosConfigurations.nixos.config.services.postgresql.package;
+      };
       formatter.x86_64-linux = nixpkgs.legacyPackages.x86_64-linux.nixpkgs-fmt;
     };
 }
