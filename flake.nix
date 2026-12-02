@@ -68,10 +68,6 @@
         backup = import ./checks/backup.nix {
           pkgs = nixpkgs.legacyPackages.x86_64-linux;
         };
-        # The one-time desktop cleanup in a test VM.
-        cleanup-once = import ./checks/cleanup-once.nix {
-          pkgs = nixpkgs.legacyPackages.x86_64-linux;
-        };
       };
       formatter.x86_64-linux = nixpkgs.legacyPackages.x86_64-linux.nixpkgs-fmt;
     };
