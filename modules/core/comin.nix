@@ -1,9 +1,18 @@
 # Comin: pulls riley1802/Nix-forge and switches this machine to each new commit on main.
 # main only moves when the GitHub check is green (staging -> check -> promote).
 # Rollback: git revert on staging and push; never force-push main (Comin refuses it).
-_: {
+{ inputs, pkgs, ... }:
+{
   services.comin = {
     enable = true;
+    # Comin 0.14.0 checks a new build against the deploy before the last one,
+    # so a change that undoes the latest one (a revert) is skipped and never
+    # deployed. The patch is upstream's fix (nlewo/comin commit 9f2ada8,
+    # Oct 12 2026), cut down to its one changed line. Drop it once a Comin
+    # release includes that commit.
+    package = inputs.comin.packages.${pkgs.stdenv.hostPlatform.system}.comin.overrideAttrs (old: {
+      patches = (old.patches or [ ]) ++ [ ./comin-skip-revert.patch ];
+    });
     # Metrics stay on localhost so nothing off-box can scrape Comin.
     exporter.listen_address = "127.0.0.1";
     remotes = [
