@@ -14,4 +14,6 @@ in
   "llama-api-key.age".publicKeys = recipients;
   # GitHub fine-grained token (Nix-forge only, Commit statuses: read and write) for the deploy report.
   "github-deploy-status.age".publicKeys = recipients;
+  # Grafana secret key (signs stored data source secrets). Riley creates it.
+  "grafana-secret-key.age".publicKeys = recipients;
 }

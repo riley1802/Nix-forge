@@ -22,7 +22,7 @@ modules/core/comin.nix            Git pull of main and switch (Comin)
 modules/core/github-runner.nix    self-hosted GitHub Actions runner (nix-forge)
 modules/core/home.nix             Home Manager NixOS module (useGlobalPkgs, backups)
 modules/dev/shell.nix             interactive `nix dev` command
-modules/infra/                    Prometheus (more infra services move here)
+modules/infra/                    Prometheus, Grafana (more infra services move here)
 modules/hardware/                 NVIDIA driver, vault disk, data disk, game drive
 modules/desktop/                  Plasma, Cinnamon (off), KDE Connect, Chrome DNS policy
 modules/network/                  Tailscale, DNS, SSH, NetworkManager, PIA, firewall
@@ -84,10 +84,10 @@ by `nixos-generate-config` and should not be edited by hand.
   leftover Serve route on port 19999. PIA's port-forward API also uses
   outbound HTTPS to port 19999. That is not a local listener. The same
   unit turns off retired Serve ports: 3010 (Homepage), 19999 (Netdata),
-  3000 (homelable), 7575 (homarr), 8081, 8082, 8084, 8085, 8087, and 8088.
+  7575 (homarr), 8081, 8082, 8084, 8085, 8087, and 8088.
   Port 8083 is Spark-X2.6-4B when `my.services.spark.enable` is true.
   Active Serve ports are 2283 Immich, 5678 n8n, 2586 ntfy, 3001 Uptime
-  Kuma, 8083 Spark, and 11011 Cleanuparr.
+  Kuma, 8083 Spark, 11011 Cleanuparr, and 3000 Grafana.
 - Jellyfin, lidarr-drive, and the other arr apps live in
   `modules/services/arr/`. With `lidarr-drive` enabled, the nightly copy
   timer is installed and uses the desktop user's rclone config at
@@ -193,6 +193,12 @@ The NixOS firewall stays enabled.
   `nixos.taile9f484.ts.net:11011` and proxies to that port. This computer
   can still open `http://127.0.0.1:11011`. The home network and the VPN
   cannot.
+- Grafana accepts TCP port 3000 on `tailscale0` only. The process listens on
+  `127.0.0.1:3000`. Tailscale Serve presents HTTPS for
+  `nixos.taile9f484.ts.net:3000`. Prometheus (`127.0.0.1:9090`) is its data
+  source. The first sign-in is admin/admin; change it at once. The secret key
+  is `secrets/grafana-secret-key.age`. The Node Exporter Full dashboard is a
+  pinned, read-only file in `modules/infra/grafana-dashboards/`.
 - n8n accepts TCP port 5678 on `tailscale0` only. The process listens on
   `127.0.0.1:5678`. Tailscale Serve presents HTTPS for
   `nixos.taile9f484.ts.net:5678`. This computer uses

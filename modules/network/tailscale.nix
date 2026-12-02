@@ -11,8 +11,7 @@ let
   # check cannot drift. A route with `on = false` is one this machine
   # used to publish. tailscaled keeps it until `serve off`. `target` is the
   # local port when it differs from the tailnet port.
-  # Retired serve ports: 3010 Homepage, 19999 Netdata, 3000 homelab (old
-  # service; label was homelable), 7575 homarr, 8081–8082 llama.cpp,
+  # Retired serve ports: 3010 Homepage, 19999 Netdata, 7575 homarr, 8081–8082 llama.cpp,
   # 8084–8085 breeze-tts, 8087 kokoro, 8088 open-webui — modules removed.
   routes = [
     {
@@ -39,6 +38,10 @@ let
       port = 11011;
       on = config.my.services.arr.cleanuparr.enable;
     }
+    {
+      port = 3000;
+      on = config.my.infra.grafana.enable;
+    }
     # Cassini hub: tailnet only, sign-in required (jarvis-hub.nix).
     {
       port = 8443;
@@ -58,7 +61,6 @@ let
   retiredPortsExplicit = [
     3010
     19999
-    3000
     7575
     8081
     8082
