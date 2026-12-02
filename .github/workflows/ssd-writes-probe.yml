@@ -1,4 +1,4 @@
-# One-off read-only probe on the desktop. Fourth pass (after his re-login): did the OpenLogi
+# One-off read-only probe on the desktop. Fifth pass: what still starts the old build: did the OpenLogi
 # overlay fix (26df63b) land, and has the NoWaylandLib panic stopped? Reads
 # the journal gateway (127.0.0.1:19531), process list and ELF run paths.
 # Changes nothing. Runs on pushes to this probe branch only.
@@ -20,26 +20,42 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: OpenLogi
-        shell: nix shell nixpkgs#curl nixpkgs#jq nixpkgs#coreutils nixpkgs#gawk nixpkgs#procps nixpkgs#patchelf --command bash {0}
+        shell: nix shell nixpkgs#curl nixpkgs#jq nixpkgs#coreutils nixpkgs#gawk nixpkgs#gnugrep nixpkgs#findutils --command bash {0}
         run: |
           set -u
           date -u
-          echo "== system generation"; readlink /run/current-system
-          new=$(readlink -f /run/current-system/sw/bin/openlogi-overlay)
-          echo "== installed overlay: $new"
-          echo "-- its run path:"; patchelf --print-rpath "$new" | tr ':' '\n' | grep -E 'wayland|libGL|vulkan' || echo "(no wayland/libGL/vulkan in run path)"
-          echo "== running OpenLogi processes (pid, start, binary)"
-          ps -eo pid,lstart,args | grep -E 'openlogi-(agent|overlay|desktop)' | grep -v grep || echo "none"
-          for p in $(pgrep -f 'openlogi-agent' || true); do
-            echo "agent pid $p runs $(readlink /proc/$p/exe 2>/dev/null || echo '(exe not readable)')"
+          echo "== uptime: $(cut -d' ' -f1 /proc/uptime) s; booted $(date -u -d "@$(( $(date +%s) - $(cut -d. -f1 /proc/uptime) ))")"
+          old=/nix/store/y9w9i8sss9hn3k1j354dhdk1r58mykh1-openlogi-0.8.19
+          echo "== old build present: $(test -e $old && echo yes || echo no)"
+          echo "== system unit file(s) for openlogi:"
+          for f in /etc/systemd/user/openlogi-agent.service /etc/xdg/autostart/*openlogi* /run/current-system/sw/share/applications/*openlogi*; do
+            [ -e "$f" ] && { echo "-- $f -> $(readlink -f "$f")"; grep -E '^(ExecStart|Exec)=' "$(readlink -f "$f")"; }
+          done
+          echo "== files under /etc and /run/current-system naming the old build:"
+          grep -rls "y9w9i8sss9hn3k1j354dhdk1r58mykh1" /etc/systemd /etc/xdg 2>/dev/null | head || true
+          echo "== riley home startup dirs (may be unreadable):"
+          for d in /home/riley/.config/autostart /home/riley/.config/systemd/user; do
+            ls -la "$d" 2>&1 | head -15
+            grep -rlis openlogi "$d" 2>/dev/null | while read -r f; do echo "-- $f"; grep -E 'Exec' "$f"; done
           done
           j=http://127.0.0.1:19531/entries
-          curl -sS --max-time 120 -H 'Accept: application/json' "$j?boot&MESSAGE=called%20%60Result::unwrap()%60%20on%20an%20%60Err%60%20value:%20NoWaylandLib" > "$RUNNER_TEMP/p.json" || true
-          echo "== NoWaylandLib panics this boot: $(wc -l < "$RUNNER_TEMP/p.json")"
-          echo "-- per 10 minutes (UTC):"
-          jq -r '.__REALTIME_TIMESTAMP|tonumber/1e6|todate' "$RUNNER_TEMP/p.json" | awk '{d=substr($1,1,15); c[d]++} END{for(k in c) print k"0", c[k]}' | sort | tail -12
-          echo "-- newest (time, binary):"; jq -r '[(.__REALTIME_TIMESTAMP|tonumber/1e6|todate), (._EXE//"-")]|@tsv' "$RUNNER_TEMP/p.json" | tail -3
-          echo "== desktop session logins this boot:"
-          curl -sS --max-time 60 -H 'Accept: application/json' "$j?boot&SYSLOG_IDENTIFIER=systemd-logind" | jq -r 'select(.MESSAGE|test("New session|Removed session")) | [(.__REALTIME_TIMESTAMP|tonumber/1e6|todate), .MESSAGE]|@tsv' | tail -6
-          rm -f "$RUNNER_TEMP/p.json"
+          q='MESSAGE=called%20%60Result::unwrap()%60%20on%20an%20%60Err%60%20value:%20NoWaylandLib'
+          echo "== newest panic entries: time, exe, user unit, unit, cgroup, pid, comm"
+          curl -sS --max-time 120 -H 'Accept: application/json' -H 'Range: entries=:-5:5' "$j?boot&$q" \
+            | jq -r '[(.__REALTIME_TIMESTAMP|tonumber/1e6|todate), (._EXE//"-"), (._SYSTEMD_USER_UNIT//"-"), (._SYSTEMD_UNIT//"-"), (._SYSTEMD_CGROUP//"-"), (._PID//"-"), (._COMM//"-")]|@tsv'
+          echo "== openlogi-agent unit start/stop lines this boot (newest 15):"
+          curl -sS --max-time 60 -H 'Accept: application/json' "$j?boot&USER_UNIT=openlogi-agent.service" \
+            | jq -r '[(.__REALTIME_TIMESTAMP|tonumber/1e6|todate), (.MESSAGE|tostring|.[0:140])]|@tsv' | tail -15
+          echo "== openlogi-agent's own log lines, newest 10 (time, exe, message):"
+          curl -sS --max-time 60 -H 'Accept: application/json' "$j?boot&_SYSTEMD_USER_UNIT=openlogi-agent.service" \
+            | jq -r '[(.__REALTIME_TIMESTAMP|tonumber/1e6|todate), (._EXE//"-"), (.MESSAGE|tostring|.[0:120])]|@tsv' | grep -v NoWaylandLib | tail -10
+          echo "== user manager start/stop for uid 1000 this boot:"
+          curl -sS --max-time 60 -H 'Accept: application/json' "$j?boot&UNIT=user@1000.service" \
+            | jq -r '[(.__REALTIME_TIMESTAMP|tonumber/1e6|todate), (.MESSAGE|tostring|.[0:120])]|@tsv' | tail -8
+          echo "== logind sessions this boot:"
+          curl -sS --max-time 60 -H 'Accept: application/json' "$j?boot&_COMM=systemd-logind" \
+            | jq -r 'select(.MESSAGE|tostring|test("New session|Removed session|logged out")) | [(.__REALTIME_TIMESTAMP|tonumber/1e6|todate), (.MESSAGE|tostring)]|@tsv' | tail -10
+          echo "== graphical-session.target in the user manager this boot:"
+          curl -sS --max-time 60 -H 'Accept: application/json' "$j?boot&USER_UNIT=graphical-session.target" \
+            | jq -r '[(.__REALTIME_TIMESTAMP|tonumber/1e6|todate), (.MESSAGE|tostring)]|@tsv' | tail -6
           true
