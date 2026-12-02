@@ -5,6 +5,9 @@
 # Riley changes that password in the browser right after the first deploy
 # (his pick, Dec 2). The password is not in Nix.
 # Secret key: agenix secret secrets/grafana-secret-key.age (his pick, Dec 2).
+# Dashboard: Node Exporter Full (grafana.com 1860, Apache-2.0), pinned copy of
+# github.com/rfmoz/grafana-dashboards at b07d8a9, prometheus/node-exporter-full.json
+# (his pick, Dec 2). To update: replace the JSON file from a newer commit.
 # https://github.com/NixOS/nixpkgs/blob/nixos-26.05/nixos/modules/services/monitoring/grafana.nix
 # https://grafana.com/docs/grafana/latest/setup-grafana/configure-grafana/
 { config, lib, ... }:
@@ -52,8 +55,22 @@ in
       };
 
       # Prometheus is the one data source; it runs on this machine.
+      # Dashboards come from grafana-dashboards/ in this repo and are
+      # read-only in Grafana; changes go through a pull request.
       provision = {
         enable = true;
+        dashboards.settings = {
+          apiVersion = 1;
+          providers = [
+            {
+              name = "nix-forge";
+              type = "file";
+              disableDeletion = true;
+              allowUiUpdates = false;
+              options.path = ./grafana-dashboards;
+            }
+          ];
+        };
         datasources.settings = {
           apiVersion = 1;
           datasources = [
