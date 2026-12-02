@@ -57,6 +57,7 @@
   my.infra.prometheus.enable = true; # Prometheus: one year of machine stats, 127.0.0.1:9090
   my.infra.loki.enable = true; # Loki: one year of logs, 127.0.0.1:3100, searched in Grafana
   my.infra.fluent-bit.enable = true; # Fluent Bit: sends the journal to Loki
+  my.infra.backup-size-check.enable = true; # one-time, read-only size check for planning backups; remove once read
   my.services.podman.enable = true; # Podman: container engine, with a Docker-compatible socket
   my.services.immich.enable = true; # Immich: self-hosted photo/video backup and gallery
   my.services.n8n.enable = true; # n8n: workflow automation editor on port 5678
