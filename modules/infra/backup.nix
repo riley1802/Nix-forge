@@ -40,7 +40,9 @@ let
   # Run from Riley's checkout (/etc/nixos). Asks for the client ID and
   # secret, opens Google's sign-in in the browser (rclone authorize), and
   # pipes the result straight into agenix, so nothing lands on disk in
-  # plain text. The remote is "gdrive" with Drive's full scope.
+  # plain text. The remote is "gdrive" with Drive's full scope. agenix
+  # takes the file name as written in secrets.nix ("rclone-drive.age"),
+  # relative to that file, not to the checkout.
   # https://rclone.org/remote_setup/
   # https://rclone.org/drive/#making-your-own-client-id
   driveSignin = pkgs.writeShellApplication {
@@ -72,7 +74,7 @@ let
       fi
       printf "RCLONE_CONFIG_GDRIVE_CLIENT_ID='%s'\nRCLONE_CONFIG_GDRIVE_CLIENT_SECRET='%s'\nRCLONE_CONFIG_GDRIVE_TOKEN='%s'\n" \
         "$id" "$secret" "$token" |
-        AGENIX_RULES=secrets/secrets.nix agenix -e secrets/rclone-drive.age
+        AGENIX_RULES=secrets/secrets.nix agenix -e rclone-drive.age
       echo "Saved secrets/rclone-drive.age. Commit and push it."
     '';
   };
