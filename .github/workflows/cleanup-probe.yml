@@ -1,0 +1,74 @@
+# One-off read-only probe on the desktop, for the cleanup Riley asked for
+# (Dec 2): what started the llama-server processes Nix-forge doesn't run,
+# whether anything talks to them, and what still points at the old voice
+# folder. Changes nothing. Runs on pushes to this branch that touch this file.
+name: cleanup-probe
+
+on:
+  push:
+    branches:
+      - claude/project-thread-c4198c
+    paths:
+      - .github/workflows/cleanup-probe.yml
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: [self-hosted, nix-forge]
+    timeout-minutes: 10
+    steps:
+      - name: Look
+        shell: nix shell nixpkgs#procps nixpkgs#iproute2 nixpkgs#coreutils nixpkgs#gnugrep nixpkgs#gnused nixpkgs#curl --command bash {0}
+        run: |
+          set -u
+          date -u; echo "uptime $(cut -d' ' -f1 /proc/uptime) s; runner is $(id -un)"
+          echo "== GPU compute processes"
+          /run/current-system/sw/bin/nvidia-smi --query-compute-apps=pid,process_name,used_memory,gpu_name --format=csv 2>&1 || true
+          echo "== llama processes"
+          pids=$( { pgrep -x llama-server; pgrep -f llama; } | sort -un)
+          for p in $pids; do
+            [ -r "/proc/$p/cmdline" ] || continue
+            echo "---- pid $p"
+            ps -o pid=,ppid=,user=,lstart=,etime=,rss= -p "$p" || continue
+            tr '\0' ' ' < "/proc/$p/cmdline" | cut -c1-600; echo
+            echo "exe: $(readlink "/proc/$p/exe" 2>&1)"
+            echo "cgroup: $(cat "/proc/$p/cgroup")"
+            q=$p
+            for _ in 1 2 3 4 5; do
+              q=$(ps -o ppid= -p "$q" | tr -d ' ')
+              if [ -z "$q" ] || [ "$q" = 0 ]; then break; fi
+              echo "  parent $q: $(tr '\0' ' ' < "/proc/$q/cmdline" | cut -c1-300)"
+            done
+          done
+          echo "== units in those cgroups"
+          for p in $pids; do sed -n 's#^0::##p' "/proc/$p/cgroup" 2>/dev/null; done | sort -u | while read -r cg; do
+            echo "---- $cg"
+            case "$cg" in
+              /user.slice/*) echo "(user unit; the runner can't read the user manager)" ;;
+              *) u=$(basename "$cg"); systemctl status --no-pager "$u" 2>&1 | head -15; systemctl cat "$u" 2>&1 | head -40 ;;
+            esac
+          done
+          echo "== listening TCP"
+          ss -ltn
+          echo "== established TCP"
+          ss -tn state established
+          echo "== units and transient files mentioning llama, d1, bench or gemma"
+          systemctl list-units --all --no-pager 2>/dev/null | grep -i -E 'llama|d1|bench|gemma' || true
+          grep -l -i llama /run/systemd/transient/* 2>/dev/null || echo "no transient unit mentions llama"
+          echo "== journal around each start"
+          for p in $pids; do
+            st=$(ps -o lstart= -p "$p" 2>/dev/null) || continue
+            since=$(date -u -d "$st" +%s 2>/dev/null) || continue
+            echo "-- pid $p started $(date -u -d "@$since")"
+            curl -s -H 'Accept: text/plain' -H "Range: realtime=$(( (since-90)*1000000 )):0:400" \
+              "http://127.0.0.1:19531/entries" 2>/dev/null | grep -i -E 'llama|started|starting|d1|bench' | head -40
+          done
+          echo "== old voice folder"
+          ls -ld /var/lib/jarvis-voice /var/lib/private /var/lib/jarvis-voice-tts 2>&1
+          readlink /var/lib/jarvis-voice 2>&1
+          systemctl show jarvis-voice.service -p StateDirectory -p DynamicUser -p User -p ActiveState -p FragmentPath
+          echo "-- unit and tmpfiles files naming the old folder (not -tts):"
+          grep -rl -E '/var/lib/(private/)?jarvis-voice([^-]|$)|StateDirectory=jarvis-voice$' /etc/systemd /run/systemd/system /etc/tmpfiles.d 2>/dev/null || echo none
+          systemctl list-units --all --no-pager 2>/dev/null | grep -i voice || true
