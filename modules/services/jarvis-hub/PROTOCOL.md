@@ -24,7 +24,7 @@ A sign-in lasts until the app closes. `auth.ok` carries a `resume_token`:
 keep it in memory only (never on disk, so closing the app ends it), and on
 a reconnect send `auth.resume` with it before anything else. If it comes
 back `resume_expired`, show the sign-in screen. The hub forgets a token
-that hasn't been used for 12 hours. Send `auth.signout` to end it early.
+that hasn't been used for 24 hours. Send `auth.signout` to end it early.
 
 ## Signing in
 
@@ -60,7 +60,7 @@ with, by reason:
 | `pin_set` | `text` | `auth.pin.first` after a PIN exists |
 | `passkey_off` | `text` | the hub has no app signing key set yet; use the PIN |
 | `no_passkeys` | `text` | no passkey added yet; sign in with the PIN and add one |
-| `resume_expired` | `text` | the resume token is unknown, signed out, or unused for 12 hours: sign in again |
+| `resume_expired` | `text` | the resume token is unknown, signed out, or unused for 24 hours: sign in again |
 | `passkey_failed` | `text` | the passkey answer didn't check out (wrong app signature, no fingerprint, unknown key, old challenge) |
 
 Passkeys need the app signed with one fixed key whose SHA-256 fingerprint

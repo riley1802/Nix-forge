@@ -21,8 +21,8 @@ memory only, never on disk. A reconnect (Wi-Fi to mobile data, a dropped
 socket) sends it back with "auth.resume" and is signed in without asking.
 When the app closes the token is gone, so opening the app asks again. The hub
 keeps only a hash of each token, and forgets one that hasn't been used for
-12 hours, so a token from an app that was killed without signing out
-doesn't live on.
+24 hours (Riley's pick, Dec 2 2026), so a token from an app that was killed
+without signing out doesn't live on.
 """
 
 import asyncio
@@ -52,7 +52,7 @@ PIN_LENGTH = 4
 PIN_TRIES = 10
 LOCK = dt.timedelta(minutes=15)
 CHALLENGE_SECONDS = 300
-RESUME_IDLE = dt.timedelta(hours=12)
+RESUME_IDLE = dt.timedelta(hours=24)
 RP_NAME = "Cassini"
 
 
@@ -231,7 +231,7 @@ class Auth:
         return row["method"]
 
     async def touch(self, token):
-        """A signed-in connection closed: its token's 12 hours start now."""
+        """A signed-in connection closed: its token's 24 hours start now."""
         await self.pool.execute(
             "UPDATE auth_sessions SET last_used_at = now() WHERE token_hash = $1",
             hashlib.sha256(token.encode()).digest(),
