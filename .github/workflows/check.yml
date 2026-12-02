@@ -103,19 +103,35 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+    outputs:
+      promoted: ${{ steps.push.outputs.promoted }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      # Two merges close together: the later run can reach main first, and
+      # it already holds this commit. Pushing this older one would be
+      # rejected as non-fast-forward and show a false red X, so skip it.
       - name: Fast-forward main to the commit that passed
-        run: git push origin "${GITHUB_SHA}:refs/heads/main"
+        id: push
+        run: |
+          git fetch origin main
+          if git merge-base --is-ancestor "${GITHUB_SHA}" origin/main; then
+            echo "main ($(git rev-parse --short origin/main)) already has ${GITHUB_SHA}; nothing to promote."
+            echo "promoted=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git push origin "${GITHUB_SHA}:refs/heads/main"
+          echo "promoted=true" >> "$GITHUB_OUTPUT"
 
   watchdog:
     needs: [build, promote]
-    # Runs after a promote, and after a hand push to main.
+    # Runs after a promote, and after a hand push to main. Not after a
+    # skipped promote: the desktop deploys the later commit, not this one.
     if: >-
       always() && github.event_name == 'push' && needs.build.result == 'success' &&
-      (needs.promote.result == 'success' || github.ref == 'refs/heads/main')
+      ((needs.promote.result == 'success' && needs.promote.outputs.promoted == 'true') ||
+       github.ref == 'refs/heads/main')
     # GitHub-hosted, so it reports even when the desktop is down.
     runs-on: ubuntu-latest
     timeout-minutes: 15
