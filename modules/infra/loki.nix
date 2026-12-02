@@ -42,8 +42,8 @@ in
             # Loki refuses any line dated before the first schema's start
             # ("no schema config found for time"), so this starts well before
             # the oldest journal line. Moved from 2026-12-01 on Dec 2 for the
-            # one-time load of older days (infra/loki-backfill); Loki held
-            # nothing before Dec 1, so no stored data changes.
+            # one-time load of older days (since removed); Loki held nothing
+            # before Dec 1, so no stored data changed.
             from = "2026-01-01";
             store = "tsdb";
             object_store = "filesystem";
