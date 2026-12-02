@@ -53,6 +53,7 @@ class Conn:
     def __init__(self, ws):
         self.ws = ws
         self.signed_in = None  # "pin" or "passkey" once signed in
+        self.token = None  # the resume token this connection holds
         self.challenge = None
 
 
@@ -142,6 +143,17 @@ class Hub:
             elif kind == "auth.pin.first":
                 await self.auth.first_pin(msg.get("pin"))
                 await self.signed_in(conn, "pin")
+            elif kind == "auth.resume":
+                token = msg.get("token")
+                method = await self.auth.resume(token)
+                await self.signed_in(conn, method, token=token)
+            elif kind == "auth.signout":
+                if conn.token:
+                    await self.auth.end_session(conn.token)
+                conn.token = None
+                conn.signed_in = None
+                self.clients.discard(ws)
+                await ws.send_json({"type": "auth.signed_out"})
             elif kind == "auth.passkey.start":
                 options, challenge = await self.auth.sign_in_options()
                 conn.challenge = Challenge("sign_in", challenge)
@@ -158,10 +170,17 @@ class Hub:
         except Fail as e:
             await ws.send_json({"type": "auth.fail", "for": kind, "reason": e.reason, **e.fields})
 
-    async def signed_in(self, conn, method):
+    async def signed_in(self, conn, method, token=None):
+        """Marks the connection signed in and gives it a resume token. A
+        resumed connection keeps the token it came back with."""
+        resumed = token is not None
+        if not resumed:
+            token = await self.auth.new_session(method)
         conn.signed_in = method
+        conn.token = token
         self.clients.add(conn.ws)
-        await conn.ws.send_json({"type": "auth.ok", "method": method})
+        await conn.ws.send_json({"type": "auth.ok", "method": method, "resumed": resumed,
+                                 "resume_token": token})
 
     async def passkey_add(self, conn, msg):
         kind = msg.get("type")
@@ -367,6 +386,9 @@ def create_app(settings=None):
                 await ws.close(code=1003)
         finally:
             hub.clients.discard(ws)
+            if conn.token:
+                with contextlib.suppress(Exception):
+                    await hub.auth.touch(conn.token)
 
     return app
 

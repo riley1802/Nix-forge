@@ -15,8 +15,14 @@ The first PIN is set from the app (Riley's pick, Dec 2 2026): while no PIN
 exists, the first app that connects over the tailnet may set one, and is
 signed in by it. Once a PIN exists, that door is shut.
 
-Nothing here keeps a sign-in past its WebSocket: every new connection signs
-in again.
+A sign-in lasts until the app closes (Riley's pick, Dec 2 2026): with
+"auth.ok" the hub gives the app a resume token, which the app keeps in
+memory only, never on disk. A reconnect (Wi-Fi to mobile data, a dropped
+socket) sends it back with "auth.resume" and is signed in without asking.
+When the app closes the token is gone, so opening the app asks again. The hub
+keeps only a hash of each token, and forgets one that hasn't been used for
+12 hours, so a token from an app that was killed without signing out
+doesn't live on.
 """
 
 import asyncio
@@ -46,6 +52,7 @@ PIN_LENGTH = 4
 PIN_TRIES = 10
 LOCK = dt.timedelta(minutes=15)
 CHALLENGE_SECONDS = 300
+RESUME_IDLE = dt.timedelta(hours=12)
 RP_NAME = "Cassini"
 
 
@@ -192,6 +199,48 @@ class Auth:
     async def _log_con(con, method, ok, reason=None):
         await con.execute(
             "INSERT INTO auth_events (method, ok, reason) VALUES ($1, $2, $3)", method, ok, reason
+        )
+
+    # ------------------------------------------------------------ resume
+
+    async def new_session(self, method):
+        """A fresh resume token for a connection that just signed in."""
+        token = secrets.token_urlsafe(32)
+        await self.pool.execute(
+            "INSERT INTO auth_sessions (token_hash, method) VALUES ($1, $2)",
+            hashlib.sha256(token.encode()).digest(),
+            method,
+        )
+        return token
+
+    async def resume(self, token):
+        if not isinstance(token, str) or not token or len(token) > 200:
+            raise Fail("resume_expired", text="Sign in again.")
+        digest = hashlib.sha256(token.encode()).digest()
+        await self.pool.execute(
+            "DELETE FROM auth_sessions WHERE last_used_at < $1", utcnow() - RESUME_IDLE
+        )
+        row = await self.pool.fetchrow(
+            "UPDATE auth_sessions SET last_used_at = now() WHERE token_hash = $1"
+            " RETURNING method",
+            digest,
+        )
+        if row is None:
+            await self._log("resume", False, "expired")
+            raise Fail("resume_expired", text="Sign in again.")
+        return row["method"]
+
+    async def touch(self, token):
+        """A signed-in connection closed: its token's 12 hours start now."""
+        await self.pool.execute(
+            "UPDATE auth_sessions SET last_used_at = now() WHERE token_hash = $1",
+            hashlib.sha256(token.encode()).digest(),
+        )
+
+    async def end_session(self, token):
+        await self.pool.execute(
+            "DELETE FROM auth_sessions WHERE token_hash = $1",
+            hashlib.sha256(token.encode()).digest(),
         )
 
     # ------------------------------------------------------------ passkeys

@@ -103,6 +103,16 @@ MIGRATIONS = [
         reason text
     );
     """,
+    # 3: sign-ins that last until the app closes (Riley's pick, Dec 2 2026).
+    # Only a hash of each resume token is kept.
+    """
+    CREATE TABLE auth_sessions (
+        token_hash   bytea PRIMARY KEY,
+        method       text NOT NULL,
+        created_at   timestamptz NOT NULL DEFAULT now(),
+        last_used_at timestamptz NOT NULL DEFAULT now()
+    );
+    """,
 ]
 
 

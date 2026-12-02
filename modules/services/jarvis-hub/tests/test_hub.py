@@ -39,7 +39,7 @@ async def signed_in(stack):
         assert (await recv(ws))["type"] == "ready"
         await ws.send(json.dumps({"type": "auth.pin", "pin": stack.pin}))
         ok = await recv(ws)
-        assert ok == {"type": "auth.ok", "method": "pin"}, ok
+        assert ok["type"] == "auth.ok" and ok["method"] == "pin", ok
         yield ws
 
 
