@@ -1,6 +1,6 @@
 # Control panel for the computer "nixos": which modules are on, plus
 # settings that belong to this machine only.
-{ ... }:
+{ config, ... }:
 {
   imports = [
     ./hardware-configuration.nix
@@ -65,10 +65,14 @@
   my.services.n8n.enable = true; # n8n: workflow automation editor on port 5678
   my.services.message-router.enable = true; # Message router: SetFit classifier on the CPU that sends each message to the phone's model or Flint; retrains nightly
   my.services.jarvis-hub.enable = true; # Cassini hub: chat from the app to the router and Flint; tailnet-only on :8443 with sign-in; "jarvis" database in the existing Postgres
-  # Passkeys' relying party: this machine's tailnet name. Passkeys (and the
-  # one public file, through Funnel) stay off until the app's signing-key
-  # fingerprint is in passkey.appCertSha256.
+  # Passkeys' relying party: this machine's tailnet name.
   my.services.jarvis-hub.passkey.rpId = "nixos.taile9f484.ts.net";
+  # Passkeys on: the app's signing-key fingerprint (the Nix-forge key below).
+  # This also turns on the one public file, assetlinks.json, through Funnel on
+  # 443; the hub itself stays tailnet-only on 8443.
+  my.services.jarvis-hub.passkey.appCertSha256 = [
+    config.my.services.cassini-signing-key.certSha256
+  ];
   my.services.cassini-signing-key.enable = true; # Cassini app's signing key, decrypted root-only and checked at boot; nothing signs with it yet
   my.services.ledger-rush-signing-key.enable = true; # Ledger Rush's signing key, decrypted and checked at boot
   my.services.ledger-rush-release.enable = true; # Ledger Rush runner: signs and publishes release APKs; off until its token file exists
