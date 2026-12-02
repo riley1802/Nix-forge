@@ -1,0 +1,12 @@
+diff --git a/internal/deployer/deployer.go b/internal/deployer/deployer.go
+--- a/internal/deployer/deployer.go
++++ b/internal/deployer/deployer.go
+@@ -161,7 +161,7 @@ func (d *Deployer) Resume() {
+ }
+ 
+ func (d *Deployer) IsAlreadyDeployed(generation *protobuf.Generation, operation string) bool {
+-	previous := d.previousDeployment.Load()
++	previous := d.deployment.Load()
+ 	if previous == nil {
+ 		logrus.Infof("deployer: no previous deployment found for generation %s", generation.Uuid)
+ 		return false
