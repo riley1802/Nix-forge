@@ -1,4 +1,4 @@
-# One-off read-only probe on the desktop. Seventh pass: after daemon-reload + restart (04:24Z): did the OpenLogi
+# One-off read-only probe on the desktop. Eighth pass: after he removed the stray user unit (05:37Z): did the OpenLogi
 # overlay fix (26df63b) land, and has the NoWaylandLib panic stopped? Reads
 # the journal gateway (127.0.0.1:19531), process list and ELF run paths.
 # Changes nothing. Runs on pushes to this probe branch only.
@@ -50,12 +50,12 @@ jobs:
           echo "== openlogi-agent's own log lines, newest 10 (time, exe, message):"
           curl -sS --max-time 60 -H 'Accept: application/json' "$j?boot&_SYSTEMD_USER_UNIT=openlogi-agent.service" \
             | jq -r '[(.__REALTIME_TIMESTAMP|tonumber/1e6|todate), (._EXE//"-"), (.MESSAGE|tostring|.[0:120])]|@tsv' | grep -v NoWaylandLib | tail -10
-          echo "== binaries the agent unit logged from, last 15 minutes (count, exe):"
+          echo "== binaries the agent unit logged from, since 05:37:40Z (count, exe):"
           curl -sS --max-time 60 -H 'Accept: application/json' "$j?boot&_SYSTEMD_USER_UNIT=openlogi-agent.service" \
-            | jq -r --argjson since "$(( ($(date +%s) - 900) * 1000000 ))" 'select((.__REALTIME_TIMESTAMP|tonumber) > $since) | (._EXE//"-")' | sort | uniq -c
-          echo "== NoWaylandLib panics in the last 3 minutes:"
+            | jq -r --argjson since "$(( $(date -d 2026-12-02T05:37:40Z +%s) * 1000000 ))" 'select((.__REALTIME_TIMESTAMP|tonumber) > $since) | (._EXE//"-")' | sort | uniq -c
+          echo "== NoWaylandLib panics since 05:37:40Z:"
           curl -sS --max-time 60 -H 'Accept: application/json' "$j?boot&$q" \
-            | jq -r --argjson since "$(( ($(date +%s) - 180) * 1000000 ))" 'select((.__REALTIME_TIMESTAMP|tonumber) > $since) | (.__REALTIME_TIMESTAMP|tonumber/1e6|todate)' | wc -l
+            | jq -r --argjson since "$(( $(date -d 2026-12-02T05:37:40Z +%s) * 1000000 ))" 'select((.__REALTIME_TIMESTAMP|tonumber) > $since) | (.__REALTIME_TIMESTAMP|tonumber/1e6|todate)' | wc -l
           echo "== user manager start/stop for uid 1000 this boot:"
           curl -sS --max-time 60 -H 'Accept: application/json' "$j?boot&UNIT=user@1000.service" \
             | jq -r '[(.__REALTIME_TIMESTAMP|tonumber/1e6|todate), (.MESSAGE|tostring|.[0:120])]|@tsv' | tail -8
