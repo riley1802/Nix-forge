@@ -57,14 +57,21 @@
     in
     {
       nixosConfigurations.nixos = mkHost "nixos";
-      # Tests that `nix flake check` runs (check.yml): the Cassini hub's.
-      checks.x86_64-linux.jarvis-hub = import ./checks/jarvis-hub.nix {
-        pkgs = nixpkgs.legacyPackages.x86_64-linux;
-        postgresql = inputs.self.nixosConfigurations.nixos.config.services.postgresql.package;
-      };
-      # The backup module in a test VM: backs up, prunes, restores.
-      checks.x86_64-linux.backup = import ./checks/backup.nix {
-        pkgs = nixpkgs.legacyPackages.x86_64-linux;
+      # Tests that `nix flake check` runs (check.yml).
+      checks.x86_64-linux = {
+        # The Cassini hub's.
+        jarvis-hub = import ./checks/jarvis-hub.nix {
+          pkgs = nixpkgs.legacyPackages.x86_64-linux;
+          postgresql = inputs.self.nixosConfigurations.nixos.config.services.postgresql.package;
+        };
+        # The backup module in a test VM: backs up, prunes, restores.
+        backup = import ./checks/backup.nix {
+          pkgs = nixpkgs.legacyPackages.x86_64-linux;
+        };
+        # The one-time desktop cleanup in a test VM.
+        cleanup-once = import ./checks/cleanup-once.nix {
+          pkgs = nixpkgs.legacyPackages.x86_64-linux;
+        };
       };
       formatter.x86_64-linux = nixpkgs.legacyPackages.x86_64-linux.nixpkgs-fmt;
     };
