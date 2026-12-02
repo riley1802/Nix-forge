@@ -53,7 +53,7 @@ Riley's push rule still applies: agents push only when he asks. `nixctl apply` m
 
 - Bind the app to loopback. Open the port on `tailscale0` only. Add the route in the single Tailscale Serve unit. A second unit that also writes Serve config races the first and drops routes at boot.
 - `openFirewall = true` opens the home LAN. That is a separate decision. SSH is tailnet-only.
-- Docker publishes on `127.0.0.1` by default. Docker's iptables rules skip the NixOS firewall, so a container published on `0.0.0.0` is on the LAN even when the firewall looks closed.
+- Containers run on Podman. Publish every port as `127.0.0.1:HOST:CONTAINER`. Podman's port rules skip the NixOS firewall, so a port published on every address is on the LAN even when the firewall looks closed; `modules/services/podman.nix` fails the build for any other form.
 - Accounts for Uptime Kuma and Immich live under `/var/lib/…`. Nix does not own those databases. Edit them with the app's own UI or its database, with the service stopped when the file is sqlite.
 - After an agenix edit, the running service still has the old `/run/agenix` file until `nixctl apply`. A restart alone does not re-decrypt.
 - Edit secrets with `agenix` from `/etc/nixos` and `AGENIX_RULES=secrets/secrets.nix`. A non-interactive `EDITOR=cp` can encrypt an empty file. Encrypted `.age` files are tracked. `secrets/result` is a build symlink and stays untracked. Never print plaintext, tokens, or password hashes.
