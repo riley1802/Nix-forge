@@ -117,83 +117,93 @@ in
     };
   };
 
-  config = lib.mkIf cfg.enable {
-    users.users.message-router = {
-      isSystemUser = true;
-      group = "message-router";
-      home = stateDir;
-    };
-    users.groups.message-router = { };
+  config = lib.mkIf cfg.enable (
+    lib.mkMerge [
+      {
+        users.users.message-router = {
+          isSystemUser = true;
+          group = "message-router";
+          home = stateDir;
+        };
+        users.groups.message-router = { };
 
-    systemd.services.message-router = {
-      description = "Phone-or-Flint message router on 127.0.0.1:${toString port}";
-      after = [ "network.target" ];
-      wantedBy = [ "multi-user.target" ];
-      environment = environment // {
-        HF_HUB_OFFLINE = "1";
-      };
-      serviceConfig = hardening // {
-        ExecStart = "${router} serve --state ${stateDir} --port ${toString port} --threads 2";
-        Restart = "on-failure";
-        RestartSec = 5;
-        MemoryMax = "2G";
-        IPAddressAllow = "localhost";
-        IPAddressDeny = "any";
-      };
-    };
+        systemd.services.message-router = {
+          description = "Phone-or-Flint message router on 127.0.0.1:${toString port}";
+          after = [ "network.target" ];
+          wantedBy = [ "multi-user.target" ];
+          environment = environment // {
+            HF_HUB_OFFLINE = "1";
+          };
+          serviceConfig = hardening // {
+            ExecStart = "${router} serve --state ${stateDir} --port ${toString port} --threads 2";
+            Restart = "on-failure";
+            RestartSec = 5;
+            MemoryMax = "2G";
+            IPAddressAllow = "localhost";
+            IPAddressDeny = "any";
+          };
+        };
+      }
+      {
+        # Nightly retrain.
+        systemd = {
+          services.message-router-train = {
+            description = "Retrain the message router; swap in only if no worse";
+            after = [ "network-online.target" ];
+            wants = [ "network-online.target" ];
+            inherit environment;
+            serviceConfig = background // {
+              ExecStart = "${router} train --examples ${examples} --state ${stateDir} --base ${cfg.baseModel}";
+            };
+          };
 
-    systemd.services.message-router-train = {
-      description = "Retrain the message router; swap in only if no worse";
-      after = [ "network-online.target" ];
-      wants = [ "network-online.target" ];
-      inherit environment;
-      serviceConfig = background // {
-        ExecStart = "${router} train --examples ${examples} --state ${stateDir} --base ${cfg.baseModel}";
-      };
-    };
-
-    systemd.timers.message-router-train = {
-      description = "Nightly message router retrain";
-      wantedBy = [ "timers.target" ];
-      timerConfig = {
-        OnCalendar = "*-*-* 04:30:00";
-        Persistent = true;
-      };
-    };
-
-    # One-off: trains each of compareModels once and records their scores.
-    systemd.services.message-router-compare = {
-      description = "Compare base models for the message router, run ${compareRun}";
-      after = [
-        "network-online.target"
-        "message-router-train.service"
-      ];
-      wants = [ "network-online.target" ];
-      unitConfig.ConditionPathExists = "!${stateDir}/compare/${compareRun}/summary.json";
-      inherit environment;
-      serviceConfig = background // {
-        ExecStart = "${router} compare --examples ${examples} --state ${stateDir} --run ${compareRun} --base ${lib.concatStringsSep " " compareModels}";
-      };
-    };
-
-    # Queues a retrain (and the comparison, once) after a deploy that changes
-    # the examples, the code or the base model, so new examples do not wait
-    # for the night. --no-block: the deploy does not wait for training.
-    systemd.services.message-router-train-on-deploy = {
-      description = "Queue a message router retrain after a deploy";
-      after = [ "network-online.target" ];
-      wants = [ "network-online.target" ];
-      wantedBy = [ "multi-user.target" ];
-      restartTriggers = [
-        examples
-        ./router.py
-        cfg.baseModel
-      ];
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-        ExecStart = "${pkgs.systemd}/bin/systemctl start --no-block message-router-train.service message-router-compare.service";
-      };
-    };
-  };
+          timers.message-router-train = {
+            description = "Nightly message router retrain";
+            wantedBy = [ "timers.target" ];
+            timerConfig = {
+              OnCalendar = "*-*-* 04:30:00";
+              Persistent = true;
+            };
+          };
+        };
+      }
+      {
+        # One-off: trains each of compareModels once and records their scores.
+        systemd.services.message-router-compare = {
+          description = "Compare base models for the message router, run ${compareRun}";
+          after = [
+            "network-online.target"
+            "message-router-train.service"
+          ];
+          wants = [ "network-online.target" ];
+          unitConfig.ConditionPathExists = "!${stateDir}/compare/${compareRun}/summary.json";
+          inherit environment;
+          serviceConfig = background // {
+            ExecStart = "${router} compare --examples ${examples} --state ${stateDir} --run ${compareRun} --base ${lib.concatStringsSep " " compareModels}";
+          };
+        };
+      }
+      {
+        # Queues a retrain (and the comparison, once) after a deploy that changes
+        # the examples, the code or the base model, so new examples do not wait
+        # for the night. --no-block: the deploy does not wait for training.
+        systemd.services.message-router-train-on-deploy = {
+          description = "Queue a message router retrain after a deploy";
+          after = [ "network-online.target" ];
+          wants = [ "network-online.target" ];
+          wantedBy = [ "multi-user.target" ];
+          restartTriggers = [
+            examples
+            ./router.py
+            cfg.baseModel
+          ];
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            ExecStart = "${pkgs.systemd}/bin/systemctl start --no-block message-router-train.service message-router-compare.service";
+          };
+        };
+      }
+    ]
+  );
 }

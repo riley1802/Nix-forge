@@ -23,24 +23,36 @@ in
       }
     ];
 
-    # xserver.enable loads the NVIDIA kernel modules at boot. The driver
-    # package is hardware/nvidia. desktop/cinnamon sets the same xserver
-    # pair. Only one desktop module can be on, because each one starts
-    # its own display manager.
-    # https://github.com/NixOS/nixpkgs/blob/6713828a351efa628b025a1adf7f43cbf8597513/nixos/modules/hardware/video/nvidia.nix
-    services.xserver = {
-      enable = true;
-      videoDrivers = [ "nvidia" ];
-      xkb = {
-        layout = "us";
-        variant = "";
+    services = {
+      # xserver.enable loads the NVIDIA kernel modules at boot. The driver
+      # package is hardware/nvidia. desktop/cinnamon sets the same xserver
+      # pair. Only one desktop module can be on, because each one starts
+      # its own display manager.
+      # https://github.com/NixOS/nixpkgs/blob/6713828a351efa628b025a1adf7f43cbf8597513/nixos/modules/hardware/video/nvidia.nix
+      xserver = {
+        enable = true;
+        videoDrivers = [ "nvidia" ];
+        xkb = {
+          layout = "us";
+          variant = "";
+        };
+      };
+
+      desktopManager.plasma6.enable = true;
+      displayManager = {
+        sddm.enable = true;
+        # Wayland session. Plasma (X11) is still listed by SDDM.
+        defaultSession = "plasma";
+      };
+
+      # Sound goes through PipeWire.
+      pulseaudio.enable = false;
+      pipewire = {
+        enable = true;
+        alsa.enable = true;
+        pulse.enable = true;
       };
     };
-
-    services.desktopManager.plasma6.enable = true;
-    services.displayManager.sddm.enable = true;
-    # Wayland session. Plasma (X11) is still listed by SDDM.
-    services.displayManager.defaultSession = "plasma";
 
     systemd.tmpfiles.rules = [
       "L+ ${displayGpu} - - - - /dev/dri/by-path/pci-0000:02:00.0-card"
@@ -48,12 +60,6 @@ in
     systemd.services.display-manager.environment.KWIN_DRM_DEVICES = displayGpu;
     environment.sessionVariables.KWIN_DRM_DEVICES = displayGpu;
 
-    services.pulseaudio.enable = false;
-    services.pipewire = {
-      enable = true;
-      alsa.enable = true;
-      pulse.enable = true;
-    };
     security.rtkit.enable = true;
   };
 }

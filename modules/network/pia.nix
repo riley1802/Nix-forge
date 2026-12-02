@@ -718,266 +718,290 @@ in
 {
   options.my.network.pia.enable = lib.mkEnableOption "PIA WireGuard split tunnel";
 
-  config = lib.mkIf cfg.enable {
-    age.secrets."pia-credentials" = {
-      file = ../../secrets/pia-credentials.age;
-      mode = "0400";
-      owner = "root";
-      group = "root";
-    };
+  config = lib.mkIf cfg.enable (
+    lib.mkMerge [
+      {
+        age.secrets."pia-credentials" = {
+          file = ../../secrets/pia-credentials.age;
+          mode = "0400";
+          owner = "root";
+          group = "root";
+        };
 
-    # Torrent replies arrive through pia while normal traffic still uses the
-    # router, so strict reverse-path filtering would drop the torrent replies.
-    networking.firewall.checkReversePath = "loose";
+        # Torrent replies arrive through pia while normal traffic still uses the
+        # router, so strict reverse-path filtering would drop the torrent replies.
+        networking.firewall.checkReversePath = "loose";
 
-    environment.etc."pia-arr/resolv.conf".text = ''
-      nameserver 127.0.0.2
-    '';
+        environment.etc."pia-arr/resolv.conf".text = ''
+          nameserver 127.0.0.2
+        '';
+      }
+      {
+        # DNS for the VPN-only apps, looked up through the tunnel.
+        systemd.services = {
+          pia-dns = {
+            description = "DNS forwarder for VPN-only torrent clients";
+            after = [ "pia-wireguard.service" ];
+            before = [ "pia-dns-vpn-route.service" ];
+            wants = [
+              "pia-wireguard.service"
+              "pia-dns-vpn-route.service"
+            ];
+            wantedBy = [ "multi-user.target" ];
+            serviceConfig = {
+              Type = "simple";
+              ExecStart = "${lib.getExe pkgs.dnsproxy} --config-path=${piaDnsConfigFile}";
+              Restart = "always";
+              RestartSec = 10;
+              AmbientCapabilities = "CAP_NET_BIND_SERVICE";
+              DynamicUser = true;
+              LockPersonality = true;
+              MemoryDenyWriteExecute = true;
+              NoNewPrivileges = true;
+              ProtectClock = true;
+              ProtectHome = true;
+              ProtectHostname = true;
+              ProtectKernelLogs = true;
+              RemoveIPC = true;
+              RestrictAddressFamilies = [
+                "AF_INET"
+                "AF_INET6"
+              ];
+              RestrictNamespaces = true;
+              RestrictRealtime = true;
+              RestrictSUIDSGID = true;
+              SystemCallArchitectures = "native";
+              SystemCallErrorNumber = "EPERM";
+              SystemCallFilter = [
+                "@system-service"
+                "~@privileged @resources"
+              ];
+            };
+          };
 
-    systemd.services.pia-dns = {
-      description = "DNS forwarder for VPN-only torrent clients";
-      after = [ "pia-wireguard.service" ];
-      before = [ "pia-dns-vpn-route.service" ];
-      wants = [
-        "pia-wireguard.service"
-        "pia-dns-vpn-route.service"
-      ];
-      wantedBy = [ "multi-user.target" ];
-      serviceConfig = {
-        Type = "simple";
-        ExecStart = "${lib.getExe pkgs.dnsproxy} --config-path=${piaDnsConfigFile}";
-        Restart = "always";
-        RestartSec = 10;
-        AmbientCapabilities = "CAP_NET_BIND_SERVICE";
-        DynamicUser = true;
-        LockPersonality = true;
-        MemoryDenyWriteExecute = true;
-        NoNewPrivileges = true;
-        ProtectClock = true;
-        ProtectHome = true;
-        ProtectHostname = true;
-        ProtectKernelLogs = true;
-        RemoveIPC = true;
-        RestrictAddressFamilies = [
-          "AF_INET"
-          "AF_INET6"
-        ];
-        RestrictNamespaces = true;
-        RestrictRealtime = true;
-        RestrictSUIDSGID = true;
-        SystemCallArchitectures = "native";
-        SystemCallErrorNumber = "EPERM";
-        SystemCallFilter = [
-          "@system-service"
-          "~@privileged @resources"
-        ];
-      };
-    };
+          pia-dns-vpn-route = {
+            description = "Send pia-dns upstream lookups through the VPN";
+            after = [
+              "pia-dns.service"
+              "pia-wireguard.service"
+              "firewall.service"
+            ];
+            wants = [ "pia-wireguard.service" ];
+            partOf = [ "pia-dns.service" ];
+            startLimitIntervalSec = 60;
+            startLimitBurst = 10;
+            serviceConfig = {
+              Type = "oneshot";
+              RemainAfterExit = true;
+              Restart = "on-failure";
+              RestartSec = "2s";
+              ExecStart = piaDnsVpnRoute;
+              ExecStop = piaDnsVpnRouteStop;
+            };
+          };
+        };
+      }
+      {
+        # The tunnel itself.
+        systemd.services = {
+          pia-wireguard = {
+            description = "PIA WireGuard tunnel for qBittorrent and Prowlarr";
+            wantedBy = [ "multi-user.target" ];
+            wants = [
+              "network-online.target"
+              "pia-client-refresh.service"
+              # Bind the forwarded port once the interface exists. The timer below
+              # keeps refreshing it; this covers the first bind at boot.
+              "pia-port-forward.service"
+            ];
+            after = [ "network-online.target" ];
+            before = [
+              "pia-client-refresh.service"
+              "pia-port-forward.service"
+            ];
+            startLimitIntervalSec = 300;
+            startLimitBurst = 5;
+            serviceConfig = {
+              Type = "oneshot";
+              RemainAfterExit = true;
+              TimeoutStartSec = 90;
+              Restart = "on-failure";
+              RestartSec = "15s";
+              ExecStart = connect;
+              ExecStop = disconnect;
+            };
+          };
 
-    systemd.services.pia-dns-vpn-route = {
-      description = "Send pia-dns upstream lookups through the VPN";
-      after = [
-        "pia-dns.service"
-        "pia-wireguard.service"
-        "firewall.service"
-      ];
-      wants = [ "pia-wireguard.service" ];
-      partOf = [ "pia-dns.service" ];
-      startLimitIntervalSec = 60;
-      startLimitBurst = 10;
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-        Restart = "on-failure";
-        RestartSec = "2s";
-        ExecStart = piaDnsVpnRoute;
-        ExecStop = piaDnsVpnRouteStop;
-      };
-    };
+          pia-client-refresh = {
+            description = "Restart VPN clients after the pia interface is created";
+            after = [ "pia-wireguard.service" ];
+            requires = [ "pia-wireguard.service" ];
+            serviceConfig = {
+              Type = "oneshot";
+              ExecStart = refreshClients;
+            };
+          };
+        };
+      }
+      {
+        # Interface = pia binds the torrent traffic. This also covers qBittorrent's
+        # own HTTP requests (RSS, .torrent URLs), which do not use that binding.
+        # after pia-client-refresh: that oneshot restarts this service when pia
+        # already existed, then this start records the new interface index.
+        # RestrictNetworkInterfaces resolves lo/pia/tailscale0 once at start.
+        # tailscale0 must exist then or the WebUI is tailnet-only until restart;
+        # pia must exist or systemd omits it for the process lifetime (see
+        # prowlarr below). pia-client-refresh restarts when the tunnel iface
+        # changes.
+        # mkAfter keeps these after the media-directory dependency. The unit
+        # file lists that one first, then the tunnel.
+        systemd.services.qbittorrent = {
+          wants = lib.mkAfter [
+            "pia-dns.service"
+            "pia-wireguard.service"
+            "pia-port-forward.service"
+            "sys-subsystem-net-devices-tailscale0.device"
+          ];
+          after = lib.mkAfter [
+            "pia-dns.service"
+            "pia-wireguard.service"
+            "pia-client-refresh.service"
+            "pia-port-forward.service"
+            "tailscaled.service"
+            "sys-subsystem-net-devices-tailscale0.device"
+          ];
+          serviceConfig = {
+            RestrictNetworkInterfaces = [
+              "lo"
+              "pia"
+              "tailscale0"
+            ];
+            BindReadOnlyPaths = [ "/etc/pia-arr/resolv.conf:/etc/resolv.conf" ];
+            Restart = "on-failure";
+            RestartSec = "5s";
+          };
+        };
+      }
+      {
+        # Prowlarr reaches its indexers only through the tunnel.
+        systemd.services = {
+          prowlarr-vpn-route = {
+            description = "Send Prowlarr lookups through the VPN";
+            after = [
+              "prowlarr.service"
+              "pia-wireguard.service"
+              "firewall.service"
+            ];
+            wants = [ "pia-wireguard.service" ];
+            partOf = [ "prowlarr.service" ];
+            startLimitIntervalSec = 60;
+            startLimitBurst = 10;
+            serviceConfig = {
+              Type = "oneshot";
+              RemainAfterExit = true;
+              Restart = "on-failure";
+              RestartSec = "2s";
+              ExecStart = prowlarrVpnRoute;
+              ExecStop = prowlarrVpnRouteStop;
+            };
+          };
 
-    systemd.services.pia-wireguard = {
-      description = "PIA WireGuard tunnel for qBittorrent and Prowlarr";
-      wantedBy = [ "multi-user.target" ];
-      wants = [
-        "network-online.target"
-        "pia-client-refresh.service"
-        # Bind the forwarded port once the interface exists. The timer below
-        # keeps refreshing it; this covers the first bind at boot.
-        "pia-port-forward.service"
-      ];
-      after = [ "network-online.target" ];
-      before = [
-        "pia-client-refresh.service"
-        "pia-port-forward.service"
-      ];
-      startLimitIntervalSec = 300;
-      startLimitBurst = 5;
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-        TimeoutStartSec = 90;
-        Restart = "on-failure";
-        RestartSec = "15s";
-        ExecStart = connect;
-        ExecStop = disconnect;
-      };
-    };
+          # Kill switch. The mark above only works while table 51820 has a route
+          # and only covers IPv4. Anything that would leave through the home
+          # interface instead (tunnel down, startup before the mark, IPv6) is
+          # dropped. Loopback reaches the other apps and DNS; tailscale0 serves the
+          # web pages to the tailnet.
+          # RestrictNetworkInterfaces: same once-at-start rules as qbittorrent above.
+          prowlarr = {
+            wants = [
+              "prowlarr-vpn-route.service"
+              "pia-dns.service"
+              "pia-wireguard.service"
+              "sys-subsystem-net-devices-tailscale0.device"
+            ];
+            after = [
+              "pia-dns.service"
+              "pia-wireguard.service"
+              "pia-client-refresh.service"
+              "tailscaled.service"
+              "sys-subsystem-net-devices-tailscale0.device"
+            ];
+            before = [ "prowlarr-vpn-route.service" ];
+            serviceConfig = {
+              RestrictNetworkInterfaces = [
+                "lo"
+                "pia"
+                "tailscale0"
+              ];
+              BindReadOnlyPaths = [ "/etc/pia-arr/resolv.conf:/etc/resolv.conf" ];
+            };
+          };
+        };
+      }
+      {
+        # Forwarded port for incoming torrent peers.
+        systemd = {
+          services.pia-port-forward = {
+            description = "Refresh the PIA forwarded-port binding";
+            after = [
+              "pia-wireguard.service"
+              "firewall.service"
+            ];
+            requires = [ "pia-wireguard.service" ];
+            serviceConfig = {
+              Type = "oneshot";
+              # Includes waiting for the tunnel, which retries for a few minutes
+              # when the network is late.
+              TimeoutStartSec = 180;
+              ExecStart = refreshPort;
+            };
+          };
 
-    systemd.services.pia-client-refresh = {
-      description = "Restart VPN clients after the pia interface is created";
-      after = [ "pia-wireguard.service" ];
-      requires = [ "pia-wireguard.service" ];
-      serviceConfig = {
-        Type = "oneshot";
-        ExecStart = refreshClients;
-      };
-    };
+          timers.pia-port-forward = {
+            description = "Refresh the PIA forwarded port every 15 minutes";
+            wantedBy = [ "timers.target" ];
+            # OnBootSec plus OnUnitActiveSec can come up already elapsed: the boot
+            # delay is in the past if this unit starts late, and OnUnitActiveSec
+            # cannot arm until the oneshot has run once. A calendar spec always has
+            # a future elapse. Persistent runs one missed slot if the timer was
+            # inactive (machine off), which monotonic timers do not.
+            # https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html#OnCalendar=
+            timerConfig = {
+              OnCalendar = "*:0/15";
+              AccuracySec = "30s";
+              Persistent = true;
+            };
+          };
+        };
+      }
+      {
+        # Runs once when this unit is started, then every 5 minutes. A calendar
+        # spec stays in the future when the timer is installed on a long-running
+        # boot. The service itself is what runs during switch.
+        # https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html#OnCalendar=
+        systemd = {
+          services.pia-health = {
+            description = "Reconnect PIA when the tunnel stops passing traffic";
+            after = [ "pia-wireguard.service" ];
+            wants = [ "pia-wireguard.service" ];
+            wantedBy = [ "multi-user.target" ];
+            serviceConfig = {
+              Type = "oneshot";
+              TimeoutStartSec = 600;
+              ExecStart = piaHealth;
+            };
+          };
 
-    # Interface = pia binds the torrent traffic. This also covers qBittorrent's
-    # own HTTP requests (RSS, .torrent URLs), which do not use that binding.
-    # after pia-client-refresh: that oneshot restarts this service when pia
-    # already existed, then this start records the new interface index.
-    # RestrictNetworkInterfaces resolves lo/pia/tailscale0 once at start.
-    # tailscale0 must exist then or the WebUI is tailnet-only until restart;
-    # pia must exist or systemd omits it for the process lifetime (see
-    # prowlarr below). pia-client-refresh restarts when the tunnel iface
-    # changes.
-    # mkAfter keeps these after the media-directory dependency. The unit
-    # file lists that one first, then the tunnel.
-    systemd.services.qbittorrent = {
-      wants = lib.mkAfter [
-        "pia-dns.service"
-        "pia-wireguard.service"
-        "pia-port-forward.service"
-        "sys-subsystem-net-devices-tailscale0.device"
-      ];
-      after = lib.mkAfter [
-        "pia-dns.service"
-        "pia-wireguard.service"
-        "pia-client-refresh.service"
-        "pia-port-forward.service"
-        "tailscaled.service"
-        "sys-subsystem-net-devices-tailscale0.device"
-      ];
-      serviceConfig = {
-        RestrictNetworkInterfaces = [
-          "lo"
-          "pia"
-          "tailscale0"
-        ];
-        BindReadOnlyPaths = [ "/etc/pia-arr/resolv.conf:/etc/resolv.conf" ];
-        Restart = "on-failure";
-        RestartSec = "5s";
-      };
-    };
-
-    systemd.services.prowlarr-vpn-route = {
-      description = "Send Prowlarr lookups through the VPN";
-      after = [
-        "prowlarr.service"
-        "pia-wireguard.service"
-        "firewall.service"
-      ];
-      wants = [ "pia-wireguard.service" ];
-      partOf = [ "prowlarr.service" ];
-      startLimitIntervalSec = 60;
-      startLimitBurst = 10;
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-        Restart = "on-failure";
-        RestartSec = "2s";
-        ExecStart = prowlarrVpnRoute;
-        ExecStop = prowlarrVpnRouteStop;
-      };
-    };
-
-    # Kill switch. The mark above only works while table 51820 has a route
-    # and only covers IPv4. Anything that would leave through the home
-    # interface instead (tunnel down, startup before the mark, IPv6) is
-    # dropped. Loopback reaches the other apps and DNS; tailscale0 serves the
-    # web pages to the tailnet.
-    # RestrictNetworkInterfaces: same once-at-start rules as qbittorrent above.
-    systemd.services.prowlarr = {
-      wants = [
-        "prowlarr-vpn-route.service"
-        "pia-dns.service"
-        "pia-wireguard.service"
-        "sys-subsystem-net-devices-tailscale0.device"
-      ];
-      after = [
-        "pia-dns.service"
-        "pia-wireguard.service"
-        "pia-client-refresh.service"
-        "tailscaled.service"
-        "sys-subsystem-net-devices-tailscale0.device"
-      ];
-      before = [ "prowlarr-vpn-route.service" ];
-      serviceConfig = {
-        RestrictNetworkInterfaces = [
-          "lo"
-          "pia"
-          "tailscale0"
-        ];
-        BindReadOnlyPaths = [ "/etc/pia-arr/resolv.conf:/etc/resolv.conf" ];
-      };
-    };
-
-    systemd.services.pia-port-forward = {
-      description = "Refresh the PIA forwarded-port binding";
-      after = [
-        "pia-wireguard.service"
-        "firewall.service"
-      ];
-      requires = [ "pia-wireguard.service" ];
-      serviceConfig = {
-        Type = "oneshot";
-        # Includes waiting for the tunnel, which retries for a few minutes
-        # when the network is late.
-        TimeoutStartSec = 180;
-        ExecStart = refreshPort;
-      };
-    };
-
-    systemd.timers.pia-port-forward = {
-      description = "Refresh the PIA forwarded port every 15 minutes";
-      wantedBy = [ "timers.target" ];
-      # OnBootSec plus OnUnitActiveSec can come up already elapsed: the boot
-      # delay is in the past if this unit starts late, and OnUnitActiveSec
-      # cannot arm until the oneshot has run once. A calendar spec always has
-      # a future elapse. Persistent runs one missed slot if the timer was
-      # inactive (machine off), which monotonic timers do not.
-      # https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html#OnCalendar=
-      timerConfig = {
-        OnCalendar = "*:0/15";
-        AccuracySec = "30s";
-        Persistent = true;
-      };
-    };
-
-    # Runs once when this unit is started, then every 5 minutes. A calendar
-    # spec stays in the future when the timer is installed on a long-running
-    # boot. The service itself is what runs during switch.
-    # https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html#OnCalendar=
-    systemd.services.pia-health = {
-      description = "Reconnect PIA when the tunnel stops passing traffic";
-      after = [ "pia-wireguard.service" ];
-      wants = [ "pia-wireguard.service" ];
-      wantedBy = [ "multi-user.target" ];
-      serviceConfig = {
-        Type = "oneshot";
-        TimeoutStartSec = 600;
-        ExecStart = piaHealth;
-      };
-    };
-
-    systemd.timers.pia-health = {
-      description = "Check the PIA tunnel every 5 minutes";
-      wantedBy = [ "timers.target" ];
-      timerConfig = {
-        OnCalendar = "*:0/5";
-        AccuracySec = "30s";
-      };
-    };
-  };
+          timers.pia-health = {
+            description = "Check the PIA tunnel every 5 minutes";
+            wantedBy = [ "timers.target" ];
+            timerConfig = {
+              OnCalendar = "*:0/5";
+              AccuracySec = "30s";
+            };
+          };
+        };
+      }
+    ]
+  );
 }

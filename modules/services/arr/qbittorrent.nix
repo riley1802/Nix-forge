@@ -124,67 +124,72 @@ in
 
     # First run waits until this start has finished rewriting qBittorrent.conf.
     # After that, OnUnitInactiveSec repeats a minute after each pass.
-    systemd.services.qbittorrent-prefer-video = {
-      description = "Keep movies and shows ahead of music in the qBittorrent queue";
-      after = [ "qbittorrent.service" ];
-      serviceConfig.Type = "oneshot";
-      serviceConfig.ExecStart = lib.getExe preferVideo;
-    };
-    systemd.timers.qbittorrent-prefer-video = {
-      description = "Keep movies and shows ahead of music in the qBittorrent queue";
-      wantedBy = [ "timers.target" ];
-      timerConfig = {
-        OnActiveSec = "1min";
-        OnUnitInactiveSec = "1min";
-        AccuracySec = "10s";
+    systemd = {
+      services.qbittorrent-prefer-video = {
+        description = "Keep movies and shows ahead of music in the qBittorrent queue";
+        after = [ "qbittorrent.service" ];
+        serviceConfig.Type = "oneshot";
+        serviceConfig.ExecStart = lib.getExe preferVideo;
+      };
+      timers.qbittorrent-prefer-video = {
+        description = "Keep movies and shows ahead of music in the qBittorrent queue";
+        wantedBy = [ "timers.target" ];
+        timerConfig = {
+          OnActiveSec = "1min";
+          OnUnitInactiveSec = "1min";
+          AccuracySec = "10s";
+        };
       };
     };
 
     users.users.qbittorrent.extraGroups = [ "media" ];
-    systemd.services.qbittorrent.serviceConfig.UMask = "0002";
 
-    # The NixOS module rewrites qBittorrent.conf on every start. Keep the WebUI
-    # username and password hash beside that file so they are not committed
-    # to Git.
-    systemd.services.qbittorrent.preStart = ''
-      set -euo pipefail
-      conf=${qbitConf}
-      saved=${qbitHashLine}
-      saved_user=${qbitNameLine}
-      # The client rewrites its config world-readable. Keep the directory private.
-      chmod 700 /var/lib/qBittorrent/qBittorrent /var/lib/qBittorrent/qBittorrent/config
-      umask 077
-      if [[ -f $conf ]] && grep -q 'Password_PBKDF2=' "$conf"; then
-        grep 'Password_PBKDF2=' "$conf" > "$saved"
-      fi
-      if [[ -f $conf ]] && grep -q 'WebUI\\Username=' "$conf"; then
-        grep 'WebUI\\Username=' "$conf" > "$saved_user"
-      fi
-    '';
-    systemd.services.qbittorrent.serviceConfig.ExecStartPre = lib.mkAfter [
-      (pkgs.writeShellScript "qbittorrent-restore-webui-password" ''
+    systemd.services.qbittorrent = {
+      serviceConfig.UMask = "0002";
+
+      # The NixOS module rewrites qBittorrent.conf on every start. Keep the WebUI
+      # username and password hash beside that file so they are not committed
+      # to Git.
+      preStart = ''
         set -euo pipefail
         conf=${qbitConf}
         saved=${qbitHashLine}
         saved_user=${qbitNameLine}
-        restore=0
-        if [[ -s $saved ]] && ! grep -q 'Password_PBKDF2=' "$conf"; then
-          restore=1
+        # The client rewrites its config world-readable. Keep the directory private.
+        chmod 700 /var/lib/qBittorrent/qBittorrent /var/lib/qBittorrent/qBittorrent/config
+        umask 077
+        if [[ -f $conf ]] && grep -q 'Password_PBKDF2=' "$conf"; then
+          grep 'Password_PBKDF2=' "$conf" > "$saved"
         fi
-        if [[ -s $saved_user ]] && ! grep -q 'WebUI\\Username=' "$conf"; then
-          restore=1
+        if [[ -f $conf ]] && grep -q 'WebUI\\Username=' "$conf"; then
+          grep 'WebUI\\Username=' "$conf" > "$saved_user"
         fi
-        if [[ $restore == 1 ]]; then
-          printf '\n[Preferences]\n' >> "$conf"
+      '';
+      serviceConfig.ExecStartPre = lib.mkAfter [
+        (pkgs.writeShellScript "qbittorrent-restore-webui-password" ''
+          set -euo pipefail
+          conf=${qbitConf}
+          saved=${qbitHashLine}
+          saved_user=${qbitNameLine}
+          restore=0
           if [[ -s $saved ]] && ! grep -q 'Password_PBKDF2=' "$conf"; then
-            cat "$saved" >> "$conf"
+            restore=1
           fi
           if [[ -s $saved_user ]] && ! grep -q 'WebUI\\Username=' "$conf"; then
-            cat "$saved_user" >> "$conf"
+            restore=1
           fi
-        fi
-      '')
-    ];
+          if [[ $restore == 1 ]]; then
+            printf '\n[Preferences]\n' >> "$conf"
+            if [[ -s $saved ]] && ! grep -q 'Password_PBKDF2=' "$conf"; then
+              cat "$saved" >> "$conf"
+            fi
+            if [[ -s $saved_user ]] && ! grep -q 'WebUI\\Username=' "$conf"; then
+              cat "$saved_user" >> "$conf"
+            fi
+          fi
+        '')
+      ];
+    };
 
     # Web UI on the tailnet. The torrent port stays on the VPN interface.
     networking.firewall.interfaces.tailscale0.allowedTCPPorts = [
