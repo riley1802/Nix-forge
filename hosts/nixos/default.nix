@@ -73,7 +73,8 @@
   my.services.jarvis-hub.passkey.appCertSha256 = [
     config.my.services.cassini-signing-key.certSha256
   ];
-  my.services.cassini-signing-key.enable = true; # Cassini app's signing key, decrypted root-only and checked at boot; nothing signs with it yet
+  my.services.cassini-signing-key.enable = true; # Cassini app's signing key, decrypted and checked at boot
+  my.services.cassini-release.enable = true; # Cassini runner: signs and publishes release APKs; off until its token file exists
   my.services.ledger-rush-signing-key.enable = true; # Ledger Rush's signing key, decrypted and checked at boot
   my.services.ledger-rush-release.enable = true; # Ledger Rush runner: signs and publishes release APKs; off until its token file exists
   my.services.nemotron-speech.enable = true; # Nemotron Speech Streaming: live speech-to-text on the RTX 3050, capped at 1.75 GB VRAM

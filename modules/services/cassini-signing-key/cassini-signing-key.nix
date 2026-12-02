@@ -8,8 +8,8 @@
 #                                        RSA 4096, valid to Nov 2056
 # secrets/cassini-keystore-password.age  its password (store and key)
 #
-# Both decrypt to /run/agenix, root-only. Nothing signs with them yet; a
-# release build job will be given access when it exists.
+# Both decrypt to /run/agenix, root-only, or readable by readerGroup too
+# (the release runner in modules/services/cassini-release).
 #
 # cert.pem beside this file is the key's public certificate. It is public by
 # nature (it ships inside every copy of the app). certSha256 below is its
@@ -42,20 +42,25 @@ in
       default = "926AE336DC04AB33FCF698239D7A368DAC6D1191BA0EB01B499C5C8D811BD773";
       description = "SHA-256 of cert.pem in DER form: the Cassini app's signing-certificate fingerprint.";
     };
+    readerGroup = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = "A group that may read the decrypted key and password (the release runner's). Null keeps both root-only.";
+    };
   };
 
   config = lib.mkIf cfg.enable {
     age.secrets.cassini-keystore = {
       file = ../../../secrets/cassini-keystore.age;
       owner = "root";
-      group = "root";
-      mode = "0400";
+      group = if cfg.readerGroup == null then "root" else cfg.readerGroup;
+      mode = if cfg.readerGroup == null then "0400" else "0440";
     };
     age.secrets.cassini-keystore-password = {
       file = ../../../secrets/cassini-keystore-password.age;
       owner = "root";
-      group = "root";
-      mode = "0400";
+      group = if cfg.readerGroup == null then "root" else cfg.readerGroup;
+      mode = if cfg.readerGroup == null then "0400" else "0440";
     };
 
     systemd.services.cassini-signing-key-check = {
