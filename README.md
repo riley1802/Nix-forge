@@ -203,7 +203,9 @@ The NixOS firewall stays enabled.
   `/var/lib/loki`. Fluent Bit reads the systemd journal, Podman containers
   included, and sends it there. Grafana has Loki as a data source: Explore,
   then Loki, then a query such as `{unit="grafana.service"}`. Labels are
-  `job`, `host`, `unit`, `identifier` and `priority`.
+  `job`, `host`, `unit`, `identifier` and `priority`. Lines from before
+  Dec 2 08:00 UTC were loaded once by `infra/loki-backfill` and carry
+  `backfill="true"`; its results are in `journalctl -u loki-backfill`.
 - n8n accepts TCP port 5678 on `tailscale0` only. The process listens on
   `127.0.0.1:5678`. Tailscale Serve presents HTTPS for
   `nixos.taile9f484.ts.net:5678`. This computer uses
