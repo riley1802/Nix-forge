@@ -22,7 +22,7 @@ modules/core/comin.nix            Git pull of main and switch (Comin)
 modules/core/github-runner.nix    self-hosted GitHub Actions runner (nix-forge)
 modules/core/home.nix             Home Manager NixOS module (useGlobalPkgs, backups)
 modules/dev/shell.nix             interactive `nix dev` command
-modules/infra/                    Prometheus, Grafana (more infra services move here)
+modules/infra/                    Prometheus, Grafana, Loki, Fluent Bit (more infra services move here)
 modules/hardware/                 NVIDIA driver, vault disk, data disk, game drive
 modules/desktop/                  Plasma, Cinnamon (off), KDE Connect, Chrome DNS policy
 modules/network/                  Tailscale, DNS, SSH, NetworkManager, PIA, firewall
@@ -199,6 +199,11 @@ The NixOS firewall stays enabled.
   source. The first sign-in is admin/admin; change it at once. The secret key
   is `secrets/grafana-secret-key.age`. The Node Exporter Full dashboard is a
   pinned, read-only file in `modules/infra/grafana-dashboards/`.
+- Loki listens on `127.0.0.1:3100` only and keeps one year of logs under
+  `/var/lib/loki`. Fluent Bit reads the systemd journal, Podman containers
+  included, and sends it there. Grafana has Loki as a data source: Explore,
+  then Loki, then a query such as `{unit="grafana.service"}`. Labels are
+  `job`, `host`, `unit`, `identifier` and `priority`.
 - n8n accepts TCP port 5678 on `tailscale0` only. The process listens on
   `127.0.0.1:5678`. Tailscale Serve presents HTTPS for
   `nixos.taile9f484.ts.net:5678`. This computer uses
