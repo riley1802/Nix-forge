@@ -37,6 +37,8 @@
   # Off until Riley turns it back on next weekend: campus blocks the VPN and a stuck tunnel hangs deploys.
   my.network.pia.enable = false; # Private Internet Access VPN via WireGuard with split tunneling
   my.network.tailscale.enable = true; # Tailscale mesh VPN / remote access
+  # One-time AV1 test encode of 3 movie clips, Dec 3 2026; originals untouched (see modules/services/arr/av1-trial).
+  my.services.arr.av1-trial.enable = true; # AV1 trial: sizes, VMAF and speeds, plus clips for the playback test
   my.services.arr.bazarr.enable = true; # Bazarr: subtitle downloads for Sonarr/Radarr libraries
   my.services.arr.cleanuparr.enable = true; # Cleanuparr: clean up media the *arr stack no longer tracks
   my.services.arr.jellyfin.enable = true; # Jellyfin: home media server (stream your library)
