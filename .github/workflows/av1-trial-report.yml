@@ -1,8 +1,9 @@
-# Prints the AV1 trial report (modules/services/arr/av1-trial) from the
-# desktop: how far the run is, and the sizes, VMAF and speeds once it is
-# done. Run it by hand (workflow_dispatch). It only reads; the runner cannot
-# read the journal, so the trial writes its report and log to
-# /var/lib/av1-trial, readable by everyone.
+# Prints the AV1 trial (modules/services/arr/av1-trial) from the desktop:
+# how far the whole-movie encode is, its time, size, VMAF and decode speed
+# once done, and the QuickSync check (iGPU, driver, Jellyfin settings, decode
+# and transcode tests, and how Jellyfin served the latest plays). Run it by
+# hand (workflow_dispatch). It only reads; the runner cannot read the
+# journal, so both write to /var/lib, readable by everyone.
 name: av1-trial-report
 
 on:
@@ -29,7 +30,10 @@ jobs:
           echo "== files"
           ls -la "$d" 2>&1 || true
           echo
-          if [ -f "$d/report.txt" ]; then
+          echo "== encode progress (out_time is how far into the movie)"
+          tail -n 12 "$d/progress.txt" 2>/dev/null | grep -E 'out_time=|speed=|progress=' || echo "(none yet)"
+          echo
+          if [ -f "$d/report.json" ]; then
             echo "== report (finished)"
             cat "$d/report.txt"
             echo
@@ -40,5 +44,8 @@ jobs:
             cat "$d"/report-*.txt 2>/dev/null || echo "(no report yet)"
           fi
           echo
-          echo "== last 60 lines of service.log"
-          tail -n 60 "$d/service.log" 2>/dev/null || echo "(no log yet)"
+          echo "== last 40 lines of service.log"
+          tail -n 40 "$d/service.log" 2>/dev/null || echo "(no log yet)"
+          echo
+          systemctl show av1-trial-qsv.service av1-trial-qsv.timer -p Id -p ActiveState -p Result -p LastTriggerUSec || true
+          cat /var/lib/av1-trial-qsv/qsv-check.txt 2>/dev/null || echo "(no QuickSync check yet)"

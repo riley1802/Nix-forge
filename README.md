@@ -29,8 +29,8 @@ modules/desktop/                  Plasma, Cinnamon (off), KDE Connect, Chrome DN
 modules/network/                  Tailscale, DNS, SSH, NetworkManager, PIA, firewall
 modules/services/arr/             Sonarr, Radarr, Lidarr, Bazarr, Prowlarr, Seerr,
                                   qBittorrent, Cleanuparr, Jellyfin, lidarr-drive,
-                                  the AV1 trial encode, and the shared media
-                                  directories
+                                  the AV1 trial (whole-movie encode and QuickSync
+                                  check), and the shared media directories
 modules/services/                 Immich, n8n, ntfy, Uptime Kuma, Podman, Spark,
                                   nixctl-bridge, homelab-ask-bot, status-pages,
                                   nemotron-speech, fluid-speech,
