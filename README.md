@@ -23,6 +23,7 @@ modules/core/github-runner.nix    self-hosted GitHub Actions runner (nix-forge)
 modules/services/ledger-rush-release/  second runner (Ledger-rush): signs and publishes release APKs
 modules/core/home.nix             Home Manager NixOS module (useGlobalPkgs, backups)
 modules/dev/shell.nix             interactive `nix dev` command
+modules/dev/android-testing.nix   Android SDK, emulator, Studio, Maestro + mobile-mcp for the coding agents
 modules/infra/                    Prometheus, Grafana, Loki, Fluent Bit (more infra services move here)
 modules/hardware/                 NVIDIA driver, vault disk, data disk, game drive
 modules/desktop/                  Plasma, Cinnamon (off), KDE Connect, Chrome DNS policy
@@ -160,7 +161,7 @@ The normal user is `rileyt`, with membership in `wheel`, `networkmanager`,
 and should only be granted to trusted users.
 
 Cursor (`code-cursor`), Discord, GitHub CLI (`gh`), Git, Google Chrome,
-htop, Spotify, uv, `agy` (Google Antigravity CLI), and `nodejs` are
+htop, Spotify, uv, `agy` (Google Antigravity CLI, pinned in `packages/agy.nix`), and `nodejs` are
 installed system-wide from `hosts/nixos/packages.nix`. OpenLogi comes from `modules/apps/openlogi.nix`
 and is the local manager for the MX Master 4; its agent starts with the
 graphical session. RustDesk is `rustdesk-flutter` from the unstable overlay,
@@ -656,6 +657,37 @@ the shell.
 
 Turn the command off with `nixctl disable dev/shell`, then
 `nixctl apply "disable nix dev"`. The flake files can stay.
+
+## Android app testing (dev/android-testing)
+
+Lets Claude Code, Cursor and `agy` test Cassini and other apps through the
+real UI, the way a developer would: install, launch, look, tap, type, read
+logs and crashes, and save the steps as tests that rerun. Riley's picks
+(Dec 3 2026): both test tools, both devices, Studio on the Nix SDK.
+
+- One SDK (API 36, Google APIs x86_64 image, build tools 35.0.0 and 36.0.0,
+  emulator, platform tools), linked at `/etc/android-sdk`. `ANDROID_HOME`,
+  `ADB` and `GRADLE_OPTS` (aapt2 override, so Gradle builds work on NixOS)
+  point there. Turning the module on accepts Google's Android SDK licence.
+- `android-studio` runs on that same SDK. Studio's SDK Manager cannot change
+  it (read-only store); new SDK parts are added in the module.
+- Devices: the `cassini-test` emulator (`android-emu start|stop|status|reset`,
+  headless and CPU-rendered so it takes no VRAM; `--window` to watch it) and
+  the Fold 7 on a USB cable. No wireless debugging. NixOS 26.05 removed
+  `programs.adb`; systemd's uaccess rules give the logged-in user the phone.
+  The user is in `kvm` for the emulator.
+- Test tools: Maestro (unstable overlay, `maestro mcp` + YAML flows under
+  `.maestro/` in each app repo) and mobile-mcp (npx, pinned to one version
+  in the module). `scrcpy` mirrors either device on the desktop.
+- `android-agents-setup` registers both MCP servers with Claude Code (user
+  scope, through `claude mcp`), Cursor (`~/.cursor/mcp.json`) and `agy`
+  (`~/.gemini/config/mcp_config.json`), keeping every other entry, and puts
+  the testing guide in `~/.claude/skills/android-ui-testing/`. The guide is
+  also `/etc/android-testing/GUIDE.md`. Run it again after a change.
+- On the Fold the agents never uninstall, clear data, send, pay or change
+  settings without Riley's yes (rules in the guide).
+
+Turn it off with `nixctl disable dev/android-testing`.
 
 ## Git and deploy
 

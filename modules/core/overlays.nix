@@ -23,6 +23,8 @@ in
   # https://github.com/NixOS/nixpkgs/blob/31ecbaca1bdefa45dffc409f0250bd8039ea0010/pkgs/by-name/im/immich/package.nix
   # pi-coding-agent: nixos-26.05 is 0.75.4; this pin is 1.4.0, which has
   # models.json and ~/.pi/agent/skills.
+  # maestro (Android UI test flows + its MCP server): nixos-26.05 is 2.5.1;
+  # this pin is 2.11.0.
   nixpkgs.overlays = [
     (
       _final: prev:
@@ -37,6 +39,7 @@ in
           immich
           rustdesk-flutter
           pi-coding-agent
+          maestro
           ;
         code-cursor = unstable.code-cursor.overrideAttrs (
           old:
