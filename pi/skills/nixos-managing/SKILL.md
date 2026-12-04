@@ -1,7 +1,6 @@
 ---
 name: "nixos-managing"
-# TODO(nix-forge): update or remove Hermes references — Hermes was removed
-description: "Manage this NixOS computer (config in /etc/nixos) with the nixctl command. Use for any NixOS task, even small ones: install or remove a program, turn a service on or off, change a setting, fix a failed rebuild or broken service, update, free disk space, speed things up, roll back, reorganize the config into strict modules, or set up nixctl. Use it in Cursor whenever the user edits /etc/nixos or asks to change this machine. Small local models (LFM3 1.7B in Pi or Hermes) can follow Part 1."
+description: "Manage this NixOS computer (config in /etc/nixos) with the nixctl command. Use for any NixOS task, even small ones: install or remove a program, turn a service on or off, change a setting, fix a failed rebuild or broken service, update, free disk space, speed things up, roll back, reorganize the config into strict modules, or set up nixctl. Use it in Cursor whenever the user edits /etc/nixos or asks to change this machine. Small local models (LFM3 1.7B in Pi) can follow Part 1."
 ---
 
 # NixOS managing
