@@ -9,7 +9,10 @@
     url = "https://github.com/riley1802/Nix-forge";
     tokenFile = "/var/lib/github-runner-auth/token";
     name = "nixos";
-    # TODO(nix-forge): decide whether replace = true is wanted — this overwrites any runner named "nixos" on re-register
+    # Kept on (Riley, Dec 4 2026). A token, name, label or URL change makes
+    # the runner register again, and GitHub still lists the old "nixos"
+    # entry; without replace that fails and checks wait until it is deleted
+    # by hand. Only this desktop registers as "nixos".
     replace = true;
     extraLabels = [ "nix-forge" ];
     # The lint step pipes file lists through xargs; curl and awk let test
