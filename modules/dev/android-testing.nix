@@ -141,8 +141,23 @@ let
           # from the RTX 3050 (displays) or the 1660 Super (voice).
           nohup emulator -avd "$name" "''${window[@]}" -gpu swiftshader \
             -no-boot-anim -no-audio -no-snapshot-save >"$log" 2>&1 &
-          until [ -n "$(running_serial)" ]; do sleep 2; done
+          pid=$!
+          # Give up after 5 minutes, or at once if the emulator exits, so a
+          # failed start never leaves an agent waiting forever.
+          deadline=$((SECONDS + 300))
+          fail() {
+            echo "$1 Last lines of $log:" >&2
+            tail -n 20 "$log" >&2
+            exit 1
+          }
+          until [ -n "$(running_serial)" ]; do
+            kill -0 "$pid" 2>/dev/null || fail "The emulator exited before it showed up in adb."
+            [ "$SECONDS" -lt "$deadline" ] || fail "The emulator did not show up in adb within 5 minutes."
+            sleep 2
+          done
           until [ "$(adb -s "$(running_serial)" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do
+            kill -0 "$pid" 2>/dev/null || fail "The emulator exited while booting."
+            [ "$SECONDS" -lt "$deadline" ] || fail "The emulator did not finish booting within 5 minutes."
             sleep 3
           done
           echo "Booted: $(running_serial) (log: $log)"
