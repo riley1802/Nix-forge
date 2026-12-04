@@ -18,6 +18,7 @@
   my.apps.pi.enable = false;
   my.apps.rustdesk.enable = true;
   my.dev.shell.enable = true;
+  my.dev.android-testing.enable = true; # Android app testing: SDK, emulator, Studio, Maestro + mobile-mcp for Claude Code, Cursor and agy
   my.gaming.steam.enable = true;
   my.services.homelab-ask-bot.enable = true;
   my.services.nixctl-bridge.enable = true;
