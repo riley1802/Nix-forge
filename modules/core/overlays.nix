@@ -47,7 +47,7 @@ in
         code-cursor = unstable.code-cursor.overrideAttrs (
           old:
           let
-            version = "3.27.22";
+            version = "3.32.25";
             # Unstable's patchelf 0.19.2 rewrites this binary with overlapping
             # LOAD segments, so ld.so dies in dl_main (SEGV) before main.
             # Canvas compiles with this helper (`esbuild --service --ping`).
@@ -59,16 +59,30 @@ in
           in
           {
             inherit version;
-            # TODO(nix-forge): bump Cursor AppImage version manually as needed — this package is hard-pinned
+            # Pinned by hand (Riley, Dec 4 2026: newest stable, ahead of
+            # nixpkgs). To bump: take version and downloadUrl from
+            # https://api2.cursor.sh/updates/api/download/stable/linux-x64/cursor
+            # (the source nixpkgs' own update script reads), then
+            # nix-prefetch-url the AppImage for the hash.
             src = unstable.appimageTools.extract {
               pname = "cursor";
               inherit version;
               src = unstable.fetchurl {
-                url = "https://downloads.cursor.com/production/b1aa50cb6db84fd3e8c808259cb172ea73425c1f/linux/x64/Cursor-3.27.22-x86_64.AppImage";
-                hash = "sha256-TbL+Na4ZIwHdWzQjedCgQavb3W2QKe/ggwCM/aoC+A4=";
+                url = "https://downloads.cursor.com/production/d3b7354f6e7809088c6623719f50cfbdf33a048f/linux/x64/Cursor-3.32.25-x86_64.AppImage";
+                hash = "sha256-EQ0SPKksynuZabiErN6XDUeYNVd0r/ddz1dtl0M3SrA=";
               };
             };
             sourceRoot = "cursor-${version}-extracted/usr/share/cursor";
+            # From 3.32, Cursor keeps its ripgrep under @cursor/ripgrep-linux-x64,
+            # not @vscode/ripgrep, so nixpkgs' postPatch step that swaps in the system
+            # ripgrep has to point there. The assert fails the build if
+            # nixpkgs changes that step, instead of silently skipping it.
+            postPatch =
+              let
+                bundled = "@vscode/ripgrep/bin/rg";
+              in
+              assert lib.hasInfix bundled old.postPatch;
+              builtins.replaceStrings [ bundled ] [ "@cursor/ripgrep-linux-x64/bin/rg" ] old.postPatch;
             postFixup = (old.postFixup or "") + ''
               node="$out/lib/cursor/resources/app/resources/helpers/node"
               cp -f "$src/usr/share/cursor/resources/app/resources/helpers/node" "$node"
