@@ -10,9 +10,15 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - name: Where 3.32.25 keeps ripgrep
+      - name: Deployed Cursor's ripgrep and node helper
         run: |
-          d=/nix/store/q2y8hw8c594dwhz2xs5fdg49yg8ynbv3-cursor-3.32.25-extracted/usr/share/cursor/resources/app
-          ls -d $d/node_modules* || true
-          find $d -path '*ripgrep*' -name 'rg*' 2>/dev/null | sed "s|$d/||"
-          ls $d/node_modules/@vscode 2>/dev/null | grep -i rip || true
+          set +e
+          c=$(readlink -f /run/current-system/sw/bin/cursor); echo "cursor bin: $c"
+          root=$(grep -o '/nix/store/[^/" ]*-cursor-3[^/" ]*' "$c" | head -1); echo "pkg: $root"
+          app=$root/lib/cursor/resources/app
+          rg=$app/node_modules/@cursor/ripgrep-linux-x64/bin/rg
+          echo "rg -> $(readlink -f $rg)"; "$rg" --version | head -1; echo "rg exit=$?"
+          printf 'needle\n' > /tmp/rgprobe.txt; "$rg" -c needle /tmp/rgprobe.txt; echo "rg search exit=$?"
+          ls $app/node_modules/@vscode/ripgrep/bin 2>&1 | head -3
+          node=$root/lib/cursor/resources/app/resources/helpers/node
+          "$node" -e 'console.log("node helper", process.version)'; echo "node exit=$?"
