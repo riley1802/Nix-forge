@@ -36,9 +36,10 @@ in
         options = [
           "nosuid"
           "nodev"
-          # TODO(nix-forge): use the user's uid from config instead of hardcoded uid=1000 — avoids hardcoding the numeric UID
-          "uid=1000" # ntfs-3g requires the primary user's numeric UID for file ownership
-          "gid=100"
+          # ntfs-3g needs numeric ids for file ownership: the login user's
+          # uid (pinned in modules/core/users.nix) and the "users" group.
+          "uid=${toString config.users.users.${config.my.user}.uid}"
+          "gid=${toString config.ids.gids.users}"
           "dmask=077"
           "fmask=177"
           "no_def_opts"

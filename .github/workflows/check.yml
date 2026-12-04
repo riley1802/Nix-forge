@@ -43,6 +43,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+      - name: TEMP probe (removed before merge) - login user's uid and gid
+        run: getent passwd rileyt | cut -d: -f1,3,4; getent group users
       - name: Format check (nixfmt)
         run: git ls-files -z '*.nix' | xargs -0 nix run --inputs-from . nixpkgs#nixfmt -- --check
       - name: Lint (statix)
