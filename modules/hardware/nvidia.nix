@@ -13,9 +13,14 @@ in
       nvidia = {
         open = false;
         modesetting.enable = true;
-        # TODO(nix-forge): review powerManagement and videoAcceleration — both are off; decide on purpose
+        # Off on purpose (Riley, Dec 4 2026): it only saves GPU memory across
+        # suspend and hibernate, and nothing in this config sets up sleep.
         powerManagement.enable = false;
-        videoAcceleration = false;
+        # VA-API on the NVIDIA cards (adds nvidia-vaapi-driver), so browsers
+        # and players can decode video there. Jellyfin pins its own driver to
+        # the iGPU (LIBVA_DRIVER_NAME=iHD in arr/jellyfin.nix), so it is not
+        # affected. Riley's pick, Dec 4 2026.
+        videoAcceleration = true;
         package = config.boot.kernelPackages.nvidiaPackages.stable;
       };
     };
