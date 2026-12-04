@@ -6,7 +6,8 @@
 #   Jellyfin and Grafana, /var/lib/private (n8n and the other DynamicUser
 #   services), and his home folder. About 289 GB on Dec 2. Left out: the
 #   music library (lidarr-drive already copies it to Drive) and
-#   /vault/home-backup. Paperless and Vaultwarden join when they are built.
+#   /vault/home-backup. Vaultwarden's nightly copy joins when it is on;
+#   Paperless joins when it is built.
 # - Immich keeps running. The database is dumped first, then restic reads
 #   the files (Immich's "database first, then files" order).
 #   https://docs.immich.app/administration/backup-and-restore
@@ -134,7 +135,9 @@ in
         "/var/lib/grafana"
         "/var/lib/private"
         "/home/${config.my.user}"
-      ];
+      ]
+      # The nightly SQLite-safe copy (services/vaultwarden.nix), made at 04:45.
+      ++ lib.optional config.my.services.vaultwarden.enable config.my.services.vaultwarden.backupDir;
       defaultText = lib.literalExpression ''[ "/var/backup/postgresql" "/vault/immich" … "/home/''${config.my.user}" ]'';
       description = "What the backup copies. A missing path fails the run.";
     };

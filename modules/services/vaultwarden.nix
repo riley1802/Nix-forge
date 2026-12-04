@@ -1,0 +1,70 @@
+# Vaultwarden: a Bitwarden-compatible password server, so the Bitwarden apps
+# on the phone, Minty and the browser sync with the desktop instead of Google.
+# Riley's picks, Dec 4, one topic at a time:
+# - Reach: tailnet only. Tailscale Serve gives HTTPS on 8222 (the Bitwarden
+#   apps need HTTPS); the process listens on 127.0.0.1:8222. With Tailscale
+#   off, the apps keep an encrypted copy and can unlock and read it, but not
+#   save or change logins until they reach the server again.
+# - Database: SQLite, Vaultwarden's default, one file in /var/lib/vaultwarden.
+#   Nothing here depends on the shared Postgres.
+# - First account: "open, then close". Sign-up is on (signups = true in
+#   hosts/nixos/default.nix) until Riley's account exists, then a second PR
+#   turns it off. Only tailnet devices can reach the page meanwhile.
+# The admin page stays off (no ADMIN_TOKEN). No mail server, so no email
+# verification or invites by mail. Push sync (Bitwarden's relay) is off;
+# the apps pick up changes when they open or refresh.
+#
+# Backup: the module's backup-vaultwarden copies the database with SQLite's
+# online backup and the other files (keys, attachments) to
+# /var/backup/vaultwarden at 04:45, just before the nightly restic run at
+# 05:00 picks that folder up (infra/backup.nix).
+# https://github.com/NixOS/nixpkgs/blob/nixos-26.05/nixos/modules/services/security/vaultwarden/default.nix
+# https://github.com/dani-garcia/vaultwarden/wiki/Backing-up-your-vault
+# https://github.com/dani-garcia/vaultwarden/blob/main/src/config.rs
+{ config, lib, ... }:
+let
+  cfg = config.my.services.vaultwarden;
+in
+{
+  options.my.services.vaultwarden = {
+    enable = lib.mkEnableOption "Vaultwarden";
+
+    port = lib.mkOption {
+      type = lib.types.port;
+      default = 8222;
+      description = "Port on 127.0.0.1, and the HTTPS port on the tailnet (modules/network/tailscale.nix).";
+    };
+
+    signups = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = "Whether new accounts can sign up. On only until Riley's account exists.";
+    };
+
+    backupDir = lib.mkOption {
+      type = lib.types.str;
+      default = "/var/backup/vaultwarden";
+      description = "Where the nightly copy goes; infra/backup.nix sends it to Drive.";
+    };
+  };
+
+  config = lib.mkIf cfg.enable {
+    services.vaultwarden = {
+      enable = true;
+      dbBackend = "sqlite";
+      inherit (cfg) backupDir;
+      domain = "${config.my.tailnetHost}:${toString cfg.port}";
+      config = {
+        ROCKET_ADDRESS = "127.0.0.1";
+        ROCKET_PORT = cfg.port;
+        SIGNUPS_ALLOWED = cfg.signups;
+      };
+    };
+
+    systemd = {
+      # backup.sh stops if the folder is missing.
+      tmpfiles.rules = [ "d ${cfg.backupDir} 0700 vaultwarden vaultwarden -" ];
+      timers.backup-vaultwarden.timerConfig.OnCalendar = "04:45";
+    };
+  };
+}
