@@ -100,8 +100,17 @@ in
   options.my.network.tailscale.enable = lib.mkEnableOption "Tailscale";
 
   config = lib.mkIf cfg.enable {
-    # TODO(nix-forge): set --accept-dns=false (e.g. in extraUpFlags) — dnsproxy assumes Tailscale DNS is off, but nothing sets that
-    services.tailscale.enable = true;
+    services.tailscale = {
+      enable = true;
+      # dnsproxy (modules/network/dnsproxy.nix) is this machine's resolver.
+      # --accept-dns=false keeps tailscaled from replacing it, even if DNS
+      # is switched on in the admin console. MagicDNS still answers at
+      # 100.100.100.100, which dnsproxy asks for the tailnet zone.
+      # extraSetFlags, not extraUpFlags: the up flags only apply with an
+      # auth key file, which this machine doesn't use.
+      # https://tailscale.com/docs/reference/faq/dns-resolv-conf
+      extraSetFlags = [ "--accept-dns=false" ];
+    };
 
     # Concurrent `tailscale serve` calls raced on one config and dropped routes
     # at boot; a failed oneshot stayed failed. tailscaled restores the last
