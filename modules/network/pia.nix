@@ -489,6 +489,10 @@ let
     iptables -t mangle -A OUTPUT -m cgroup --path ${prowlarrCgroupPath} -j PROWLARR-VPN
     iptables -t nat -C POSTROUTING -o pia -m mark --mark 0x7072 -j MASQUERADE 2>/dev/null || \
       iptables -t nat -A POSTROUTING -o pia -m mark --mark 0x7072 -j MASQUERADE
+    # Kill switch: while the tunnel is down, table 51820 has no route and
+    # marked traffic would fall through to the home connection. This
+    # unreachable default sits under the tunnel's own default (metric 0).
+    ip route replace unreachable default metric 4278198272 table 51820
     ip rule show | grep -q 'fwmark 0x7072 lookup 51820' || ip rule add fwmark 0x7072 lookup 51820 priority 110
   '';
 
@@ -516,6 +520,10 @@ let
     iptables -t mangle -A OUTPUT -m cgroup --path ${piaDnsCgroupPath} ! -d 127.0.0.0/8 -j MARK --set-mark 0x7072
     iptables -t nat -C POSTROUTING -o pia -m mark --mark 0x7072 -j MASQUERADE 2>/dev/null || \
       iptables -t nat -A POSTROUTING -o pia -m mark --mark 0x7072 -j MASQUERADE
+    # Kill switch: while the tunnel is down, table 51820 has no route and
+    # marked traffic would fall through to the home connection. This
+    # unreachable default sits under the tunnel's own default (metric 0).
+    ip route replace unreachable default metric 4278198272 table 51820
     ip rule show | grep -q 'fwmark 0x7072 lookup 51820' || ip rule add fwmark 0x7072 lookup 51820 priority 110
   '';
 
@@ -838,8 +846,10 @@ in
               Type = "oneshot";
               RemainAfterExit = true;
               TimeoutStartSec = 90;
-              Restart = "on-failure";
-              RestartSec = "15s";
+              # No Restart= here. A oneshot that restarts on failure keeps its
+              # start job open across every retry, and on Dec 4 that held a
+              # Comin switch (and every unit ordered after this one) for good.
+              # pia-health tries again every 5 minutes instead.
               ExecStart = connect;
               ExecStop = disconnect;
             };
