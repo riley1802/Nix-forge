@@ -42,6 +42,12 @@ let
       port = 3000;
       on = config.my.infra.grafana.enable;
     }
+    # Portainer: tailnet only; it holds the Podman socket (infra/portainer.nix).
+    {
+      port = 9443;
+      target = 9000;
+      on = config.my.infra.portainer.enable;
+    }
     # Cassini hub: tailnet only, sign-in required (jarvis-hub.nix).
     {
       port = 8443;

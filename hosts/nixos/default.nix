@@ -58,6 +58,7 @@
   my.infra.prometheus.enable = true; # Prometheus: one year of machine stats, 127.0.0.1:9090
   my.infra.loki.enable = true; # Loki: one year of logs, 127.0.0.1:3100, searched in Grafana
   my.infra.fluent-bit.enable = true; # Fluent Bit: sends the journal to Loki
+  my.infra.portainer.enable = true; # Portainer: container dashboard, HTTPS on :9443 through Tailscale Serve
   # Off until secrets/restic-password.age and secrets/rclone-drive.age exist (README, "Backups").
   my.infra.backup.enable = false; # Backup: nightly 5 AM restic copy to Google Drive, one year kept
   my.infra.backup.alertTopic = "backup"; # ntfy topic for a failed backup (a good night sends nothing)
