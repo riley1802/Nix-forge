@@ -10,12 +10,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - name: Cursor stable download for linux-x64
+      - name: Where 3.32.25 keeps ripgrep
         run: |
-          set -euo pipefail
-          meta=$(nix run --inputs-from . nixpkgs#curl -- -fsSL https://api2.cursor.sh/updates/api/download/stable/linux-x64/cursor)
-          echo "META $meta"
-          url=$(echo "$meta" | nix run --inputs-from . nixpkgs#jq -- -r .downloadUrl)
-          { read -r hash; read -r path; } < <(nix-prefetch-url --print-path "$url")
-          echo "SRI $(nix hash convert --hash-algo sha256 --to sri "$hash")"
-          echo "VSCODE $(nix shell --inputs-from . nixpkgs#_7zz -c 7zz x -so "$path" usr/share/cursor/resources/app/product.json 2>/dev/null | nix run --inputs-from . nixpkgs#jq -- -r .vscodeVersion)"
+          d=/nix/store/q2y8hw8c594dwhz2xs5fdg49yg8ynbv3-cursor-3.32.25-extracted/usr/share/cursor/resources/app
+          ls -d $d/node_modules* || true
+          find $d -path '*ripgrep*' -name 'rg*' 2>/dev/null | sed "s|$d/||"
+          ls $d/node_modules/@vscode 2>/dev/null | grep -i rip || true
