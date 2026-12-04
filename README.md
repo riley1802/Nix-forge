@@ -107,8 +107,6 @@ by `nixos-generate-config` and should not be edited by hand.
   `secrets/llama-api-key.age` is the Spark / llama.cpp API key; the decrypted copy is
   `/run/agenix/llama-api-key` (mode `0440`, group `users`, so the desktop
   user can call the API from Pi).
-  `secrets/crawl4ai-api-token.age` is still in `secrets/` but is not listed in
-  `secrets.nix` and is not wired to a service.
   `secrets/cassini-keystore.age` and `secrets/cassini-keystore-password.age`
   are the Cassini app's signing key and its password, decrypted root-only
   (`0400`) to `/run/agenix/`. Every release of the app must be signed with
