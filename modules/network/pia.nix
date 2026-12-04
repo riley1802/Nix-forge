@@ -310,6 +310,9 @@ let
           rm -f /var/lib/pia/servers.json.tmp
         fi
         rm -f /var/lib/pia/servers.json.raw
+        # pia-port-forward reads this. The list above was just refreshed and
+        # may no longer name this server, so it can't be looked up there.
+        printf '%s\t%s\t%s\n' "$cn" "$meta_ip" "$wg_ip" > /var/lib/pia/connection.tsv
         echo "PIA tunnel pia is up via $cn ($wg_ip); qBittorrent source $peer_addr exits at $vpn_ip ($vpn_loc)"
         unset token
         exit 0
@@ -358,7 +361,10 @@ let
     server_list=$(pick_server_list)
 
     endpoint=$(wg show pia endpoints | awk 'NR == 1 { print $2 }')
-    test -n "$endpoint"
+    if [[ -z $endpoint ]]; then
+      echo "the pia interface has no WireGuard endpoint" >&2
+      exit 1
+    fi
     gateway=''${endpoint%:*}
 
     gateway_jq='first(
@@ -376,11 +382,27 @@ let
 
     hostname=""
     meta_ip=""
-    read -r hostname meta_ip < <(jq -er --arg gateway "$gateway" "$gateway_jq" "$server_list" 2>/dev/null || true)
-    if [[ -z $hostname || -z $meta_ip ]]; then
-      read -r hostname meta_ip < <(jq -er --arg gateway "$gateway" "$gateway_jq" ${piaServers})
+    saved_cn=""
+    saved_meta_ip=""
+    saved_wg_ip=""
+    if [[ -s /var/lib/pia/connection.tsv ]]; then
+      IFS=$'\t' read -r saved_cn saved_meta_ip saved_wg_ip < /var/lib/pia/connection.tsv || true
+      if [[ $saved_wg_ip == "$gateway" ]]; then
+        hostname=$saved_cn
+        meta_ip=$saved_meta_ip
+      fi
     fi
-    test -n "$hostname" && test -n "$meta_ip"
+    if [[ -z $hostname || -z $meta_ip ]]; then
+      read -r hostname meta_ip < <(jq -er --arg gateway "$gateway" "$gateway_jq" "$server_list" 2>/dev/null || true)
+    fi
+    if [[ -z $hostname || -z $meta_ip ]]; then
+      read -r hostname meta_ip < <(jq -er --arg gateway "$gateway" "$gateway_jq" ${piaServers} 2>/dev/null || true)
+    fi
+    if [[ -z $hostname || -z $meta_ip ]]; then
+      echo "no PIA server record matches the tunnel endpoint $gateway" >&2
+      exit 1
+    fi
+    echo "refreshing the forwarded port on $hostname ($gateway)" >&2
 
     request_signature() {
       token=$(mint_token "$server_list" "$hostname" "$meta_ip")
