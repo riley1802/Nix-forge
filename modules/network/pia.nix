@@ -76,8 +76,12 @@ let
           printf '%s\n' "$token"
           return 0
         fi
+        echo "PIA token request failed on preferred meta server $preferred_cn ($preferred_meta_ip); scanning the others" >&2
       fi
 
+      # Bash waits for every probe in this pipeline, not just the first hit,
+      # so the scan is capped. Without the cap it outlasts TimeoutStartSec
+      # and the tunnel never logs why it failed.
       live_hit=$(jq -r '
         [.regions[]
         | .servers.meta[]?
@@ -85,7 +89,7 @@ let
         | unique
         | .[]
         | @tsv
-      ' "$list" | xargs -r -P 16 -n 2 bash -c '
+      ' "$list" | timeout 25 xargs -r -P 16 -n 2 bash -c '
         cn=$1
         ip=$2
         code=$(curl -4 -sS -o /dev/null -w "%{http_code}" --connect-timeout 3 --max-time 5 \
@@ -109,6 +113,8 @@ let
           return 0
         fi
         echo "PIA token request failed on live meta server $live_cn ($live_ip)" >&2
+      else
+        echo "no PIA meta server answered within 25 seconds" >&2
       fi
 
       unset user pass
@@ -143,6 +149,7 @@ let
     ip rule del priority "$rule_priority" 2>/dev/null || true
 
     server_list=$(pick_server_list)
+    echo "starting PIA tunnel with server list $server_list" >&2
 
     candidates=$(jq -r '
       [.regions[]
@@ -179,6 +186,12 @@ let
 
     while IFS=$'\t' read -r region_id cn meta_ip wg_ip; do
       [[ -n $cn ]] || continue
+      # Stop well inside TimeoutStartSec so the failure is logged and the
+      # unit fails cleanly instead of being killed mid-try.
+      if (( SECONDS > 45 )); then
+        echo "out of time after $SECONDS seconds; stopping before $cn" >&2
+        break
+      fi
       echo "trying PIA server $cn ($wg_ip)" >&2
 
       private_key=""
