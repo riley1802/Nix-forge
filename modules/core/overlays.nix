@@ -73,6 +73,16 @@ in
               };
             };
             sourceRoot = "cursor-${version}-extracted/usr/share/cursor";
+            # From 3.32, Cursor keeps its ripgrep under @cursor/ripgrep-linux-x64,
+            # not @vscode/ripgrep, so nixpkgs' step that swaps in the system
+            # ripgrep has to point there. The assert fails the build if
+            # nixpkgs changes that step, instead of silently skipping it.
+            patchPhase =
+              let
+                bundled = "@vscode/ripgrep/bin/rg";
+              in
+              assert lib.hasInfix bundled old.patchPhase;
+              builtins.replaceStrings [ bundled ] [ "@cursor/ripgrep-linux-x64/bin/rg" ] old.patchPhase;
             postFixup = (old.postFixup or "") + ''
               node="$out/lib/cursor/resources/app/resources/helpers/node"
               cp -f "$src/usr/share/cursor/resources/app/resources/helpers/node" "$node"
