@@ -45,8 +45,8 @@ jobs:
       - uses: actions/checkout@v7
       - name: TEMP probe (removed before merge) - login user's uid and gid
         run: |
-          getent passwd rileyt | cut -d: -f1,3,4
-          getent group users
+          awk -F: '$1 == "rileyt" { print "passwd", $1, "uid=" $3, "gid=" $4 }' /etc/passwd
+          awk -F: '$1 == "users" { print "group", $1, "gid=" $3 }' /etc/group
       - name: Format check (nixfmt)
         run: git ls-files -z '*.nix' | xargs -0 nix run --inputs-from . nixpkgs#nixfmt -- --check
       - name: Lint (statix)
