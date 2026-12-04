@@ -36,8 +36,7 @@
   my.network.firewall.enable = true; # Keep global port ranges empty; each service opens its own interface
   my.network.networkmanager.enable = true; # NetworkManager for wired/wifi/VPN UI and profiles
   my.network.openssh.enable = true; # SSH server, restricted for Tailscale access
-  # Off until the tunnel start fix lands: at home it times out every start, and a stuck tunnel hangs deploys.
-  my.network.pia.enable = false; # Private Internet Access VPN via WireGuard with split tunneling
+  my.network.pia.enable = true; # Private Internet Access VPN via WireGuard with split tunneling
   my.network.tailscale.enable = true; # Tailscale mesh VPN / remote access
   # One-time AV1 test, Dec 3 2026: one whole movie encoded and timed; the original is untouched (see modules/services/arr/av1-trial).
   my.services.arr.av1-trial.enable = true; # AV1 trial: whole-movie encode, size, VMAF, speed, plus a QuickSync check
@@ -47,10 +46,8 @@
   my.services.arr.lidarr.enable = true; # Lidarr: music collection automation (“Sonarr for music”)
   my.services.arr.lidarr-drive.enable = true; # Nightly 3:00 AM copy of the Lidarr library to Google Drive
   my.services.arr.media.enable = true; # Shared media library paths (storage layout for *arr)
-  # Off with PIA until the tunnel start fix lands: it only runs through the VPN.
-  my.services.arr.prowlarr.enable = false; # Prowlarr: indexer manager for the *arr apps
-  # Off with PIA until the tunnel start fix lands: it only runs through the VPN.
-  my.services.arr.qbittorrent.enable = false; # qBittorrent: torrent client used by *arr
+  my.services.arr.prowlarr.enable = true; # Prowlarr: indexer manager for the *arr apps
+  my.services.arr.qbittorrent.enable = true; # qBittorrent: torrent client used by *arr
   my.services.arr.radarr.enable = true; # Radarr: movie library automation
   my.services.arr.seerr.enable = true; # Seerr (Jellyseerr): request UI for Jellyfin + *arr
   my.services.arr.sonarr.enable = true; # Sonarr: TV library automation
