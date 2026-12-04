@@ -12,9 +12,8 @@ in
   config = lib.mkIf cfg.enable {
     # Encrypted DNS: a local forwarder on 127.0.0.1 that sends lookups
     # out over TLS (port 853), because plain DNS is blocked for VPN sites.
-    # TODO(nix-forge): set --accept-dns=false in modules/network/tailscale.nix — dnsproxy assumes Tailscale DNS is off, but nothing sets that
-    # Tailscale DNS stays off in the admin console so it does not replace
-    # this forwarder (see nix-agent.md; not set in tailscale.nix). The
+    # tailscale.nix sets --accept-dns=false, so Tailscale never replaces
+    # this forwarder (DNS also stays off in the admin console). The
     # tailnet zone is the exception: MagicDNS at 100.100.100.100 answers
     # names under that zone, which 1.1.1.1 does not know. The zone is
     # my.tailnetHost without the first label.
