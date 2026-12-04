@@ -42,6 +42,11 @@ let
       port = 3000;
       on = config.my.infra.grafana.enable;
     }
+    # Vaultwarden: tailnet only (services/vaultwarden.nix).
+    {
+      port = 8222;
+      on = config.my.services.vaultwarden.enable;
+    }
     # Portainer: tailnet only; it holds the Podman socket (infra/portainer.nix).
     {
       port = 9443;
