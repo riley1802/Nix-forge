@@ -66,17 +66,46 @@ let
       user=$(sed -n '1p' "$creds")
       pass=$(sed -n '2p' "$creds")
 
+      # One token request. Credentials arrive as curl config on stdin. On
+      # failure it logs the HTTP code (000 = no answer or TLS failure), never
+      # the body, so a bad login (401) is told apart from a dead server.
+      token_request() {
+        local label=$1 resp code
+        shift
+        resp=$(curl -sS -w '\n%{http_code}' -K - "$@" 2>/dev/null) || true
+        code=''${resp##*$'\n'}
+        resp=''${resp%$'\n'*}
+        if [[ $code == 200 ]] && token=$(jq -er .token <<< "$resp" 2>/dev/null); then
+          return 0
+        fi
+        echo "PIA token request via $label failed (HTTP ''${code:-none})" >&2
+        return 1
+      }
+
+      # PIA's documented token endpoint, over the normal connection. It needs
+      # no server list, so a stale or renamed meta server can't block it.
+      if token_request "PIA's main API" --connect-timeout 4 --max-time 12 \
+        https://www.privateinternetaccess.com/api/client/v2/token \
+        < <(curl_config form-string "username=$user"; curl_config form-string "password=$pass"); then
+        echo "minted PIA token via PIA's main API" >&2
+        unset user pass
+        printf '%s\n' "$token"
+        return 0
+      fi
+
       if [[ -n $preferred_cn && -n $preferred_meta_ip ]]; then
-        if token=$(curl_config user "$user:$pass" | curl -fsS --connect-timeout 3 --max-time 6 -K - \
+        if token_request "preferred meta server $preferred_cn ($preferred_meta_ip)" \
+          --connect-timeout 3 --max-time 6 \
           --connect-to "$preferred_cn::$preferred_meta_ip:" \
           --cacert ${piaCert} \
-          "https://$preferred_cn/authv3/generateToken" 2>/dev/null | jq -er .token 2>/dev/null); then
+          "https://$preferred_cn/authv3/generateToken" \
+          < <(curl_config user "$user:$pass"); then
           echo "minted PIA token via $preferred_cn ($preferred_meta_ip)" >&2
           unset user pass
           printf '%s\n' "$token"
           return 0
         fi
-        echo "PIA token request failed on preferred meta server $preferred_cn ($preferred_meta_ip); scanning the others" >&2
+        echo "scanning the other PIA meta servers" >&2
       fi
 
       # Bash waits for every probe in this pipeline, not just the first hit,
@@ -103,16 +132,17 @@ let
 
       if [[ -n $live_hit ]]; then
         IFS=$'\t' read -r live_cn live_ip <<< "$live_hit"
-        if token=$(curl_config user "$user:$pass" | curl -fsS --connect-timeout 4 --max-time 8 -K - \
+        if token_request "live meta server $live_cn ($live_ip)" \
+          --connect-timeout 4 --max-time 8 \
           --connect-to "$live_cn::$live_ip:" \
           --cacert ${piaCert} \
-          "https://$live_cn/authv3/generateToken" 2>/dev/null | jq -er .token 2>/dev/null); then
+          "https://$live_cn/authv3/generateToken" \
+          < <(curl_config user "$user:$pass"); then
           echo "minted PIA token via $live_cn ($live_ip)" >&2
           unset user pass
           printf '%s\n' "$token"
           return 0
         fi
-        echo "PIA token request failed on live meta server $live_cn ($live_ip)" >&2
       else
         echo "no PIA meta server answered within 25 seconds" >&2
       fi
