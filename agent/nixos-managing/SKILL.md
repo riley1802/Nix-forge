@@ -1,7 +1,6 @@
 ---
 name: "nixos-managing"
-# TODO(nix-forge): update or remove Hermes references — Hermes was removed
-description: "Manage this NixOS computer (config in /etc/nixos) with the nixctl command. Use for any NixOS task, even small ones: install or remove a program, turn a service on or off, change a setting, fix a failed rebuild or broken service, update, free disk space, speed things up, roll back, reorganize the config into strict modules, or set up nixctl. Use it in Cursor whenever the user edits /etc/nixos or asks to change this machine. Small local models (LFM3 1.7B in Pi or Hermes) can follow Part 1."
+description: "Manage this NixOS computer (config in /etc/nixos) with the nixctl command. Use for any NixOS task, even small ones: install or remove a program, turn a service on or off, change a setting, fix a failed rebuild or broken service, update, free disk space, speed things up, roll back, reorganize the config into strict modules, or set up nixctl. Use it in Cursor whenever the user edits /etc/nixos or asks to change this machine. Small local models (LFM3 1.7B in Pi) can follow Part 1."
 ---
 
 # NixOS managing
@@ -171,7 +170,7 @@ Part 1 is the whole job for small models, and large models use the same `nixctl`
 | R3 Setup: convert a repo | `nixctl` is missing, or the repo is not in this layout |
 | R4 Efficiency playbook | "Make it leaner/faster", audit findings marked "needs Claude" |
 | R5 Nix pitfalls | Any non-trivial Nix edit |
-| R6 Small models and harnesses | Installing the skill for Pi or Hermes, or tuning it for small models |
+| R6 Small models and harnesses | Installing the skill for Pi, or tuning it for small models |
 | R7 Files to install | During setup (verbatim file contents, including `nixctl`) |
 
 When working on Riley's machine with Claude Code, apply changes with `nixctl apply` like a small model would. It is the safe path for every model, and it keeps git history in step with the running system.
@@ -184,7 +183,7 @@ The goal is a config where every common change is one line in a predictable file
 /etc/nixos/
   flake.nix                 inputs + one mkHost line per computer; nothing else
   flake.lock
-  AGENTS.md                 5 lines pointing agents at nixctl (Pi and Hermes auto-load it)
+  AGENTS.md                 5 lines pointing agents at nixctl (Pi auto-loads it)
   hosts/HOST/
     default.nix             control panel: identity, `# nixctl: modules` enable list, stateVersion
     packages.nix            plain package names only (nixctl pkg edits it)
@@ -378,19 +377,17 @@ Measure first, change one thing, then measure again. Don't add tweaks you can't 
 
 ## R6 Small models and harnesses
 
-<!-- # TODO(nix-forge): update or remove Hermes references in R6 — Hermes was removed -->
-**Install for Pi and Hermes.** Small models should get Part 1 only (about 2.5k tokens). Part 2 would just dilute their attention:
+**Install for Pi.** Small models should get Part 1 only (about 2.5k tokens). Part 2 would just dilute their attention:
 
 ```bash
 SKILL=<this SKILL.md>
-for d in ~/.pi/agent/skills/nixos-managing ~/.hermes/skills/nixos-managing; do
-  mkdir -p "$d" && sed '/^<!-- END OF CORE/q' "$SKILL" > "$d/SKILL.md"
-done
+d=~/.pi/agent/skills/nixos-managing
+mkdir -p "$d" && sed '/^<!-- END OF CORE/q' "$SKILL" > "$d/SKILL.md"
 ```
 
-- Pi doesn't always load a skill on its own. Force it with `/skill:nixos-managing`. In Hermes the command is `/nixos-managing`.
-- Start the agent in `/etc/nixos`. Both harnesses then auto-load `AGENTS.md` from the repo (R7), which points the model at `nixctl map`. On this computer `AGENTS.md` is the short loader (nixctl rules plus a pointer); the machine rules live in `nix-agent.md`.
-- LFM3-1.7B settings (Liquid's recommendation): `--temp 0.1 --top-k 50 --repeat-penalty 1.1`. In Hermes, set `agent.tool_use_enforcement true`, or the model tends to describe commands instead of running them.
+- Pi doesn't always load a skill on its own. Force it with `/skill:nixos-managing`.
+- Start the agent in `/etc/nixos`. Pi then auto-loads `AGENTS.md` from the repo (R7), which points the model at `nixctl map`. On this computer `AGENTS.md` is the short loader (nixctl rules plus a pointer); the machine rules live in `nix-agent.md`.
+- LFM3-1.7B settings (Liquid's recommendation): `--temp 0.1 --top-k 50 --repeat-penalty 1.1`.
 
 **Install for Cursor.** Cursor is a large model, so it gets this whole file, not the Part 1 cut. One copy stays in the repo; Cursor finds it through symlinks:
 
