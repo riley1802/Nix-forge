@@ -7,9 +7,9 @@
 #   save or change logins until they reach the server again.
 # - Database: SQLite, Vaultwarden's default, one file in /var/lib/vaultwarden.
 #   Nothing here depends on the shared Postgres.
-# - First account: "open, then close". Sign-up is on (signups = true in
-#   hosts/nixos/default.nix) until Riley's account exists, then a second PR
-#   turns it off. Only tailnet devices can reach the page meanwhile.
+# - First account: "open, then close". Sign-up was on only until Riley made
+#   his account (Dec 4); it is off now. To let someone else in later, set
+#   my.services.vaultwarden.signups = true in hosts/nixos/default.nix.
 # The admin page stays off (no ADMIN_TOKEN). No mail server, so no email
 # verification or invites by mail. Push sync (Bitwarden's relay) is off;
 # the apps pick up changes when they open or refresh.

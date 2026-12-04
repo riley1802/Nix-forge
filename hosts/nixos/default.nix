@@ -82,7 +82,6 @@
   my.services.nemotron-speech.enable = true; # Nemotron Speech Streaming: live speech-to-text on the RTX 3050, capped at 1.75 GB VRAM
   my.services.ntfy.enable = true; # ntfy: simple HTTP-based push notifications
   my.services.vaultwarden.enable = true; # Vaultwarden: password server, HTTPS on :8222 through Tailscale Serve
-  my.services.vaultwarden.signups = true; # On until Riley makes his account; a follow-up PR turns it off
   my.services.uptime-kuma.enable = true; # Uptime Kuma: uptime monitoring and status pages
 
   # Set once at install. Never change it.
