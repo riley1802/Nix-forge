@@ -1,9 +1,14 @@
 let
   rileyt = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDCd1Jz+nO1bzSSUY26BAW1Qpy5PISW1XydEhkP9Bl1R";
   nixos = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBKkO4t+GGqZPOiYz4QPFmqBcQzKceLSoguFTHCg5Z2B";
+  # Spare key on Minty (~/.ssh/nix-forge-recovery). Opens every secret if the
+  # desktop dies. After changing recipients, re-encrypt from the repo root:
+  #   AGENIX_RULES=secrets/secrets.nix agenix -r
+  minty = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFbFrvCEiw1lZ1ZrB7fTC1E3Iv1HIHfr+gv2EPjRcTiA";
   recipients = [
     rileyt
     nixos
+    minty
   ];
 in
 {
