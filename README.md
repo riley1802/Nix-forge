@@ -24,6 +24,7 @@ modules/services/ledger-rush-release/  second runner (Ledger-rush): signs and pu
 modules/core/home.nix             Home Manager NixOS module (useGlobalPkgs, backups)
 modules/dev/shell.nix             interactive `nix dev` command
 modules/dev/android-testing.nix   Android SDK, emulator, Studio, Maestro + mobile-mcp for the coding agents
+modules/dev/claude-remote.nix     always-on Claude Code Remote Control, so Claude chats can work here
 modules/infra/                    Prometheus, Grafana, Loki, Fluent Bit (more infra services move here)
 modules/hardware/                 NVIDIA driver, vault disk, data disk, game drive
 modules/desktop/                  Plasma, Cinnamon (off), KDE Connect, Chrome DNS policy
@@ -689,6 +690,27 @@ logs and crashes, and save the steps as tests that rerun. Riley's picks
   settings without Riley's yes (rules in the guide).
 
 Turn it off with `nixctl disable dev/android-testing`.
+
+## Claude Code Remote Control (dev/claude-remote)
+
+Keeps `claude remote-control` running all the time in `~/duet-work`, so
+Riley's Claude chats can start sessions on this machine whenever they need
+to read, edit, run or debug something (Riley's pick, Dec 4 2026; Minty runs
+the same server from its own unit file).
+
+- Claude Code comes from the unstable pin (Remote Control from Claude chats
+  needs 2.1.302 or newer; 26.05 has 2.1.223). Nix decides the version.
+- A user service, `claude-remote-control`, with lingering on: it starts at
+  boot without a login and restarts if it stops (it exits after about 10
+  minutes without network).
+- One-time step: run `claude` in `~/duet-work`, sign in with the Claude
+  account and trust the folder, then
+  `systemctl --user restart claude-remote-control`. Until the sign-in exists
+  the service is skipped, not failed.
+- Check it: `systemctl --user status claude-remote-control` and
+  `journalctl --user -u claude-remote-control`.
+
+Turn it off with `nixctl disable dev/claude-remote`.
 
 ## Git and deploy
 
