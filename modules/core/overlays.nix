@@ -25,6 +25,8 @@ in
   # models.json and ~/.pi/agent/skills.
   # maestro (Android UI test flows + its MCP server): nixos-26.05 is 2.5.1;
   # this pin is 2.11.0.
+  # claude-code: nixos-26.05 is 2.1.223; Remote Control sessions from Claude
+  # chats need 2.1.302 or newer, and this pin is 2.1.311.
   nixpkgs.overlays = [
     (
       _final: prev:
@@ -40,6 +42,7 @@ in
           rustdesk-flutter
           pi-coding-agent
           maestro
+          claude-code
           ;
         code-cursor = unstable.code-cursor.overrideAttrs (
           old:
