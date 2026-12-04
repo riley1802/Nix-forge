@@ -16,10 +16,14 @@ jobs:
           echo "== resolv.conf"; cat /etc/resolv.conf
           echo "== tailscaled-set unit"; systemctl show tailscaled-set.service -p ActiveState -p Result -p ExecMainStatus
           echo "== deployed system"; readlink /run/current-system
-          z=$(tailscale status --json 2>/dev/null | nix run --inputs-from . nixpkgs#jq -- -r '.Self.DNSName' ); echo "self=$z"
-          echo "== CorpDNS pref"; tailscale debug prefs 2>&1 | grep -i corpdns
+          ts=/run/current-system/sw/bin/tailscale
+          z=nixos.taile9f484.ts.net.
+          echo "== tailscale self"; $ts status --json 2>&1 | nix run --inputs-from . nixpkgs#jq -- -r '.Self.DNSName, .BackendState, (.Peer|length)'
+          echo "== CorpDNS pref"; $ts debug prefs 2>&1 | grep -i corpdns
+          peer=$($ts status --json 2>/dev/null | nix run --inputs-from . nixpkgs#jq -- -r '[.Peer[]|select(.Online)|.DNSName][0]'); echo "peer=$peer"
           d() { nix shell --inputs-from . nixpkgs#dnsutils -c dig +short +time=3 "$@"; }
           echo "== own tailnet name via 127.0.0.1"; d @127.0.0.1 "${z%.}"
           echo "== tailnet zone via 100.100.100.100"; d @100.100.100.100 "${z%.}"
+          echo "== a peer via system resolver"; nix shell --inputs-from . nixpkgs#python3 -c python3 -c "import socket,sys;print(socket.gethostbyname(sys.argv[1]))" "${peer%.}"
           echo "== public name via 127.0.0.1"; d @127.0.0.1 github.com
           echo "== system resolver (getaddrinfo)"; nix shell --inputs-from . nixpkgs#python3 -c python3 -c "import socket,sys;print(socket.gethostbyname(sys.argv[1]))" "${z%.}"
