@@ -61,6 +61,22 @@ let
   };
   composeFile = "${src}/deployment/self-host/compose.yaml";
 
+  # Podman rejects the uid=/gid= tmpfs options in Nod's compose file
+  # ("unknown mount option uid=1000"; the browser failed on Dec 5). Its own
+  # option U sets a tmpfs mount's owner to the container's user, which is
+  # node (1000) in both images, so the result is the same.
+  # https://github.com/containers/podman/blob/v5.8.6/libpod/container_internal_common.go
+  composeOverride = pkgs.writeText "nod-podman.yaml" ''
+    services:
+      server:
+        tmpfs: !override
+          - /tmp:mode=1777,size=256m,U
+      browser:
+        tmpfs: !override
+          - /tmp:size=512m
+          - /home/node:mode=700,size=256m,U
+  '';
+
   stateDir = "/var/lib/nod-server";
   secretsFile = "${stateDir}/secrets.env";
   envFile = "${stateDir}/nod.env";
@@ -91,7 +107,7 @@ let
     lib.concatStrings (lib.mapAttrsToList (k: v: "${k}=${v}\n") settings)
   );
 
-  compose = "${pkgs.docker-compose}/bin/docker-compose --project-name nod --file ${composeFile} --env-file ${envFile}";
+  compose = "${pkgs.docker-compose}/bin/docker-compose --project-name nod --file ${composeFile} --file ${composeOverride} --env-file ${envFile}";
 
   nodToken = pkgs.writeShellScriptBin "nod-token" ''
     # Prints the token that opens Nod's page (asks for your password).
