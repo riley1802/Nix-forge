@@ -2,6 +2,8 @@
 
 This file describes who Riley is, how he thinks, and how he wants an AI to work with him. It's built from his saved preferences, his answers to several preference-question rounds (March–April 2026), and things he has said while working (through Nov 2026). It is meant to cover every preference he has stated.
 
+**Newer version:** `agent-skills/skills/working-with-riley/SKILL.md` is this file plus Riley's December 2026 rules, written for local agents. Update that one first.
+
 **Precedence:**
 
 1. What he says in the moment wins over anything here.
