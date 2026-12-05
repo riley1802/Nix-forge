@@ -137,7 +137,9 @@ in
         "/home/${config.my.user}"
       ]
       # The nightly SQLite-safe copy (services/vaultwarden.nix), made at 04:45.
-      ++ lib.optional config.my.services.vaultwarden.enable config.my.services.vaultwarden.backupDir;
+      ++ lib.optional config.my.services.vaultwarden.enable config.my.services.vaultwarden.backupDir
+      # FreshRSS settings (articles and feeds are in Postgres, in the dump).
+      ++ lib.optional config.my.services.freshrss.enable config.services.freshrss.dataDir;
       defaultText = lib.literalExpression ''[ "/var/backup/postgresql" "/vault/immich" … "/home/''${config.my.user}" ]'';
       description = "What the backup copies. A missing path fails the run.";
     };
