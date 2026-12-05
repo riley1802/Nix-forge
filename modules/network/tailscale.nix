@@ -47,6 +47,11 @@ let
       port = 8222;
       on = config.my.services.vaultwarden.enable;
     }
+    # FreshRSS: tailnet only, no sign-in (services/freshrss.nix).
+    {
+      port = 8095;
+      on = config.my.services.freshrss.enable;
+    }
     # Portainer: tailnet only; it holds the Podman socket (infra/portainer.nix).
     {
       port = 9443;
