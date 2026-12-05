@@ -41,6 +41,8 @@ modules/services/homelab-ask-bot.nix
 modules/services/status-pages.nix
 modules/apps/                     openlogi.nix, rustdesk.nix, pi.nix
 pi/                               Pi agent config (models, settings, skills, extensions)
+agent-skills/                     skills for Riley's local agents (Nod, coding agent);
+                                  not loaded anywhere yet
 packages/                         Lidarr build, llama-cpp, agy, homelab-ask-bot, setfit,
                                   nemo-speech-cpp, parakeet-cpp, gpu-vram-guard,
                                   llama-cpp-upstream
