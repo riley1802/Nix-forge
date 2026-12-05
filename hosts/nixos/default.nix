@@ -65,6 +65,8 @@
   my.services.podman.enable = true; # Podman: container engine, with a Docker-compatible socket
   my.services.immich.enable = true; # Immich: self-hosted photo/video backup and gallery
   my.services.n8n.enable = true; # n8n: workflow automation editor on port 5678
+  my.services.nod.enable = true; # Nod: n8n Labs' personal agent, HTTPS on :4310 through Tailscale Serve, analytics off
+  # Nod's model: Qwen4 on Minty, set here (url, name, keyFile) once the Qwen4 test picks its server.
   my.services.message-router.enable = true; # Message router: SetFit classifier on the CPU that sends each message to the phone's model or Flint; retrains nightly
   my.services.jarvis-hub.enable = true; # Cassini hub: chat from the app to the router and Flint; tailnet-only on :8443 with sign-in; "jarvis" database in the existing Postgres
   # Passkeys' relying party: this machine's tailnet name.
