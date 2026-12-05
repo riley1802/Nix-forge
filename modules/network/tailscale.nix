@@ -64,6 +64,11 @@ let
       target = 8093;
       on = config.my.services.jarvis-hub.enable;
     }
+    # Nod: tailnet only, token sign-in (services/nod.nix).
+    {
+      port = 4310;
+      on = config.my.services.nod.enable;
+    }
   ];
   # The one public route: Funnel on 443 serves only Cassini's passkey file
   # (assetlinks.py on 127.0.0.1, port hub.passkey.filePort), and only once

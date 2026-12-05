@@ -411,6 +411,25 @@ Spotify OAuth must be started from a browser on this PC. The editor base
 URL stays on loopback HTTP because Spotify only allows that for
 `127.0.0.1`.
 
+## Nod (services/nod)
+
+Nod is n8n Labs' open-source personal agent (a research preview), run as a
+trial. It is the upstream self-host Docker Compose stack, pinned to one Nod
+commit and run by the `nod-server` unit on Podman's Docker-compatible socket.
+On this computer it is `http://127.0.0.1:4310`. On the tailnet it is
+`https://nixos.taile9f484.ts.net:4310`. Run `nod-token` for the sign-in token.
+
+- Analytics, the feedback collector and the onboarding email signup are off.
+- The safety check uses the selected model (`NOD_TRUST_MODEL=selected`).
+- The model is set with `my.services.nod.model` (url, name, keyFile). Until
+  then Nod starts with no model and one can be added in its page.
+- n8n is connected in Nod's page (Apps, n8n) with the token from n8n's
+  Settings, Instance-level MCP, at `https://nixos.taile9f484.ts.net:5678`
+  (inside Nod's container, localhost is the container).
+- The first start builds three images here; `nixctl logs nod-server` shows it.
+- Remove: `my.services.nod.enable = false`. Data stays in the Podman volumes
+  `nod_*` and in `/var/lib/nod-server` until deleted by hand.
+
 ## Spark (services/spark)
 
 Off since Dec 1, 2026 (Riley): it filled the GTX 1660 SUPER. Pi is off with it, because Pi only talks to
