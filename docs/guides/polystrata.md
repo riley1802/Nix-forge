@@ -12,8 +12,8 @@ PolyStrata is the one local model server on Minty. It serves Qwen4 (coding), Qwe
 | Unit | `polystrata.service` (user unit: use `systemctl --user`) |
 | Unit file | `~/.config/systemd/user/polystrata.service` → runs `~/polystrata/start-polystrata.sh` |
 | App | `~/polystrata/PolyStrata/terminal` (git clone at commit df2c3ff, PolyStrata 0.2.20, engine 0.1.66) |
-| Model configs | `strata-qwen4-ud-q3_k_xl.json`, `strata-flint-ud-q3_k_xl.json`, `strata-qwen36-ud-q3_k_m.json` (Qwen3.6, live since Dec 6) |
-| Models | `~/polystrata/models` (hardlinks to Flint and Qwen4 Q3), `~/polystrata/data` (Qwen3.6: `data/models/qwen36-UD-Q3_K_M/`, 17.1 GB model + 0.9 GB `mmproj-F16.gguf` image reader) |
+| Model configs | `strata-qwen4-ista-iq3xxs-q8t.json` (Qwen4, live since Dec 6; the old `strata-qwen4-ud-q3_k_xl.json.off` is kept for rollback), `strata-flint-ud-q3_k_xl.json`, `strata-qwen36-ud-q3_k_m.json` (Qwen3.6, live since Dec 6) |
+| Models | `~/models/qwen4-ista/` (live Qwen4: ISTA main file + Unsloth Q8_0 table), `~/polystrata/models` (hardlinks to Flint and the old Qwen4 Q3, kept), `~/polystrata/data` (Qwen3.6: `data/models/qwen36-UD-Q3_K_M/`, 17.1 GB model + 0.9 GB `mmproj-F16.gguf` image reader) |
 | Image reader | `~/polystrata/PolyStrata/terminal/engine-poly/strata-vision`, runs on the CPU (no GPU memory); Qwen3.6 only; picture limit 1024 tokens (about 1,000 prompt tokens per picture) |
 | Settings | `~/.config/polystrata/settings.json`; saved configs in `~/polystrata/config-backup/` |
 | Secret | `~/.config/polystrata/api-key` (mode 600) |
@@ -24,7 +24,7 @@ PolyStrata is the one local model server on Minty. It serves Qwen4 (coding), Qwe
 
   | Model name | Use | Context | Idle unload (`idle_unload_s`) |
   |---|---|---|---|
-  | `qwen4-35b-a3b-ud-q3_k_xl` | coding, developer work | 262,144 | 120 s (2 min) |
+  | `qwen4-35b-a3b-ista-iq3xxs-q8t` (old name `qwen4-35b-a3b-ud-q3_k_xl` still works as an alias) | coding, developer work | 262,144 | 120 s (2 min) |
   | `qwen3.6-35b-a3b-ud-q3_k_m` | prose: reports, emails, explanations | 131,072 (since Dec 6) | 300 s (5 min) |
   | `flint-40b-a2.5b-ud-q3_k_xl` | general, on request | 262,144 | 300 s (5 min) |
 
@@ -33,11 +33,52 @@ PolyStrata is the one local model server on Minty. It serves Qwen4 (coding), Qwe
 - Tailscale Serve publishes port 8090 on the tailnet with HTTPS. Funnel is off, so the internet can't reach it. See [Tailscale](tailscale.md).
 - The old Flint servers (`flint.service`, `unsloth-flint.service`) are off; see [Unsloth Studio and old Flint](unsloth-studio-and-flint.md).
 
+## The Qwen4 files
+Since Dec 6, 2026, Qwen4 is ISTA-DASLab's GSQ-RCO **IQ3_XXS** build with Unsloth's **Q8_0** lookup table (the n-gram "engram" table). You picked Q8_0 over Q5_1.
+
+| | |
+|---|---|
+| Main file | `~/models/qwen4-ista/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf` (15.5 GB, from Hugging Face `ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF`) |
+| Table | `~/models/qwen4-ista/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf` (21.8 GB, Unsloth `engram/Qwen4-35B-A3B-engram-Q8_0.gguf_file` from `unsloth/Qwen4-35B-A3B-GGUF`) |
+| Config | `~/polystrata/PolyStrata/terminal/strata-qwen4-ista-iq3xxs-q8t.json`, with its own expert profile in `data/packs/qwen4-ista-iq3xxs-q8t/` |
+| Start script | `~/polystrata/start-polystrata.sh`: its `--config` line points at the new config |
+| Backups | `~/polystrata/config-backup/` `strata-qwen4-ud-q3_k_xl.json.pre-ista-2026-12-06`, `start-polystrata.sh.pre-ista-2026-12-06`, `opencode.json.pre-ista-2026-12-06` |
+
+- **Why two files:** the table is the build's second file. The table read is one row per token from system RAM, so it takes no GPU memory; a bigger table needs more RAM, not more VRAM.
+- **How the table was fitted:** Unsloth's table files come numbered as their own file, so the header is stamped as "file 2 of 2" with Unsloth's `set_split.py`, then renamed next to the main file:
+
+  ```bash
+  python3 set_split.py Qwen4-35B-A3B-engram-Q8_0.gguf_file 2 2
+  mv Qwen4-35B-A3B-engram-Q8_0.gguf_file ~/models/qwen4-ista/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf
+  ```
+  Check: `ls -l ~/models/qwen4-ista/` shows both `-00001-` and `-00002-of-00002.gguf`.
+- **Old Qwen4:** Unsloth UD-Q3_K_XL with its bundled IQ4_NL table; files kept in `~/polystrata/models`, config kept as `.off`.
+
+### Roll back to the old Qwen4
+1. Task: put the old start script back. Why: it points `--config` at the old Qwen4. Check: `grep -- --config ~/polystrata/start-polystrata.sh` shows `strata-qwen4-ud-q3_k_xl.json`.
+   ```bash
+   cp ~/polystrata/config-backup/start-polystrata.sh.pre-ista-2026-12-06 ~/polystrata/start-polystrata.sh
+   ```
+2. Task: swap which config is on. Why: PolyStrata only loads configs ending in `.json`. Check: `ls ~/polystrata/PolyStrata/terminal/strata-qwen4*` shows the old one as `.json`, the new one as `.off`.
+   ```bash
+   cd ~/polystrata/PolyStrata/terminal
+   mv strata-qwen4-ud-q3_k_xl.json.off strata-qwen4-ud-q3_k_xl.json
+   mv strata-qwen4-ista-iq3xxs-q8t.json strata-qwen4-ista-iq3xxs-q8t.json.off
+   ```
+3. Task: put opencode's config back. Why: it names the new model. Check: `opencode models` lists `polystrata/qwen4-35b-a3b-ud-q3_k_xl`.
+   ```bash
+   cp ~/polystrata/config-backup/opencode.json.pre-ista-2026-12-06 ~/.config/opencode/opencode.json
+   ```
+4. Task: restart. Check: `/v1/models` lists `qwen4-35b-a3b-ud-q3_k_xl` and a short request to it returns HTTP 200.
+   ```bash
+   systemctl --user restart polystrata && opencode reload
+   ```
+
 ## Hook it up
 Any OpenAI-compatible app takes three things:
 - **Base URL:** `https://rileys-minty.taile9f484.ts.net:8090/v1`
 - **API key:** the contents of `~/.config/polystrata/api-key`, copied from Minty. Paste it into the app's key field; never commit it.
-- **Model:** `qwen4-35b-a3b-ud-q3_k_xl`, `qwen3.6-35b-a3b-ud-q3_k_m` or `flint-40b-a2.5b-ud-q3_k_xl`
+- **Model:** `qwen4-35b-a3b-ista-iq3xxs-q8t` (or the old name `qwen4-35b-a3b-ud-q3_k_xl`), `qwen3.6-35b-a3b-ud-q3_k_m` or `flint-40b-a2.5b-ud-q3_k_xl`
 - **Qwen3.6 only:** add `"chat_template_kwargs": {"enable_thinking": false}` to the request body so it answers straight away without a thinking section.
 - **Pictures (Qwen3.6 only):** send them the OpenAI way, as an `image_url` content part with a `data:image/jpeg;base64,...` URI. Qwen4 and Flint don't read pictures. In AnythingLLM pick the model `qwen3.6-35b-a3b-ud-q3_k_m` and attach the picture in the chat. If it asks for a context window, enter 131072 (Qwen3.6 runs at 128K). Each picture uses about 1,000 of those tokens.
 
@@ -56,7 +97,7 @@ On the desktop, Nod's model settings in Nix-forge are still empty (see [Nod](nod
    Check: all three models listed. A 401 means the key is wrong or missing.
 3. **Send a chat.** Why: the real use. This loads the model onto the GPU (close games first).
    ```sh
-   curl -s http://127.0.0.1:8090/v1/chat/completions -H "Authorization: Bearer $(cat ~/.config/polystrata/api-key)" -H 'Content-Type: application/json' -d '{"model":"qwen4-35b-a3b-ud-q3_k_xl","messages":[{"role":"user","content":"Say hi in five words."}]}'
+   curl -s http://127.0.0.1:8090/v1/chat/completions -H "Authorization: Bearer $(cat ~/.config/polystrata/api-key)" -H 'Content-Type: application/json' -d '{"model":"qwen4-35b-a3b-ista-iq3xxs-q8t","messages":[{"role":"user","content":"Say hi in five words."}]}'
    ```
    Check: a JSON answer with `choices`. The first request after an unload is slow while the model loads.
    For prose, swap the model for `qwen3.6-35b-a3b-ud-q3_k_m` and add `"chat_template_kwargs":{"enable_thinking":false}` after the messages.
@@ -221,3 +262,9 @@ Ran read-only on Minty on Dec 6, 2026: `status`, `is-enabled`, the journal, `/he
 
   Peak: GPU 7,756 MiB of 8,192; RAM 21,947 MiB used of 31,269.
 - **Not tested:** long chats built from many turns, several pictures in a long chat, prompts between 50K and 128K on the live config, AnythingLLM itself.
+
+### Qwen4 swapped to ISTA IQ3_XXS + Q8_0 table, Dec 6, 2026
+- Both downloads matched Hugging Face's hashes before the table was stamped.
+- After the switch: a request by the new name and one by the old name both returned HTTP 200; Qwen3.6 and Flint still answered; `opencode models` listed 3 polystrata models.
+- Qwen3.6 config (`980e8a24…`) and Flint config (`8db6a2a9…`) unchanged. New config fingerprint `cce1f164…`, start script `aad969b7…`, opencode.json `7febc14f…`. No root needed.
+- Not tested (skipped at your ask, to save usage): speed, memory, how much of the table stays in RAM, long prompts, coding quality. Qwen4 has no picture reader, same as before.
