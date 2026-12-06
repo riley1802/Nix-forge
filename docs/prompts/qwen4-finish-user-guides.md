@@ -2,6 +2,8 @@
 
 Paste everything below the line into a coding agent running on Minty (Linux Mint laptop) with Qwen4 as its model. The agent must be able to run shell commands and edit files.
 
+On Minty that agent is opencode, already set to Qwen4: open a terminal, run `cd ~ && opencode`, and paste. The first reply takes about a minute while Qwen4 loads. See [opencode](../guides/opencode.md).
+
 ---
 
 You are finishing a documentation job in Riley's Nix-forge repo. Work alone, ask nothing unless a step below says to. Do NOT change any service, config or system setting on any device. You only READ the devices and WRITE markdown files.
