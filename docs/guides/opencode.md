@@ -2,7 +2,7 @@
 
 **Device:** Minty (`rileys-minty`, user `riley`) · **Installed by hand** (not Nix) · **Last checked:** 2026-12-06
 
-opencode is a terminal (and web) coding agent. On Minty it talks to your own models on [PolyStrata](polystrata.md): **Qwen4** for coding (the default) and **Flint**. Nothing leaves your tailnet.
+opencode is a terminal (and web) coding agent. On Minty it talks to your own models on [PolyStrata](polystrata.md): **Qwen4** for coding (the default), **Qwen3.6** for prose and **Flint**. Nothing leaves your tailnet.
 
 ## At a glance
 | | |
@@ -12,7 +12,7 @@ opencode is a terminal (and web) coding agent. On Minty it talks to your own mod
 | Background server | `opencode serve --service`, http://127.0.0.1:49374, started Dec 4 by hand, **no systemd unit** |
 | Model config | `~/.config/opencode/opencode.json` (mode 600) |
 | Server password | `~/.config/opencode/service.json` (path only, never share it) |
-| Models | `polystrata/qwen4-35b-a3b-ud-q3_k_xl` (default), `polystrata/flint-40b-a2.5b-ud-q3_k_xl` |
+| Models | `polystrata/qwen4-35b-a3b-ud-q3_k_xl` (default), `polystrata/qwen3.6-35b-a3b-ud-q3_k_m` (prose), `polystrata/flint-40b-a2.5b-ud-q3_k_xl` |
 | Model server | PolyStrata, https://rileys-minty.taile9f484.ts.net:8090/v1 (tailnet only) |
 | API key | read from `~/.config/polystrata/api-key` at runtime, never written into the config |
 | Logs | `~/.local/share/opencode/log/opencode.log` |
@@ -33,6 +33,7 @@ opencode is a terminal (and web) coding agent. On Minty it talks to your own mod
       },
       "models": {
         "qwen4-35b-a3b-ud-q3_k_xl": { "name": "Qwen4 (coding)" },
+        "qwen3.6-35b-a3b-ud-q3_k_m": { "name": "Qwen3.6 (prose)" },
         "flint-40b-a2.5b-ud-q3_k_xl": { "name": "Flint" }
       }
     }
@@ -72,6 +73,14 @@ Check: the model name in the UI (or the `> build · <model>` line of `opencode r
 
 PolyStrata keeps one model in GPU memory. Switching swaps models, so the first reply after a switch waits for the load. Anything else using PolyStrata (Hermes, Cassini) also triggers swaps.
 
+## Use Qwen3.6 for writing
+- **Inside the terminal UI:** `/models`, pick **Qwen3.6 (prose)**.
+- **One-shot:**
+  ```sh
+  opencode run -m polystrata/qwen3.6-35b-a3b-ud-q3_k_m "Write a short email to my professor asking for a 2-day extension"
+  ```
+Check: the model name shows `qwen3.6-35b-a3b-ud-q3_k_m`. Qwen3.6 is a writing model, not a coding one; keep Qwen4 for code. opencode's own thinking setting for it is untested.
+
 ## Run the Qwen4 guides prompt with it
 `docs/prompts/qwen4-finish-user-guides.md` is meant for this setup:
 ```sh
@@ -100,7 +109,7 @@ Check: prints `Configuration reloaded`.
 ```sh
 ~/.opencode/bin/opencode models | grep polystrata
 ```
-Check: two lines, `polystrata/flint-40b-a2.5b-ud-q3_k_xl` and `polystrata/qwen4-35b-a3b-ud-q3_k_xl`.
+Check: three lines, `polystrata/flint-40b-a2.5b-ud-q3_k_xl`, `polystrata/qwen3.6-35b-a3b-ud-q3_k_m` and `polystrata/qwen4-35b-a3b-ud-q3_k_xl`.
 
 ```sh
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:49374/
@@ -129,3 +138,5 @@ Shows what opencode did and any errors. For the model side, see PolyStrata's log
 
 ## Tested
 On Minty on Dec 6, 2026: `opencode reload` printed "Configuration reloaded"; `opencode models` listed both polystrata models; `opencode run -m polystrata/qwen4-35b-a3b-ud-q3_k_xl "Reply with exactly one line: hello from qwen4"` printed `hello from qwen4`, exit 0, in 53 s (including loading Qwen4 from idle; GPU went 243 → 7,279 MiB). Not tested: Flint through opencode, the web app on 49374, the terminal UI, the `/models` switch.
+
+On Minty on Dec 6, 2026 (Qwen3.6 added): config backed up to `~/polystrata/config-backup/opencode.json.2026-12-06`; `opencode reload` printed "Configuration reloaded"; `opencode models | grep polystrata` showed three lines. Not tested: a chat with Qwen3.6 through opencode.
