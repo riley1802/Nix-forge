@@ -1,0 +1,148 @@
+# Nod
+
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/nod.nix` · **Last checked:** 2026-12-06
+
+Nod is n8n Labs' open-source personal agent (a research preview), self-hosted here as a trial. Its draw is that it builds, tests and fixes n8n workflows in place, and it can run on a local model when Claude usage runs out.
+
+## At a glance
+| | |
+|---|---|
+| Address | https://nixos.taile9f484.ts.net:4310 (tailnet only) |
+| Local port | 127.0.0.1:4310 |
+| Unit | `nod-server.service` (runs the whole container stack) |
+| Config | `modules/services/nod.nix`; generated env file `/var/lib/nod-server/nod.env` |
+| Data | Podman volumes named `nod_*`, and `/var/lib/nod-server` |
+| Secrets | `/var/lib/nod-server/secrets.env` (root only; sign-in token, vault key, Postgres password). Optional model key file: `my.services.nod.model.keyFile` (not set) |
+
+## How it's set up
+Sources: `modules/services/nod.nix`, `modules/network/tailscale.nix`, `modules/services/podman.nix`, `README.md` (Nod section), `agent-skills/README.md`.
+
+- Nod ships as a Docker Compose stack: the server, its own Postgres 17, a Docker API proxy, a Chromium browser, a command workspace and its firewall. This module runs that upstream compose file, pinned to Nod commit `f22e0b6a3dda` (Dec 4 2026), with `docker-compose` talking to Podman's Docker-compatible socket `/run/docker.sock`. Nod's Postgres is its own container; it is not the shared Postgres in [PostgreSQL](postgresql.md).
+- Compose project name: `nod`. A small override file swaps two tmpfs options Podman rejects (`uid=`/`gid=`) for Podman's own `U` option.
+- The first start builds Nod's three images on this PC. That takes tens of minutes and several GB of downloads. The unit counts as started at once; the page answers only after the build.
+- Nod does not test Podman, and its own `setup.sh` wants a newer Docker API than Podman reports. So the module writes Nod's `.env` itself and skips that script. Running Nod on Podman is untested upstream.
+- The server port is published on `127.0.0.1:4310` only (`NOD_BIND_ADDRESS`). Tailscale Serve gives HTTPS on 4310 of the tailnet name. `NOD_PUBLIC_URL` is `https://nixos.taile9f484.ts.net:4310`.
+- Riley's picks: usage analytics off (`NOD_ANALYTICS_ENABLED=false`), feedback collector off, onboarding email signup off. Nothing goes to n8n's PostHog.
+- Safety check ("trust check"): `NOD_TRUST_MODEL=selected`, so it uses whatever model is selected in Nod. Nothing goes to a cloud checker.
+- Memory limits: server 2g, browser 3g, workspace 2g.
+- **Model: not wired yet.** The module comment records the plan to use Qwen4 on Minty, but `my.services.nod.model.url`, `.name` and `.keyFile` are not set in `hosts/nixos/default.nix`, so they stay at their defaults (empty, empty, none). Nod starts with no model and shows the model connection as needing attention; a model can be added in Nod's own page.
+- Secrets: the first start makes the sign-in token, the vault key and the Postgres password (the same way Nod's `setup.sh` would) in `/var/lib/nod-server/secrets.env`, mode root only, and never changes them. The vault key encrypts the sign-ins Nod stores; losing that file loses them.
+- Each start rebuilds `/var/lib/nod-server/nod.env` from the settings above plus `secrets.env` (plus the model key when `keyFile` is set).
+- Needs `services/podman` and `network/tailscale` on.
+- The `agent-skills/` folder has `nod-memory-import.md` (facts about Riley in Nod's Settings, Memory, Import format). Nothing loads it automatically yet.
+
+## Hook it up
+1. **Get the sign-in token.**
+   Why: Nod's page opens only with its server token.
+   ```sh
+   nod-token
+   ```
+   It asks for your password (pkexec) and prints the token.
+   Check: a long hex string prints.
+2. **Open Nod.**
+   On a tailnet device open https://nixos.taile9f484.ts.net:4310 (or http://127.0.0.1:4310 on this PC) and paste the token.
+   Check: Nod's main page loads. If it doesn't answer yet on a first start, the images are still building (see Health and logs).
+3. **Add a model.**
+   Why: with no model set in the config, Nod can't do anything until one is added.
+   Either add an OpenAI-compatible server in Nod's own page (its model settings), or wire it in the config (see Change its settings). The address must be reachable from inside Nod's container, so use a tailnet name, not `localhost`.
+   Check: the model connection no longer shows as needing attention.
+4. **Connect n8n.**
+   Why: this is how Nod builds and fixes workflows.
+   In n8n: Settings, Instance-level MCP, copy the token. In Nod: Apps, n8n, paste the token and enter `https://nixos.taile9f484.ts.net:5678`. Inside Nod's container `localhost` is the container itself, so the tailnet address is the one that works.
+   Check: Nod lists your n8n workflows. See [n8n](n8n.md).
+5. **Import who you are (optional).**
+   In Nod: Settings, Memory, Import, and paste the contents of `agent-skills/nod-memory-import.md`.
+
+## Use it
+1. Open Nod, start a chat, and ask for what you want, for example a workflow change in n8n.
+2. Check: Nod reports what it did; open n8n and look at the workflow it touched.
+3. Menu names inside Nod are Nod's own and are not confirmed from the config beyond Apps, n8n and Settings, Memory, Import (named in the module and `agent-skills/README.md`).
+
+## Start, stop, restart
+Each asks for your password.
+```sh
+sudo systemctl restart nod-server.service
+```
+```sh
+sudo systemctl stop nod-server.service
+```
+```sh
+sudo systemctl start nod-server.service
+```
+Stopping runs `docker-compose down`: the containers and networks go, the volumes (Nod's data) stay. Stopping can take up to 3 minutes (`TimeoutStopSec=180`).
+Check:
+```sh
+systemctl is-active nod-server.service
+```
+
+## Health and logs
+```sh
+systemctl status nod-server.service --no-pager
+```
+```sh
+journalctl -u nod-server.service -b -n 80 --no-pager
+```
+```sh
+nixctl logs nod-server
+```
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:4310/
+```
+```sh
+ss -ltn 'sport = :4310'
+```
+```sh
+podman --remote --url unix:///run/podman/podman.sock ps --filter label=com.docker.compose.project=nod
+```
+- The unit runs `docker-compose up` attached, so every container's log lines (and the first image build's progress) are in the unit's journal.
+- `curl` printing a 2xx or 3xx code means the server answers. `000` means nothing listens yet (still building, or crashed).
+- The `podman ps` line lists the stack's containers (your user is in the `podman` group, which can use the root Podman socket). If the filter shows nothing, drop the `--filter` part and look for names starting with `nod`.
+- On failure the unit restarts itself after 60 seconds.
+
+## Turn it on or off for good
+The full deploy flow (staging, check, promote, Comin) is in [GitOps and deploys](gitops-and-deploys.md); `nixctl` is in [nixctl](nixctl.md).
+
+Line in `hosts/nixos/default.nix`:
+```
+my.services.nod.enable = true; # Nod: n8n Labs' personal agent, HTTPS on :4310 through Tailscale Serve, analytics off
+```
+1. ```sh
+   cd /etc/nixos && git switch staging && git pull
+   ```
+2. Set it to `false` (or `true`), or `nixctl disable services/nod` / `nixctl enable services/nod`.
+3. ```sh
+   git commit -am "nod: turn off" && git push
+   ```
+   Check: GitHub, Actions, `check` goes green.
+4. Within about 60 s Comin switches. Check: `systemctl is-active nod-server.service`.
+
+## Change its settings
+Options in `hosts/nixos/default.nix` (none set today except `enable`):
+```
+my.services.nod.port = 4310;
+my.services.nod.model.url = "https://SERVER:PORT/v1";   # OpenAI-compatible server, reachable from the container
+my.services.nod.model.name = "MODEL-ID";                # empty: Nod picks from the server's list
+my.services.nod.model.keyFile = config.age.secrets.NAME.path;  # an agenix secret with the API key
+```
+The module's own example URL is `http://rileys-minty.taile9f484.ts.net:8080/v1`; use the real address of the model server you want. Setting `model.url` makes the module write `LLM_PROVIDER=compatible` and `OPENAI_COMPATIBLE_BASE_URL`. Other settings (analytics, memory limits) are in the `settings` block in `modules/services/nod.nix`. Flow: edit on `staging`, commit, push, wait for the check and Comin. The new env file is written at the next start; check with `systemctl is-active nod-server.service`, then look at the model status in Nod's page.
+
+Updating Nod: change `rev` (and its `hash`) in the module. A new commit gets new image tags, so the next start builds fresh images (tens of minutes again).
+
+## Troubleshooting
+| Symptom | Cause | Check | Fix |
+|---|---|---|---|
+| Page doesn't answer right after enabling or an update | Images still building | `journalctl -u nod-server.service -b -n 80 --no-pager` | Wait for the build to finish |
+| Unit keeps restarting | A container fails under Podman | `nixctl logs nod-server` | Read the first error; Podman-specific option errors (like `unknown mount option`) need a change in the compose override in the module |
+| `nod-server` won't start at all | Podman socket down | `systemctl is-active podman.socket` | `sudo systemctl start podman.socket`; see [Portainer and Podman](portainer-and-podman.md) |
+| Token rejected | Wrong or old token copied | `nod-token` | Paste the token it prints now |
+| Model shows "needs attention" | No model set, or the server unreachable from the container | `grep -n model /etc/nixos/hosts/nixos/default.nix` | Add the model in Nod's page or set `my.services.nod.model.url` |
+| n8n app can't connect | Used `localhost` or the n8n token expired | none | Use `https://nixos.taile9f484.ts.net:5678` and a fresh token from n8n's Instance-level MCP page |
+
+## Remove it
+1. Set `my.services.nod.enable = false` and deploy. The stack stops, containers and networks go, the Tailscale route on 4310 goes.
+2. What stays: the Podman volumes `nod_*` (Nod's Postgres and other data), the built images, and `/var/lib/nod-server` (including `secrets.env`). Nothing deletes them.
+3. To get it back: set it to `true` again. It reuses the same volumes and secrets.
+4. To wipe it for good (root, cannot be undone): remove the `nod_*` volumes with Podman (`sudo podman volume ls`, then `sudo podman volume rm NAME`) and delete `/var/lib/nod-server`. Losing `secrets.env` loses every sign-in Nod stored.
+
+## Tested
+Not test-run. Riley asked on Dec 6, 2026 to skip running each command, so the commands above come from the config and haven't been run on the desktop yet. The read-only ones (status, logs, health checks) are safe to try first.
