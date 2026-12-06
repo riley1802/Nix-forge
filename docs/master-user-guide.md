@@ -636,13 +636,14 @@ opencode is a terminal and web coding agent, hooked to your own models on PolySt
 - **Full guide:** [guides/opencode.md](guides/opencode.md)
 
 ### PolyStrata
-PolyStrata is the one local model server on Minty: Qwen4 (coding), Qwen3.6 (prose) and Flint, one loaded at a time.
+PolyStrata is the one local model server on Minty: Qwen4 (coding), Qwen3.6 (prose, also reads pictures) and Flint, one loaded at a time.
 
 - **Where:** Minty (`rileys-minty`, user `riley`); https://rileys-minty.taile9f484.ts.net:8090 (tailnet only, through Tailscale Serve)
 - **Unit:** `polystrata.service` (user unit: use `systemctl --user`)
 - **Restart:** `systemctl --user restart polystrata`
 - **Health:** `systemctl --user status polystrata --no-pager`
 - **Key file:** `~/.config/polystrata/api-key` (mode 600)
+- **Pictures:** Qwen3.6 only, sent as an OpenAI `image_url` part (base64); reader on the CPU, no GPU memory
 - **Full guide:** [guides/polystrata.md](guides/polystrata.md)
 
 ### Strata Terminal
