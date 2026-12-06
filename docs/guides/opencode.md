@@ -12,7 +12,7 @@ opencode is a terminal (and web) coding agent. On Minty it talks to your own mod
 | Background server | `opencode serve --service`, http://127.0.0.1:49374, started Dec 4 by hand, **no systemd unit** |
 | Model config | `~/.config/opencode/opencode.json` (mode 600) |
 | Server password | `~/.config/opencode/service.json` (path only, never share it) |
-| Models | `polystrata/qwen4-35b-a3b-ud-q3_k_xl` (default), `polystrata/qwen3.6-35b-a3b-ud-q3_k_m` (prose), `polystrata/flint-40b-a2.5b-ud-q3_k_xl` |
+| Models | `polystrata/qwen4-35b-a3b-ista-iq3xxs-q8t` (default; the old name `qwen4-35b-a3b-ud-q3_k_xl` still works), `polystrata/qwen3.6-35b-a3b-ud-q3_k_m` (prose), `polystrata/flint-40b-a2.5b-ud-q3_k_xl` |
 | Model server | PolyStrata, https://rileys-minty.taile9f484.ts.net:8090/v1 (tailnet only) |
 | API key | read from `~/.config/polystrata/api-key` at runtime, never written into the config |
 | Logs | `~/.local/share/opencode/log/opencode.log` |
@@ -32,13 +32,13 @@ opencode is a terminal (and web) coding agent. On Minty it talks to your own mod
         "apiKey": "{file:~/.config/polystrata/api-key}"
       },
       "models": {
-        "qwen4-35b-a3b-ud-q3_k_xl": { "name": "Qwen4 (coding)" },
+        "qwen4-35b-a3b-ista-iq3xxs-q8t": { "name": "Qwen4 (coding)" },
         "qwen3.6-35b-a3b-ud-q3_k_m": { "name": "Qwen3.6 (prose)" },
         "flint-40b-a2.5b-ud-q3_k_xl": { "name": "Flint" }
       }
     }
   },
-  "model": "polystrata/qwen4-35b-a3b-ud-q3_k_xl"
+  "model": "polystrata/qwen4-35b-a3b-ista-iq3xxs-q8t"
 }
 ```
 
@@ -50,7 +50,7 @@ opencode is a terminal (and web) coding agent. On Minty it talks to your own mod
 ## Use it
 1. **Open a project.** `cd` into the folder you want it to work in, then run `opencode`.
    Why: opencode reads and edits files in the folder you start it from.
-   Check: the bottom bar shows `qwen4-35b-a3b-ud-q3_k_xl`.
+   Check: the bottom bar shows `qwen4-35b-a3b-ista-iq3xxs-q8t`.
 2. **Ask it something.** Type your request and press Enter.
    Why: the first message of a session is slow. If the model is unloaded, PolyStrata loads it (about 15 s), then Qwen4 reads opencode's big system prompt (up to about 30 s).
    Check: a reply appears; later messages are much faster.
@@ -109,7 +109,7 @@ Check: prints `Configuration reloaded`.
 ```sh
 ~/.opencode/bin/opencode models | grep polystrata
 ```
-Check: three lines, `polystrata/flint-40b-a2.5b-ud-q3_k_xl`, `polystrata/qwen3.6-35b-a3b-ud-q3_k_m` and `polystrata/qwen4-35b-a3b-ud-q3_k_xl`.
+Check: three lines, `polystrata/flint-40b-a2.5b-ud-q3_k_xl`, `polystrata/qwen3.6-35b-a3b-ud-q3_k_m` and `polystrata/qwen4-35b-a3b-ista-iq3xxs-q8t`.
 
 ```sh
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:49374/
