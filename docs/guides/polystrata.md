@@ -14,7 +14,7 @@ PolyStrata is the one local model server on Minty. It serves Qwen4 (coding), Qwe
 | App | `~/polystrata/PolyStrata/terminal` (git clone at commit df2c3ff, PolyStrata 0.2.20, engine 0.1.66) |
 | Model configs | `strata-qwen4-ud-q3_k_xl.json`, `strata-flint-ud-q3_k_xl.json`, `strata-qwen36-ud-q3_k_m.json` (Qwen3.6, live since Dec 6) |
 | Models | `~/polystrata/models` (hardlinks to Flint and Qwen4 Q3), `~/polystrata/data` (Qwen3.6: `data/models/qwen36-UD-Q3_K_M/`, 17.1 GB model + 0.9 GB `mmproj-F16.gguf` image reader) |
-| Image reader | `~/polystrata/PolyStrata/terminal/engine-poly/strata-vision`, runs on the CPU (no GPU memory); Qwen3.6 only |
+| Image reader | `~/polystrata/PolyStrata/terminal/engine-poly/strata-vision`, runs on the CPU (no GPU memory); Qwen3.6 only; picture limit 1024 tokens (about 1,000 prompt tokens per picture) |
 | Settings | `~/.config/polystrata/settings.json`; saved configs in `~/polystrata/config-backup/` |
 | Secret | `~/.config/polystrata/api-key` (mode 600) |
 
@@ -121,7 +121,7 @@ User units run only while you're logged in unless linger is on (`loginctl show-u
 | Out of GPU memory | A game or other app on the GPU | `nvidia-smi` | Close it, then retry |
 | Can't reach the tailnet address | Tailscale or Serve | `tailscale serve status` | See [Tailscale](tailscale.md) |
 | Qwen3.6 ignores a picture or errors on one | Image reader missing or config lost its `vision` block | `grep -A8 '"vision"' ~/polystrata/PolyStrata/terminal/strata-qwen36-ud-q3_k_m.json` | Restore `~/polystrata/config-backup/` copy or re-run setup (see Qwen3.6 pictures below) |
-| Small text in a picture not read | A picture becomes at most 300 tokens on the CPU reader | the `max_tokens` line in the `vision` block | Crop the picture, or raise `--vision-tokens` with setup (slower) |
+| Small text in a picture misread | A picture becomes at most 1024 tokens on the CPU reader; text under about 9 px can still come out wrong | the `max_tokens` line in the `vision` block | Crop to the text, or raise `max_tokens` to 2048 (nearly all 7 px text right, about 44 s a picture) and restart |
 | Service keeps restarting | Crash, often memory | `journalctl --user -u polystrata -n 100` | Free RAM, check the config you last changed |
 
 The PolyStrata UI AppImage (not this server) ran at about 5 FPS on Minty on Dec 5; that's a separate app problem.
@@ -154,7 +154,8 @@ Ran read-only on Minty on Dec 6, 2026: `status`, `is-enabled`, the journal, `/he
   ```json
   "vision": {"exe": ".../engine-poly/strata-vision", "mmproj": ".../qwen36-UD-Q3_K_M/mmproj-F16.gguf", "model": ".../Qwen3.6-35B-A3B-UD-Q3_K_M.gguf", "gpu": false, "max_tokens": 300, "threads": 8}
   ```
-- **Why the CPU reader:** setup's default for cards under 15.5 GB. It uses no GPU memory, so context and writing speed stay as they were; a picture takes a few seconds. `--vision gpu` would put it on the card for about 1.6 GB of VRAM.
+  `max_tokens` is now 1024 (see "Picture limit raised to 1024" below).
+- **Why the CPU reader:** setup's default for cards under 15.5 GB. It uses no GPU memory, so context and writing speed stay as they were. A picture adds a few seconds at 300 and more at 1024 (whole picture requests took 20 to 25 s on Dec 6). `--vision gpu` would put it on the card for about 1.6 GB of VRAM.
 - **Backups:** `~/polystrata/config-backup/strata-qwen36-ud-q3_k_m.json.pre-vision-2026-12-06` (and setup's own `strata-qwen36-ud-q3_k_m.json.bak`). Fingerprints before and after: `~/polystrata/vision-before.sha256`, `~/polystrata/vision-after.sha256`; only the Qwen3.6 config changed.
 - **Turn pictures off again:** copy the `.pre-vision` backup over `strata-qwen36-ud-q3_k_m.json`, then `systemctl --user restart polystrata`. Check: a picture request gets no description.
 - **Tested on Minty, Dec 6** (photo `/usr/share/backgrounds/linuxmint-wallpapers/jvasek_xmas_bokeh.jpg`, 3840x2160, sent as a base64 `image_url`):
@@ -167,4 +168,30 @@ Ran read-only on Minty on Dec 6, 2026: `status`, `is-enabled`, the journal, `/he
   | Qwen4 / Flint | 200 / 200 | 19.2 / 19.0 | 45.6 / 49.8 | Correct answers, unchanged |
 
   Peak during the picture request: GPU 7,354 MiB of 8,192; system RAM 22,279 MiB used of 31,269 (10,249 before); PolyStrata's programs about 13.1 GB.
-- **Not tested:** the curl in "Send a picture" above (its JSON was checked; the Minty test sent the same body from Python), AnythingLLM on the phone itself, pictures larger than 4K, PNG screenshots, small text in pictures, several pictures in one message, whether idle unload still frees the GPU with the reader on.
+- **Not tested:** the curl in "Send a picture" above (its JSON was checked; the Minty test sent the same body from Python), AnythingLLM on the phone itself, pictures larger than 4K, a real phone screenshot, several pictures in one message, whether idle unload still frees the GPU with the reader on.
+
+### Picture limit raised to 1024, Dec 6, 2026
+- **What changed:** in `strata-qwen36-ud-q3_k_m.json`, the `vision` block's `"max_tokens": 300` became `"max_tokens": 1024` (one line; reader still on the CPU, `"gpu": false`), then `systemctl --user restart polystrata`. You picked it after the comparison below. `max_tokens` is a pixel budget: each token covers 32x32 pixels, so a larger picture is shrunk to fit.
+- **Backup:** `~/polystrata/config-backup/strata-qwen36-ud-q3_k_m.json.pre-1024-2026-12-06` (the 300 version). New config sha256: `19e02b5812950322785f1b9d9e24057cc587a79bc0569c81833cdd670dc3f71c`. Qwen4, Flint, the engines and `start-polystrata.sh` unchanged.
+- **Undo:** copy that backup over `strata-qwen36-ud-q3_k_m.json`, then `systemctl --user restart polystrata`. Check: `grep max_tokens ~/polystrata/PolyStrata/terminal/strata-qwen36-ud-q3_k_m.json` shows 300.
+- **Cost:** every picture is now about 1,000 prompt tokens instead of about 300, so a 32K chat holds about 30 pictures.
+- **Comparison, Dec 6** (made-up 1920x1080 settings page with lines at 11, 9 and 7 px; one run each; times include loading the model, so they're rough; a line is right only if exact):
+
+  | Limit | Seconds | Prompt tokens | 11 px | 9 px | 7 px |
+  |---|---|---|---|---|---|
+  | 300, CPU (old) | 19.4 | 304 | 9/14, made up a key | 3/16, made up lines | 0/15 |
+  | 768, CPU | 16.9 | 748 | 14/14 | 14/16 | 7/15, mostly made up |
+  | **1024, CPU (now)** | 24.6 | 1,036 | 13/14 | 15/16 | 12/15 |
+  | 2048, CPU | 44.1 | 2,068 | 14/14 | 16/16 | 14/15 |
+  | 1024, GPU reader | 15.9 | 1,036 | 14/14 | 16/16 | 12/15 |
+
+  RAM stayed about 21 GB of 30 and the GPU peaked about 7.6 GB of 8 at every limit. Not measured: whether the GPU reader slows Qwen3.6's answers.
+- **Tested live after the change, Dec 6:** `/v1/models` listed all 3 models about 4 s after the restart.
+
+  | Test | HTTP | Seconds | Prompt tokens | Result |
+  |---|---|---|---|---|
+  | Fine-print page, thinking off | 200 | 25.0 (includes loading the model) | 1,036 | 11 px 13/14 (read KQ7 as KO7), 9 px 16/16, 7 px 12/15 |
+  | Christmas-lights photo, no settings (as AnythingLLM sends) | 200 | 19.9 | 1,023 | Golden lights on the right, purple blur on the left: matches |
+  | Text only | 200 | 3.8 | 21 | Correct answer |
+
+  Peak: GPU 7,742 MiB of 8,192; RAM 21,309 MiB used of 31,269.
