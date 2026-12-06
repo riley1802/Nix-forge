@@ -6,6 +6,9 @@ ntfy, n8n, Immich, Uptime Kuma, and a torrent media stack.
 qBittorrent and Prowlarr lookups use a Private Internet Access WireGuard tunnel. The
 rest of the desktop stays on the home network.
 
+How to use, restart and check every service on the desktop, Minty, the Pi and the
+phone: [docs/master-user-guide.md](docs/master-user-guide.md).
+
 ## Repository layout
 
 ```nix
@@ -54,6 +57,7 @@ AGENTS.md                         short nixctl loader for agents
 nix-agent.md                      machine rules for agents
 modules/default.nix               auto-imports every .nix file under modules/
 agent.md                          Cursor pointer to the agent docs
+docs/master-user-guide.md         one section per service, links to docs/guides/
 secrets/                          agenix recipients and encrypted files
 pia/                              public PIA certificate and server list
 ```

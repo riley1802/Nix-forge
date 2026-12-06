@@ -1,0 +1,694 @@
+# Master user guide
+
+One short section for everything running on Riley's devices: what it is, where it lives, how to restart it, how to check it, and where its key file is. Each section links to a full guide in [guides/](guides/) with setup, use, settings, troubleshooting and removal for this exact setup.
+
+**Rule:** anything added to any device gets a section here and a full guide, written with the change.
+
+**Commands:** written from the config and the devices on Dec 6, 2026. Desktop commands haven't been test-run. Minty and Pi commands marked as run in each guide's Tested section ran read-only. Read-only checks (status, logs, health) are safe to try first.
+
+## Devices
+| Device | Name | Addresses | User |
+|---|---|---|---|
+| Desktop (NixOS) | `nixos` | tailnet 100.84.132.3, `nixos.taile9f484.ts.net` | `rileyt` |
+| Minty (Linux Mint laptop) | `rileys-minty` | tailnet 100.117.150.108, `rileys-minty.taile9f484.ts.net` | `riley` |
+| Raspberry Pi | `raspberrypi` | LAN 192.168.50.112, tailnet 100.96.188.54 | `rileyt` |
+| Phone (Galaxy Z Fold7) | `rileys-z-fold7` | tailnet | |
+
+Desktop services change through Nix-forge (see [GitOps and deploys](guides/gitops-and-deploys.md) and [nixctl](guides/nixctl.md)). Minty and Pi services were installed by hand.
+
+Plain-HTTP `*.ts.net` names fail in Chrome. Use `https://` where a guide shows it, or the tailnet IP.
+
+## Across devices
+
+### Claude Code Remote Control
+An always-on `claude remote-control` server on the desktop, so Riley's Claude chats can open Claude Code sessions here at any time to read, edit, run and debug things.
+
+- **Where:** NixOS desktop (`nixos`), Minty
+- **Unit:** `claude-remote-control.service` (a user unit: use `systemctl --user`)
+- **Restart:** `systemctl --user restart claude-remote-control`
+- **Health:** `systemctl --user status claude-remote-control`
+- **Key file:** `~/.claude/.credentials.json` (the Claude sign-in, made by `claude` itself; never in the repo)
+- **Full guide:** [guides/claude-remote-control.md](guides/claude-remote-control.md)
+
+### KDE Connect
+KDE Connect links the phone and the desktop: notifications, texts (SMS), clipboard sharing, file sending and media controls.
+
+- **Where:** NixOS desktop (`nixos`), Minty, Raspberry Pi, Phone (Z Fold 7)
+- **Unit:** none set by this repo (the daemon `kdeconnectd` starts with the desktop session)
+- **Restart:** `kquitapp6 kdeconnectd` then `kdeconnectd &` (desktop), log out and back in (Minty)
+- **Health:** `kdeconnect-cli -l`
+- **Key file:** none in the repo (pairing keys are made by KDE Connect)
+- **Full guide:** [guides/kde-connect.md](guides/kde-connect.md)
+
+### RustDesk
+RustDesk is remote desktop: from the phone (Android RustDesk app) you see and control the desktop's screen.
+
+- **Where:** NixOS desktop (`nixos`), Minty; `100.84.132.3` (desktop's tailnet IP), direct-access port 21118 (tailnet only)
+- **Unit:** `rustdesk-direct-access-seed.service` (one-time settings); the host itself starts from `/etc/xdg/autostart/rustdesk.desktop` at Plasma login
+- **Restart:** quit and reopen RustDesk (desktop), `sudo systemctl restart rustdesk` (Minty)
+- **Health:** `pgrep -af rustdesk` (desktop), `systemctl status rustdesk --no-pager` (Minty)
+- **Key file:** none in the repo (the RustDesk password is set in the app and not confirmed from the config)
+- **Full guide:** [guides/rustdesk.md](guides/rustdesk.md)
+
+### SSH
+SSH gives a terminal on one machine from another.
+
+- **Where:** NixOS desktop (`nixos`), Minty, Raspberry Pi; `ssh rileyt@nixos` or `ssh rileyt@nixos.taile9f484.ts.net` (tailnet only)
+- **Unit:** `sshd.service`
+- **Restart:** `sudo systemctl restart sshd` (desktop), `sudo systemctl restart ssh` (Minty, Pi)
+- **Health:** `systemctl status sshd` (desktop), `systemctl status ssh` (Minty, Pi)
+- **Key file:** private keys under `/home/rileyt/.ssh/` (never in the repo)
+- **Full guide:** [guides/ssh.md](guides/ssh.md)
+
+### Tailscale
+Tailscale is the private network (the "tailnet", `taile9f484.ts.net`) that joins Riley's devices wherever they are.
+
+- **Where:** NixOS desktop (`nixos`), Minty, Raspberry Pi, Phone (Z Fold 7); `nixos.taile9f484.ts.net` (tailnet IP 100.84.132.3); service pages at `https://nixos.taile9f484.ts.net:PORT` (tailnet only)
+- **Unit:** `tailscaled.service`, `tailscale-serve.service`, `tailscale-funnel.service`
+- **Restart:** `sudo systemctl restart tailscaled`
+- **Health:** `tailscale status`
+- **Key file:** none in the repo (manual login, no auth key)
+- **Full guide:** [guides/tailscale.md](guides/tailscale.md)
+
+
+## Desktop
+
+### Android app testing
+A full Android testing kit on the desktop: one Android SDK, a test emulator (`cassini-test`), Android Studio, Maestro, mobile-mcp and scrcpy.
+
+- **Where:** NixOS desktop (`nixos`)
+- **Unit:** none (commands you run: `android-emu`, `android-agents-setup`)
+- **Restart:** `android-emu start`
+- **Health:** `android-emu status`
+- **Key file:** none
+- **Full guide:** [guides/android-testing.md](guides/android-testing.md)
+
+### AV1 trial
+A one-time test Riley asked for on Dec 3 2026: it encodes one whole movie to AV1 on the CPU, measures time, size, quality and decode speed, and puts the copy next to the original in Jellyfin so both can be played back to back.
+
+- **Where:** NixOS desktop (`nixos`)
+- **Unit:** `av1-trial-1.service` (the encode, run id `1`); `av1-trial-qsv.service` + `av1-trial-qsv.timer` (QuickSync check)
+- **Restart:** `sudo systemctl stop av1-trial-1.service`
+- **Health:** `systemctl list-units --all --no-pager 'av1-trial-*'`
+- **Key file:** none
+- **Full guide:** [guides/av1-trial.md](guides/av1-trial.md)
+
+### Backup
+A nightly copy of the desktop's important data to Google Drive, made with restic (the backup program) through rclone (the Google Drive connector).
+
+- **Where:** NixOS desktop (`nixos`)
+- **Unit:** `restic-backups-desktop.service` and `restic-backups-desktop.timer` (05:00 nightly), `backup-alert.service` (on failure)
+- **Restart:** `sudo systemctl start --no-block restic-backups-desktop.service`
+- **Health:** `systemctl list-timers restic-backups-desktop.timer --no-pager`
+- **Key file:** `secrets/restic-password.age` (exists), `secrets/rclone-drive.age` (**missing**); `/run/agenix/ntfy-passwords` for the alert
+- **Full guide:** [guides/backup.md](guides/backup.md)
+
+### Bazarr
+Bazarr finds and downloads subtitles for the shows in Sonarr and the movies in Radarr, and saves them next to the video files so Jellyfin shows them.
+
+- **Where:** NixOS desktop (`nixos`); http://nixos.taile9f484.ts.net:6767 (tailnet only)
+- **Unit:** `bazarr.service`
+- **Restart:** `sudo systemctl restart bazarr.service`
+- **Health:** `systemctl status bazarr.service --no-pager`
+- **Key file:** none in the repo; subtitle-site logins and the Sonarr/Radarr API keys live in Bazarr's settings
+- **Full guide:** [guides/bazarr.md](guides/bazarr.md)
+
+### Cassini release and signing
+Two modules that keep the Cassini app's signing key on this desktop and sign its releases here.
+
+- **Where:** NixOS desktop (`nixos`)
+- **Unit:** `cassini-signing-key-check.service` (key check), `github-runner-cassini.service` (the runner), `github-runner-cassini-token.path` (starts the runner when the token appears)
+- **Restart:** `sudo systemctl restart github-runner-cassini.service`
+- **Health:** `systemctl status cassini-signing-key-check.service --no-pager`
+- **Key file:** `secrets/cassini-keystore.age` -> `/run/agenix/cassini-keystore`; `secrets/cassini-keystore-password.age` -> `/run/agenix/cassini-keystore-password`; runner token `/var/lib/github-runner-auth/cassini-token`
+- **Full guide:** [guides/cassini-release-and-signing.md](guides/cassini-release-and-signing.md)
+
+### Cleanuparr
+Cleanuparr watches the download queues of Sonarr, Radarr, Lidarr and qBittorrent and removes downloads that are stalled, failed or blocked, so a replacement can be grabbed.
+
+- **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:11011 (tailnet only, through Tailscale Serve)
+- **Unit:** `cleanuparr.service`
+- **Restart:** `sudo systemctl restart cleanuparr.service`
+- **Health:** `systemctl status cleanuparr.service --no-pager`
+- **Key file:** none in the repo; its login and the API keys it stores are in `/var/lib/cleanuparr`
+- **Full guide:** [guides/cleanuparr.md](guides/cleanuparr.md)
+
+### Disks and mounts
+This module mounts the desktop's three extra disks: the vault SSD at `/vault`, the Samsung NVMe at `/data`, and the 4 TB USB game drive at `/mnt/game-drive`.
+
+- **Where:** NixOS desktop (`nixos`)
+- **Unit:** `vault.mount`, `data.mount`, `mnt-game\x2ddrive.mount`; media view `vault-media.service`, `media-directories.service`, retry timer `media-stack-boot.timer`
+- **Restart:** `sudo systemctl start 'mnt-game\x2ddrive.mount'`
+- **Health:** `systemctl status 'mnt-game\x2ddrive.mount' --no-pager`
+- **Key file:** none
+- **Full guide:** [guides/disks.md](guides/disks.md)
+
+### DNS proxy (dnsproxy)
+dnsproxy is the desktop's own DNS resolver: every program asks it to turn a name like `github.com` into an address, and it sends that question out encrypted (DNS over TLS to Cloudflare).
+
+- **Where:** NixOS desktop (`nixos`)
+- **Unit:** `dnsproxy.service`
+- **Restart:** `sudo systemctl restart dnsproxy`
+- **Health:** `systemctl status dnsproxy`
+- **Key file:** none
+- **Full guide:** [guides/dnsproxy.md](guides/dnsproxy.md)
+
+### Firewall
+The NixOS firewall decides which network ports other devices may reach on the desktop.
+
+- **Where:** NixOS desktop (`nixos`)
+- **Unit:** `firewall.service`
+- **Restart:** `sudo systemctl restart firewall`
+- **Health:** `systemctl status firewall`
+- **Key file:** none
+- **Full guide:** [guides/firewall.md](guides/firewall.md)
+
+### Fluent Bit
+Fluent Bit reads the systemd journal (every service's log, Podman containers included) and sends each line to [Loki](guides/loki.md), so you can search logs in [Grafana](guides/grafana.md).
+
+- **Where:** NixOS desktop (`nixos`)
+- **Unit:** `fluent-bit.service`
+- **Restart:** `sudo systemctl restart fluent-bit.service`
+- **Health:** `systemctl status fluent-bit.service --no-pager`
+- **Key file:** none
+- **Full guide:** [guides/fluent-bit.md](guides/fluent-bit.md)
+
+### Fluid Speech Pro (speech-to-text for files)
+**Status: OFF.** It is in the config but switched off until you pick its GPU and VRAM cap. Fluid Speech Pro is the more accurate speech-to-text model, meant for transcribing files on demand; [Nemotron Speech](guides/nemotron-speech.md) is the live one.
+
+- **Where:** NixOS desktop (`nixos`)
+- **Unit:** `fluid-speech.service` (does not exist while off)
+- **Restart:** `sudo systemctl restart fluid-speech.service`
+- **Health:** `systemctl is-active fluid-speech.service`
+- **Key file:** none
+- **Full guide:** [guides/fluid-speech.md](guides/fluid-speech.md)
+
+### FreshRSS
+FreshRSS is one feed reader for news, blogs, YouTube channels and subreddits, read in the browser or in a phone app that speaks the Google Reader API.
+
+- **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:8095 (tailnet only)
+- **Unit:** `phpfpm-freshrss.service` (the app), `nginx.service` (the web server), `freshrss-updater.timer` (feed refresh), `freshrss-config.service` (setup at start), `freshrss-feeds.service` (one-time starter import)
+- **Restart:** `sudo systemctl restart phpfpm-freshrss.service`
+- **Health:** `systemctl status phpfpm-freshrss.service --no-pager`
+- **Key file:** none in this repo. The API password is set by you in the web page
+- **Full guide:** [guides/freshrss.md](guides/freshrss.md)
+
+### GitHub runners
+Three self-hosted GitHub Actions runners live on the desktop.
+
+- **Where:** NixOS desktop (`nixos`)
+- **Unit:** `github-runner-nix-forge.service`, `github-runner-cassini.service` (+ `github-runner-cassini-token.path`), `github-runner-ledger-rush.service` (+ `github-runner-ledger-rush-token.path`)
+- **Restart:** `sudo systemctl restart github-runner-nix-forge.service`
+- **Health:** `systemctl status github-runner-nix-forge.service --no-pager`
+- **Key file:** `/var/lib/github-runner-auth/token`, `/var/lib/github-runner-auth/cassini-token`, `/var/lib/github-runner-auth/ledger-rush-token` (root-only, made by hand, not in git)
+- **Full guide:** [guides/github-runners.md](guides/github-runners.md)
+
+### GitOps and deploys
+This is how a change to the config reaches the desktop: you push to the `staging` branch, a check builds it on the desktop's own runner, a green check moves `main`, and Comin on the desktop switches to `main` within about a minute.
+
+- **Where:** NixOS desktop (`nixos`); https://github.com/riley1802/Nix-forge (Actions tab and commit statuses)
+- **Unit:** `comin.service`, `deploy-report@<commit>.service`, `github-runner-nix-forge.service`
+- **Restart:** `sudo systemctl stop comin.service`
+- **Health:** `systemctl status comin.service --no-pager`
+- **Key file:** `secrets/github-deploy-status.age` (decrypted to `/run/agenix/github-deploy-status`, root-only); `/run/agenix/ntfy-passwords` for the failure push
+- **Full guide:** [guides/gitops-and-deploys.md](guides/gitops-and-deploys.md)
+
+### Grafana
+Grafana is the web page that draws graphs of the desktop's stats (from [Prometheus](guides/prometheus.md)) and lets you search its logs (from [Loki](guides/loki.md)).
+
+- **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:3000 (tailnet only)
+- **Unit:** `grafana.service`
+- **Restart:** `sudo systemctl restart grafana.service`
+- **Health:** `systemctl status grafana.service --no-pager`
+- **Key file:** `secrets/grafana-secret-key.age`, decrypted to the agenix path for `grafana-secret-key` (owner `grafana`, mode `0400`)
+- **Full guide:** [guides/grafana.md](guides/grafana.md)
+
+### homelab-ask-bot (Discord DM helper)
+A small Discord bot that lets you DM questions to your homelab.
+
+- **Where:** NixOS desktop (`nixos`)
+- **Unit:** `homelab-ask-bot.service`
+- **Restart:** `sudo systemctl restart homelab-ask-bot.service`
+- **Health:** `systemctl status homelab-ask-bot.service --no-pager`
+- **Key file:** `~/.config/homelab-ask-bot/discord-token`, `~/.config/homelab-ask-bot/allowed-user-id`, `~/.config/homelab-ask-bot/ask-key` (not in git, mode 600)
+- **Full guide:** [guides/homelab-ask-bot.md](guides/homelab-ask-bot.md)
+
+### Immich
+Immich is the self-hosted photo and video backup and gallery.
+
+- **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:2283 (tailnet only)
+- **Unit:** `immich-server.service`, plus `immich-machine-learning.service`, `redis-immich.service`, `immich-media-directory.service`, and the shared `postgresql.service`
+- **Restart:** `sudo systemctl restart immich-server.service`
+- **Health:** `systemctl status immich-server.service --no-pager`
+- **Key file:** none in this repo
+- **Full guide:** [guides/immich.md](guides/immich.md)
+
+### Cassini hub (jarvis-hub)
+The Cassini hub is the one service the Cassini app on your phone talks to.
+
+- **Where:** NixOS desktop (`nixos`); `https://nixos.taile9f484.ts.net:8443` (tailnet only). The app's live connection is `wss://nixos.taile9f484.ts.net:8443/v1/ws`
+- **Unit:** `jarvis-hub.service`, `cassini-assetlinks.service`; helpers `tailscale-serve.service`, `tailscale-funnel.service`
+- **Restart:** `sudo systemctl restart jarvis-hub.service`
+- **Health:** `systemctl status jarvis-hub.service --no-pager`
+- **Key file:** None in use now. `flintKeyFile` (Flint's API key, an agenix secret) is not set
+- **Full guide:** [guides/jarvis-hub.md](guides/jarvis-hub.md)
+
+### Jarvis's voice (Chatterbox TTS)
+Text-to-speech for Jarvis: Chatterbox Turbo on the GTX 1660 SUPER, with an OpenAI-style speech API.
+
+- **Where:** NixOS desktop (`nixos`)
+- **Unit:** `jarvis-voice.service`
+- **Restart:** `sudo systemctl restart jarvis-voice.service`
+- **Health:** `curl -s http://127.0.0.1:8092/health`
+- **Key file:** none (no API key yet)
+- **Full guide:** [guides/jarvis-voice.md](guides/jarvis-voice.md)
+
+### Jellyfin
+Jellyfin is the home media server: it plays the TV shows, movies and music that Sonarr, Radarr and Lidarr put in the library.
+
+- **Where:** NixOS desktop (`nixos`); http://nixos.taile9f484.ts.net:8096 (tailnet), http://192.168.50.101:8096 (home Wi-Fi)
+- **Unit:** `jellyfin.service`
+- **Restart:** `sudo systemctl restart jellyfin.service`
+- **Health:** `systemctl status jellyfin.service --no-pager`
+- **Key file:** none in the repo; the admin login lives in Jellyfin's own database
+- **Full guide:** [guides/jellyfin.md](guides/jellyfin.md)
+
+### Journal gateway (desktop)
+`systemd-journal-gatewayd` is a small read-only web page that hands out the desktop's log lines (the systemd journal) over HTTP.
+
+- **Where:** NixOS desktop (`nixos`)
+- **Unit:** `systemd-journal-gatewayd.socket` (starts `systemd-journal-gatewayd.service` on the first request)
+- **Restart:** `sudo systemctl restart systemd-journal-gatewayd.socket`
+- **Health:** `systemctl status systemd-journal-gatewayd.socket --no-pager`
+- **Key file:** none
+- **Full guide:** [guides/journal-gateway-desktop.md](guides/journal-gateway-desktop.md)
+
+### Ledger Rush release and signing
+Two modules that keep the Ledger Rush game's signing key on this desktop and sign its releases here.
+
+- **Where:** NixOS desktop (`nixos`)
+- **Unit:** `ledger-rush-signing-key-check.service` (key check), `github-runner-ledger-rush.service` (the runner), `github-runner-ledger-rush-token.path` (starts the runner when the token appears)
+- **Restart:** `sudo systemctl restart github-runner-ledger-rush.service`
+- **Health:** `systemctl status ledger-rush-signing-key-check.service --no-pager`
+- **Key file:** `secrets/ledger-rush-keystore.age` -> `/run/agenix/ledger-rush-keystore`; `secrets/ledger-rush-keystore-password.age` -> `/run/agenix/ledger-rush-keystore-password`; runner token `/var/lib/github-runner-auth/ledger-rush-token`
+- **Full guide:** [guides/ledger-rush-release-and-signing.md](guides/ledger-rush-release-and-signing.md)
+
+### Lidarr
+Lidarr runs the music library: add an artist, and it finds albums through Prowlarr, downloads them with qBittorrent and files them in the music library.
+
+- **Where:** NixOS desktop (`nixos`); http://nixos.taile9f484.ts.net:8686 (tailnet only)
+- **Unit:** `lidarr.service`; `lidarr-drive.service` + `lidarr-drive.timer` (nightly copy)
+- **Restart:** `sudo systemctl restart lidarr.service`
+- **Health:** `systemctl status lidarr.service --no-pager`
+- **Key file:** none in the repo; Lidarr's API key is in its `config.xml`; the Drive sign-in is in `rclone.conf`
+- **Full guide:** [guides/lidarr.md](guides/lidarr.md)
+
+### Loki
+Loki stores every log line the desktop writes, for one year, so you can search them in [Grafana](guides/grafana.md).
+
+- **Where:** NixOS desktop (`nixos`)
+- **Unit:** `loki.service`
+- **Restart:** `sudo systemctl restart loki.service`
+- **Health:** `curl -s http://127.0.0.1:3100/ready`
+- **Key file:** none
+- **Full guide:** [guides/loki.md](guides/loki.md)
+
+### Media layout
+This is the shared storage under the whole media stack: where downloads and the library live, how the USB game drive is shared with the apps, and how a request travels from Seerr to Jellyfin.
+
+- **Where:** NixOS desktop (`nixos`)
+- **Unit:** `vault-media.service` (the shared view), `media-directories.service` (creates folders), `media-stack-boot.timer` + `.service` (late-drive retry), `mnt-game\x2ddrive.mount`, `vault.mount`
+- **Restart:** `sudo systemctl restart vault-media.service`
+- **Health:** `findmnt /mnt/game-drive`
+- **Key file:** none
+- **Full guide:** [guides/media-layout.md](guides/media-layout.md)
+
+### Message router
+A small classifier on the CPU that reads each message you send the voice assistant and answers `phone` (the small model on your phone answers) or `flint` (wake Flint on Minty).
+
+- **Where:** NixOS desktop (`nixos`)
+- **Unit:** `message-router.service`; training `message-router-train.service` + `message-router-train.timer`; `message-router-train-on-deploy.service`; one-off `message-router-compare.service`
+- **Restart:** `sudo systemctl restart message-router.service`
+- **Health:** `curl -s http://127.0.0.1:8091/health`
+- **Key file:** none
+- **Full guide:** [guides/message-router.md](guides/message-router.md)
+
+### n8n
+n8n is the workflow automation editor: you build workflows out of boxes ("nodes") that fetch, transform and send data.
+
+- **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:5678 (tailnet only)
+- **Unit:** `n8n.service`
+- **Restart:** `sudo systemctl restart n8n.service`
+- **Health:** `systemctl status n8n.service --no-pager`
+- **Key file:** none in this repo. Credentials you save inside n8n live in n8n's own data
+- **Full guide:** [guides/n8n.md](guides/n8n.md)
+
+### Nemotron Speech (live speech-to-text)
+Nemotron Speech Streaming EN 0.6B turns speech into text, live or from a file.
+
+- **Where:** NixOS desktop (`nixos`)
+- **Unit:** `nemotron-speech.service`
+- **Restart:** `sudo systemctl restart nemotron-speech.service`
+- **Health:** `curl -s http://127.0.0.1:8089/health`
+- **Key file:** none (no key yet)
+- **Full guide:** [guides/nemotron-speech.md](guides/nemotron-speech.md)
+
+### NetworkManager
+NetworkManager brings up the desktop's wired (and any Wi-Fi) connection and keeps it up.
+
+- **Where:** NixOS desktop (`nixos`)
+- **Unit:** `NetworkManager.service` (also `NetworkManager-wait-online.service` at boot)
+- **Restart:** `sudo systemctl restart NetworkManager`
+- **Health:** `systemctl status NetworkManager`
+- **Key file:** none in the repo (Wi-Fi passwords, if any, live in NetworkManager's own store)
+- **Full guide:** [guides/networkmanager.md](guides/networkmanager.md)
+
+### nixctl-bridge
+A small local command gate for the Discord operator.
+
+- **Where:** NixOS desktop (`nixos`)
+- **Unit:** `nixctl-bridge.service`
+- **Restart:** `sudo systemctl restart nixctl-bridge.service`
+- **Health:** `systemctl status nixctl-bridge.service --no-pager`
+- **Key file:** `/var/lib/nixctl-bridge/token` (made on first start, mode 0600)
+- **Full guide:** [guides/nixctl-bridge.md](guides/nixctl-bridge.md)
+
+### nixctl
+`nixctl` is the one command for looking at and changing this computer's NixOS config safely.
+
+- **Where:** NixOS desktop (`nixos`)
+- **Unit:** none of its own; `apply` runs `nixctl-switch-to-configuration` and a `nixctl-revert` watcher as short-lived units
+- **Restart:** nothing to restart (it is a command)
+- **Health:** `nixctl status`
+- **Key file:** none (it refuses edits under `secrets/`)
+- **Full guide:** [guides/nixctl.md](guides/nixctl.md)
+
+### Nod
+Nod is n8n Labs' open-source personal agent (a research preview), self-hosted here as a trial.
+
+- **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:4310 (tailnet only)
+- **Unit:** `nod-server.service` (runs the whole container stack)
+- **Restart:** `sudo systemctl restart nod-server.service`
+- **Health:** `systemctl status nod-server.service --no-pager`
+- **Key file:** `/var/lib/nod-server/secrets.env` (root only; sign-in token, vault key, Postgres password). Optional model key file: `my.services.nod.model.keyFile` (not set)
+- **Full guide:** [guides/nod.md](guides/nod.md)
+
+### ntfy
+ntfy is the push-notification server for the phone.
+
+- **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:2586 (tailnet only)
+- **Unit:** `ntfy-sh.service`
+- **Restart:** `sudo systemctl restart ntfy-sh.service`
+- **Health:** `systemctl status ntfy-sh.service --no-pager`
+- **Key file:** `secrets/ntfy-auth.age` → `/run/agenix/ntfy-auth` (users, tokens, topic access); `secrets/ntfy-passwords.age` → `/run/agenix/ntfy-passwords` (the phone password and the `apps_token`). Both root only
+- **Full guide:** [guides/ntfy.md](guides/ntfy.md)
+
+### NVIDIA driver and GPUs
+The desktop has two NVIDIA cards (6 GB each) plus Intel's built-in graphics.
+
+- **Where:** NixOS desktop (`nixos`)
+- **Unit:** none of its own (kernel driver, loaded at boot because the desktop's X server setting uses `nvidia`)
+- **Restart:** `sudo systemctl restart jarvis-voice.service`
+- **Health:** `nvidia-smi`
+- **Key file:** none
+- **Full guide:** [guides/nvidia-and-gpus.md](guides/nvidia-and-gpus.md)
+
+### OpenLogi
+OpenLogi is the local manager for the Logitech MX Master 4 mouse: it sets the extra buttons and gestures, and shows the Actions Ring overlay.
+
+- **Where:** NixOS desktop (`nixos`)
+- **Unit:** none set by this repo (the upstream module's `launchAtLogin` starts the agent at login; how it does that is not confirmed from the config)
+- **Restart:** `pgrep -af openlogi`
+- **Health:** `pgrep -af openlogi`
+- **Key file:** none
+- **Full guide:** [guides/openlogi.md](guides/openlogi.md)
+
+### Pi coding agent
+**Status: OFF.** `my.apps.pi.enable = false;` in `hosts/nixos/default.nix`, because Pi only talks to the Spark model server, and Spark was turned off on Dec 1 (it filled the GTX 1660 SUPER). Nothing was deleted.
+
+- **Where:** NixOS desktop (`nixos`)
+- **Unit:** none (Spark's unit is `llama-cpp-spark.service`)
+- **Restart:** `sudo systemctl restart llama-cpp-spark`
+- **Health:** `grep -n -E 'apps\.pi\.enable|services\.spark\.enable' /etc/nixos/hosts/nixos/default.nix`
+- **Key file:** `/run/agenix/llama-api-key` (from `secrets/llama-api-key.age`), read by `pi-spark-key`
+- **Full guide:** [guides/pi-agent.md](guides/pi-agent.md)
+
+### PIA VPN
+A Private Internet Access WireGuard tunnel used only by the torrent side of the media stack.
+
+- **Where:** NixOS desktop (`nixos`)
+- **Unit:** `pia-wireguard.service`, `pia-client-refresh.service`, `pia-dns.service`, `pia-dns-vpn-route.service`, `prowlarr-vpn-route.service`, `pia-port-forward.service` + `.timer`, `pia-health.service` + `.timer`
+- **Restart:** `sudo systemctl restart pia-wireguard.service`
+- **Health:** `systemctl list-timers pia-health.timer pia-port-forward.timer --no-pager`
+- **Key file:** `secrets/pia-credentials.age`, decrypted to `/run/agenix/pia-credentials` (line 1 username, line 2 password)
+- **Full guide:** [guides/pia-vpn.md](guides/pia-vpn.md)
+
+### Portainer and Podman
+Podman is the container engine on the desktop (Riley's call, Dec 2: "Podman only", no Docker).
+
+- **Where:** NixOS desktop (`nixos`); Portainer: https://nixos.taile9f484.ts.net:9443 (tailnet only). Podman: none (background engine)
+- **Unit:** `podman.socket` and `podman.service` (engine API), `podman-portainer.service` (the Portainer container), `portainer-setup-code.service`, `portainer-setup-retry.timer`
+- **Restart:** `sudo systemctl restart podman-portainer.service`
+- **Health:** `systemctl status podman-portainer.service --no-pager`
+- **Key file:** none of their own. The setup step reads `apps_token` from `/run/agenix/ntfy-passwords`
+- **Full guide:** [guides/portainer-and-podman.md](guides/portainer-and-podman.md)
+
+### PostgreSQL (the shared database server)
+One PostgreSQL server holds the databases of Immich, FreshRSS and the Cassini hub.
+
+- **Where:** NixOS desktop (`nixos`)
+- **Unit:** `postgresql.service`, `postgresql-setup.service` (makes databases and roles), both part of `postgresql.target`
+- **Restart:** `sudo systemctl restart postgresql.service`
+- **Health:** `systemctl status postgresql.service --no-pager`
+- **Key file:** none. Every app signs in with peer auth (its Linux user name is its database role), so there are no database passwords
+- **Full guide:** [guides/postgresql.md](guides/postgresql.md)
+
+### Prometheus and the node exporter
+Prometheus stores the desktop's machine stats (CPU, memory, disks, network, failed services) for one year.
+
+- **Where:** NixOS desktop (`nixos`)
+- **Unit:** `prometheus.service`, `prometheus-node-exporter.service`
+- **Restart:** `sudo systemctl restart prometheus.service`
+- **Health:** `curl -s http://127.0.0.1:9090/-/ready`
+- **Key file:** none
+- **Full guide:** [guides/prometheus.md](guides/prometheus.md)
+
+### Prowlarr
+Prowlarr keeps the list of torrent indexers (search sites) in one place and hands them to Sonarr, Radarr and Lidarr.
+
+- **Where:** NixOS desktop (`nixos`); http://nixos.taile9f484.ts.net:9696 (tailnet only)
+- **Unit:** `prowlarr.service`, `prowlarr-vpn-route.service` (its VPN routing)
+- **Restart:** `sudo systemctl restart prowlarr.service`
+- **Health:** `systemctl status prowlarr.service --no-pager`
+- **Key file:** none in the repo; indexer logins and API keys live in Prowlarr's database
+- **Full guide:** [guides/prowlarr.md](guides/prowlarr.md)
+
+### qBittorrent
+qBittorrent is the torrent client.
+
+- **Where:** NixOS desktop (`nixos`); http://nixos.taile9f484.ts.net:8080 (tailnet only, asks for the WebUI login)
+- **Unit:** `qbittorrent.service`; `qbittorrent-prefer-video.service` + `.timer` (queue helper, every minute)
+- **Restart:** `sudo systemctl restart qbittorrent.service`
+- **Health:** `systemctl status qbittorrent.service --no-pager`
+- **Key file:** WebUI user and password hash saved in `/var/lib/qBittorrent/qBittorrent/config/webui-username-line` and `webui-password-line` (never in Git)
+- **Full guide:** [guides/qbittorrent.md](guides/qbittorrent.md)
+
+### Radarr
+Radarr runs the movie library: it tracks the movies Riley wants, asks Prowlarr for torrents, sends them to qBittorrent, and moves finished movies into the movie library for Jellyfin.
+
+- **Where:** NixOS desktop (`nixos`); http://nixos.taile9f484.ts.net:7878 (tailnet only)
+- **Unit:** `radarr.service`
+- **Restart:** `sudo systemctl restart radarr.service`
+- **Health:** `systemctl status radarr.service --no-pager`
+- **Key file:** none in the repo; Radarr's API key is in its `config.xml`
+- **Full guide:** [guides/radarr.md](guides/radarr.md)
+
+### Seerr
+Seerr (formerly Jellyseerr) is the request page: pick a show or movie, and it hands the request to Sonarr or Radarr.
+
+- **Where:** NixOS desktop (`nixos`); http://nixos.taile9f484.ts.net:5055 (tailnet only)
+- **Unit:** `seerr.service` (expected name from the stock module; confirm with the command under "Health and logs")
+- **Restart:** `sudo systemctl restart seerr.service`
+- **Health:** `systemctl list-units --all --no-pager 'seerr*' 'jellyseerr*'`
+- **Key file:** none in the repo; the API keys it uses for Jellyfin, Sonarr and Radarr live in its own settings
+- **Full guide:** [guides/seerr.md](guides/seerr.md)
+
+### Sonarr
+Sonarr runs the TV library: it tracks the shows Riley wants, asks Prowlarr for torrents, sends them to qBittorrent, and moves finished episodes into the TV library for Jellyfin.
+
+- **Where:** NixOS desktop (`nixos`); http://nixos.taile9f484.ts.net:8989 (tailnet only)
+- **Unit:** `sonarr.service`
+- **Restart:** `sudo systemctl restart sonarr.service`
+- **Health:** `systemctl status sonarr.service --no-pager`
+- **Key file:** none in the repo; Sonarr's API key is in `config.xml` (never paste it anywhere)
+- **Full guide:** [guides/sonarr.md](guides/sonarr.md)
+
+### Spark (Spark-X2.6-4B llama.cpp server)
+**Status: OFF since Dec 1 2026** (your call: it filled the GTX 1660 SUPER). Nothing was deleted. Spark is a local chat model, Spark-X2.6-4B, served by llama.cpp with a DSpark drafter for faster answers; the [Pi coding agent](guides/pi-agent.md) used it and is off with it.
+
+- **Where:** NixOS desktop (`nixos`); `https://nixos.taile9f484.ts.net:8083` (tailnet only, once on)
+- **Unit:** `llama-cpp-spark.service` (does not exist while off)
+- **Restart:** `sudo systemctl restart llama-cpp-spark.service`
+- **Health:** `systemctl is-active llama-cpp-spark.service`
+- **Key file:** `secrets/llama-api-key.age` -> `/run/agenix/llama-api-key` (mode 0440, group `users`)
+- **Full guide:** [guides/spark.md](guides/spark.md)
+
+### Steam
+Steam is installed from Nix.
+
+- **Where:** NixOS desktop (`nixos`)
+- **Unit:** none (folders are made by systemd-tmpfiles at boot)
+- **Restart:** `steam`
+- **Health:** `command -v steam`
+- **Key file:** none (your Steam login lives inside Steam)
+- **Full guide:** [guides/steam-desktop.md](guides/steam-desktop.md)
+
+### Uptime Kuma
+Uptime Kuma checks that services answer (web pages, ports, pings) and shows the history on a dashboard and on status pages.
+
+- **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:3001 (tailnet only)
+- **Unit:** `uptime-kuma.service`
+- **Restart:** `sudo systemctl restart uptime-kuma.service`
+- **Health:** `systemctl status uptime-kuma.service --no-pager`
+- **Key file:** none in this repo. Your Kuma login and the ntfy token you paste in are stored in Kuma's database
+- **Full guide:** [guides/uptime-kuma.md](guides/uptime-kuma.md)
+
+### Vaultwarden
+Vaultwarden is a Bitwarden-compatible password server.
+
+- **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:8222 (tailnet only)
+- **Unit:** `vaultwarden.service`; nightly copy `backup-vaultwarden.timer` / `backup-vaultwarden.service`
+- **Restart:** `sudo systemctl restart vaultwarden.service`
+- **Health:** `systemctl status vaultwarden.service --no-pager`
+- **Key file:** none in this repo. Your vault is encrypted with your master password, which only you know
+- **Full guide:** [guides/vaultwarden.md](guides/vaultwarden.md)
+
+
+## Minty
+
+### Hermes agent
+Hermes is an AI agent you text through a chat app (you picked Discord) that runs tasks on Minty's terminal.
+
+- **Where:** Minty (`rileys-minty`, user `riley`); http://127.0.0.1:58275 (Minty only; no sign-in)
+- **Unit:** `hermes-gateway.service` (user unit) → `~/.hermes/hermes-agent/.hermes/bin/hermes gateway run`
+- **Restart:** `systemctl --user restart hermes-gateway`
+- **Health:** `systemctl --user status hermes-gateway --no-pager`
+- **Key file:** `~/.hermes/.env`, `~/.hermes/auth.json` (paths only)
+- **Full guide:** [guides/hermes-agent.md](guides/hermes-agent.md)
+
+### Journal gateway on Minty
+Serves Minty's system logs over HTTP so the desktop's tools can read them.
+
+- **Where:** Minty; http://100.117.150.108:19531 (tailnet only, plain HTTP, **no password**)
+- **Unit:** `systemd-journal-gatewayd.socket` (system)
+- **Restart:** `sudo systemctl restart systemd-journal-gatewayd.socket`
+- **Health:** `systemctl status systemd-journal-gatewayd.socket --no-pager`
+- **Full guide:** [guides/journal-gateway-minty.md](guides/journal-gateway-minty.md)
+
+### Minty command-line tools
+The coding agents and helpers in your terminal.
+
+- **Where:** Minty
+- **Restart:** nothing to restart (commands)
+- **Health:** `for c in claude cursor-agent agy zed uv llama; do printf '%s: ' $c; $c --version 2>&1 | head -1; done`
+- **Full guide:** [guides/minty-cli-tools.md](guides/minty-cli-tools.md)
+
+### Minty: smaller pieces
+
+
+- **Where:** Minty
+- **Restart:** see each part in the guide
+- **Health:** `systemctl status bluetooth-unblock --no-pager`
+- **Full guide:** [guides/minty-misc.md](guides/minty-misc.md)
+
+### MX Bikes mods (mxb-install and mxb-mcp)
+MX Bikes runs through Steam with Proton on Minty.
+
+- **Where:** Minty (`rileys-minty`, user `riley`)
+- **Restart:** `systemctl --user restart mxb-mcp`
+- **Health:** `mxb-install doctor`
+- **Full guide:** [guides/mx-bikes-mods.md](guides/mx-bikes-mods.md)
+
+### Node exporter on Minty
+Publishes Minty's CPU, memory, disk and systemd figures for Prometheus.
+
+- **Where:** Minty; http://100.117.150.108:9100/metrics (listens on every address, no password)
+- **Unit:** `prometheus-node-exporter.service` (system), args in `/etc/default/prometheus-node-exporter` (`--collector.systemd`)
+- **Restart:** `systemctl status prometheus-node-exporter --no-pager`
+- **Health:** `systemctl status prometheus-node-exporter --no-pager`
+- **Full guide:** [guides/node-exporter-minty.md](guides/node-exporter-minty.md)
+
+### Open WebUI, Docker and the compose apps
+Open WebUI is a ChatGPT-style web page for local models.
+
+- **Where:** Minty (`rileys-minty`, user `riley`); http://127.0.0.1:3000 on Minty, or http://100.117.150.108:3000 from the tailnet
+- **Restart:** `sudo docker --context default ps -a`
+- **Health:** `curl -s http://127.0.0.1:3000/health`
+- **Full guide:** [guides/open-webui.md](guides/open-webui.md)
+
+### opencode
+opencode is a terminal and web coding agent.
+
+- **Where:** Minty; `opencode serve --service`, http://127.0.0.1:49374, started Dec 4 by hand, **no systemd unit**
+- **Restart:** `pgrep -af 'opencode serve'`
+- **Health:** `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:49374/`
+- **Full guide:** [guides/opencode.md](guides/opencode.md)
+
+### PolyStrata
+PolyStrata is the one local model server on Minty.
+
+- **Where:** Minty (`rileys-minty`, user `riley`); https://rileys-minty.taile9f484.ts.net:8090 (tailnet only, through Tailscale Serve)
+- **Unit:** `polystrata.service` (user unit: use `systemctl --user`)
+- **Restart:** `systemctl --user restart polystrata`
+- **Health:** `systemctl --user status polystrata --no-pager`
+- **Key file:** `~/.config/polystrata/api-key` (mode 600)
+- **Full guide:** [guides/polystrata.md](guides/polystrata.md)
+
+### Strata Terminal
+Strata Terminal is the desktop app from the Strata project, separate from [PolyStrata](guides/polystrata.md) (the server you use).
+
+- **Where:** Minty
+- **Restart:** close the app (no service)
+- **Health:** `strata --version`
+- **Full guide:** [guides/strata-terminal.md](guides/strata-terminal.md)
+
+### Timeshift
+Timeshift takes system snapshots so you can roll Minty back after a bad update.
+
+- **Where:** Minty
+- **Restart:** nothing to restart (runs hourly from cron)
+- **Health:** `ls /timeshift/snapshots`
+- **Full guide:** [guides/timeshift.md](guides/timeshift.md)
+
+### Unsloth Studio and the old Flint servers
+Before PolyStrata, Flint ran in Unsloth Studio (port 8888) or its own llama-server (port 8080).
+
+- **Where:** Minty
+- **Unit:** `unsloth-flint.service` (user) → `~/flint/bin/start-unsloth.sh` | `flint.service` (user) → `~/flint-llamacpp/start-flint.sh`
+- **Restart:** `systemctl --user stop polystrata && systemctl --user start unsloth-flint` (swap in)
+- **Health:** `systemctl --user status unsloth-flint flint --no-pager`
+- **Full guide:** [guides/unsloth-studio-and-flint.md](guides/unsloth-studio-and-flint.md)
+
+
+## Pi
+
+### Pi-hole
+Pi-hole is your network's DNS server and ad blocker.
+
+- **Where:** Raspberry Pi (`raspberrypi`, user `rileyt`, LAN 192.168.50.112, tailnet 100.96.188.54); http://192.168.50.112/admin (302 to the login page)
+- **Unit:** `pihole-FTL.service` (system)
+- **Restart:** `sudo systemctl restart pihole-FTL`
+- **Health:** `pihole status`
+- **Full guide:** [guides/pi-hole.md](guides/pi-hole.md)
+
+
+## Phone
+
+### Phone (Galaxy Z Fold7)
+Nothing here was checked on the phone itself; it comes from the other devices' view of it and the repos.
+
+- **Where:** Samsung Galaxy Z Fold7 (`rileys-z-fold7` on the tailnet)
+- **Restart:** n/a
+- **Health:** open the Tailscale and KDE Connect apps
+- **Full guide:** [guides/phone.md](guides/phone.md)
+
