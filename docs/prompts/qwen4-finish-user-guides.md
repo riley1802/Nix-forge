@@ -51,5 +51,5 @@ Only the Pi-less facts already in the cross-device guides (Tailscale, KDE Connec
 
 ## Finish
 1. `git add docs && git commit -m "docs: Minty and Pi user guides + master guide"` and `git push`.
-2. Open a PR into main with `gh pr create --base main --head claude/project-thread-x3g0gy --title "User guides for every service" --body "<short description: what's covered, that commands are untested>"`. If gh isn't logged in, stop after the push and print what to paste.
+2. Open a PR into staging with `gh pr create --base staging --head claude/project-thread-x3g0gy --title "User guides for every service" --body "<short description: what's covered, that commands are untested>"`. If gh isn't logged in, stop after the push and print what to paste.
 3. Print a list of every guide you wrote and anything you couldn't check.
