@@ -79,7 +79,7 @@ PolyStrata keeps one model in GPU memory. Switching swaps models, so the first r
   ```sh
   opencode run -m polystrata/qwen3.6-35b-a3b-ud-q3_k_m "Write a short email to my professor asking for a 2-day extension"
   ```
-Check: the model name shows `qwen3.6-35b-a3b-ud-q3_k_m`. Qwen3.6 is a writing model, not a coding one; keep Qwen4 for code. opencode's own thinking setting for it is untested.
+Check: the model name shows `qwen3.6-35b-a3b-ud-q3_k_m`. Qwen3.6 is a writing model, not a coding one; keep Qwen4 for code. opencode's own thinking setting for it is untested. PolyStrata runs Qwen3.6 at 128K context and it reads pictures, but sending pictures from opencode is untested.
 
 ## Run the Qwen4 guides prompt with it
 `docs/prompts/qwen4-finish-user-guides.md` is meant for this setup:

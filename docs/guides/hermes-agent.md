@@ -62,7 +62,7 @@ systemctl --user enable --now hermes-gateway
 | Symptom | Cause | Check | Fix |
 |---|---|---|---|
 | No replies, model errors in log | Model URL points at 8888 (off) | `grep base_url ~/.hermes/config.yaml` | Point it at PolyStrata, restart |
-| Memory-pressure warnings | Minty low on RAM (PolyStrata peaks near 20 GB) | `free -h` | Unload PolyStrata's model or close apps |
+| Memory-pressure warnings | Minty low on RAM (with Qwen3.6 loaded, Minty used about 21 to 23 GB of its 30 GB RAM on Dec 6) | `free -h` | Unload PolyStrata's model or close apps |
 | Dashboard won't load | Gateway stopped | `systemctl --user is-active hermes-gateway` | Restart it |
 
 ## Remove it
