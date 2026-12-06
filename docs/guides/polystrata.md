@@ -25,7 +25,7 @@ PolyStrata is the one local model server on Minty. It serves Qwen4 (coding), Qwe
   | Model name | Use | Context | Idle unload (`idle_unload_s`) |
   |---|---|---|---|
   | `qwen4-35b-a3b-ud-q3_k_xl` | coding, developer work | 262,144 | 120 s (2 min) |
-  | `qwen3.6-35b-a3b-ud-q3_k_m` | prose: reports, emails, explanations | 32,768 | 300 s (5 min) |
+  | `qwen3.6-35b-a3b-ud-q3_k_m` | prose: reports, emails, explanations | 131,072 (since Dec 6) | 300 s (5 min) |
   | `flint-40b-a2.5b-ud-q3_k_xl` | general, on request | 262,144 | 300 s (5 min) |
 
   Idle values as read from the three configs on Dec 6, 2026. At startup the server log printed "unloads after 120.0 s", which matches Qwen4's line, so check the journal if you want to see which value it's using. Only one model is in GPU memory at a time. Requests for another model wait in a queue, then PolyStrata swaps (about 7 s from idle, 14 s from a loaded model).
@@ -141,9 +141,9 @@ Ran read-only on Minty on Dec 6, 2026: `status`, `is-enabled`, the journal, `/he
 ### Qwen3.6 (prose model), Dec 2026
 - **Turned on Dec 6, 2026:** `strata-qwen36-ud-q3_k_m.json.off` renamed to `.json`, and `"idle_unload_s": 300` added at its end. Backup of the old file: `~/polystrata/config-backup/strata-qwen36-ud-q3_k_m.json.off.2026-12-06`.
 - **Turn it off again:** rename it back to `strata-qwen36-ud-q3_k_m.json.off`, then `systemctl --user restart polystrata`. Check: `/v1/models` lists two models, and a request naming Qwen3.6 gets HTTP 404.
-- **Measured on Dec 5 (test):** about 108 tokens/s writing; reads prompts at 1,352 tokens/s (4K) to 1,976 tokens/s (15K); peak about 7.7 GB of the GPU's 8 GB. Context of 64K and 128K worked with real prompts; 256K fails on long prompts with an empty HTTP 200 answer (not enough VRAM). It's set to 32K. Full report: `~/prose-bench/REPORT-qwen36-polystrata.md` on Minty.
+- **Measured on Dec 5 (test):** about 108 tokens/s writing; reads prompts at 1,352 tokens/s (4K) to 1,976 tokens/s (15K); peak about 7.7 GB of the GPU's 8 GB. Context of 64K and 128K worked with real prompts; 256K fails on long prompts with an empty HTTP 200 answer (not enough VRAM). It went live at 32K (setup's default) and was raised to 128K on Dec 6 (see below). Full report: `~/prose-bench/REPORT-qwen36-polystrata.md` on Minty.
 - **Measured on Dec 6 (live):** a one-sentence request, thinking off: HTTP 200 in 16.3 s including the load from idle, 71.6 tokens/s, no thinking in the reply; GPU 162 → 7,564 MiB. Qwen4 (HTTP 200, 15.5 s) and Flint (HTTP 200, 18.9 s) still answered afterwards.
-- **Not tested:** whether the idle unload frees the GPU (skipped at your request), thinking on, prompts near 32K on the live config, requests over the Tailscale address.
+- **Not tested:** whether the idle unload frees the GPU (skipped at your request), thinking on, prompts near 128K on the live config, requests over the Tailscale address.
 
 ### Qwen3.6 pictures, Dec 6, 2026
 - **Turned on Dec 6, 2026** with PolyStrata's own setup, for Qwen3.6 only:
@@ -174,7 +174,7 @@ Ran read-only on Minty on Dec 6, 2026: `status`, `is-enabled`, the journal, `/he
 - **What changed:** in `strata-qwen36-ud-q3_k_m.json`, the `vision` block's `"max_tokens": 300` became `"max_tokens": 1024` (one line; reader still on the CPU, `"gpu": false`), then `systemctl --user restart polystrata`. You picked it after the comparison below. `max_tokens` is a pixel budget: each token covers 32x32 pixels, so a larger picture is shrunk to fit.
 - **Backup:** `~/polystrata/config-backup/strata-qwen36-ud-q3_k_m.json.pre-1024-2026-12-06` (the 300 version). New config sha256: `19e02b5812950322785f1b9d9e24057cc587a79bc0569c81833cdd670dc3f71c`. Qwen4, Flint, the engines and `start-polystrata.sh` unchanged.
 - **Undo:** copy that backup over `strata-qwen36-ud-q3_k_m.json`, then `systemctl --user restart polystrata`. Check: `grep max_tokens ~/polystrata/PolyStrata/terminal/strata-qwen36-ud-q3_k_m.json` shows 300.
-- **Cost:** every picture is now about 1,000 prompt tokens instead of about 300, so a 32K chat holds about 30 pictures.
+- **Cost:** every picture is now about 1,000 prompt tokens instead of about 300, so a 128K chat holds about 120 pictures (about 30 at the old 32K).
 - **Comparison, Dec 6** (made-up 1920x1080 settings page with lines at 11, 9 and 7 px; one run each; times include loading the model, so they're rough; a line is right only if exact):
 
   | Limit | Seconds | Prompt tokens | 11 px | 9 px | 7 px |
@@ -195,3 +195,29 @@ Ran read-only on Minty on Dec 6, 2026: `status`, `is-enabled`, the journal, `/he
   | Text only | 200 | 3.8 | 21 | Correct answer |
 
   Peak: GPU 7,742 MiB of 8,192; RAM 21,309 MiB used of 31,269.
+
+### Context raised to 128K, Dec 6, 2026
+- **What changed:** in `strata-qwen36-ud-q3_k_m.json`, only `"--max-context", "32768"` in `args` became `"131072"`, then `systemctl --user restart polystrata`. Picture reader (1024, CPU) and `idle_unload_s` 300 unchanged. You picked 128K after the comparison below.
+- **Why it was 32K:** PolyStrata setup's default (`docs/BACKENDS.md`: "The shared context menu offers 8K, 32K (default), 64K and 128K; `--context` overrides it."). Re-running setup with `--context 32768`, like the picture command above, puts it back to 32K, so pass `--context 131072` if you re-run it.
+- **Backup:** `~/polystrata/config-backup/strata-qwen36-ud-q3_k_m.json.pre-128k-2026-12-06` (the 32K version). New config sha256: `980e8a2414cce5268a54a0f939854c41569abb28d8ce7af1e712113b2ed588a4`. Qwen4, Flint, `strata-poly`, `strata-vision` and `start-polystrata.sh` unchanged.
+- **Undo:** copy that backup over `strata-qwen36-ud-q3_k_m.json`, then `systemctl --user restart polystrata`. Check: with Qwen3.6 loaded, `curl -s http://127.0.0.1:8090/v1/status -H "Authorization: Bearer $(cat ~/.config/polystrata/api-key)"` shows context 32768.
+- **Comparison, Dec 6** (pictures on; one run each; thinking off; the short request was the first after each restart, so its first-token time includes loading):
+
+  | Context | Short prompt tok/s | ~50K prompt: first token / tok/s | Photo tok/s | Peak GPU MiB | Peak RAM MiB |
+  |---|---|---|---|---|---|
+  | 32K | 85.3 | doesn't fit | 101.0 | 7,724 | 21,287 |
+  | 64K | 85.3 | 27.9 s / 67.3 | 95.7 | 7,746 | 22,807 |
+  | **128K (now)** | 85.3 | 28.0 s / 57.7 | 93.4 | 7,746 | 22,757 |
+  | 256K | 83.6 | 27.9 s / 62.3 | 66.8 | 7,756 | 23,006 |
+
+  At 256K a 179,439-token prompt worked (125 s to first token, 50.5 tok/s), but one of about 200K came back as HTTP 200 with an empty answer ("not enough VRAM to grow the attention cache"), so an app shows a blank reply. A prompt longer than the context gets a clear HTTP 400 ("leaves no room to answer in the context"); requests are never cut.
+- **Tested live at 128K, Dec 6:** `/v1/models` lists 3 models; `/v1/status` reports context 131072.
+
+  | Test | HTTP | Prompt tokens | First token, s | tok/s | Total, s | Result |
+  |---|---|---|---|---|---|---|
+  | Photo, no settings (as AnythingLLM sends) | 200 | 1,023 | 18.85 (includes loading and thinking) | 111.8 | 26.53 | Golden bokeh lights, green hint of a tree, purple background: matches |
+  | Short text, thinking off | 200 | 102 | 0.44 | 96.4 | 2.38 | Sensible |
+  | ~50K-token document, thinking off | 200 | 50,627 | 27.93 | 58.1 | 29.75 | Correct 3-sentence summary |
+
+  Peak: GPU 7,756 MiB of 8,192; RAM 21,947 MiB used of 31,269.
+- **Not tested:** long chats built from many turns, several pictures in a long chat, prompts between 50K and 128K on the live config, AnythingLLM itself.

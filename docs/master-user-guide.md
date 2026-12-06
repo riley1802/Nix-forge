@@ -643,6 +643,7 @@ PolyStrata is the one local model server on Minty: Qwen4 (coding), Qwen3.6 (pros
 - **Restart:** `systemctl --user restart polystrata`
 - **Health:** `systemctl --user status polystrata --no-pager`
 - **Key file:** `~/.config/polystrata/api-key` (mode 600)
+- **Qwen3.6 context:** 128K tokens (since Dec 6); a chat longer than that gets a clear error
 - **Pictures:** Qwen3.6 only, sent as an OpenAI `image_url` part (base64); reader on the CPU, no GPU memory; picture limit 1024 tokens, so 9 px text reads, and a picture request takes about 20 to 25 s
 - **Full guide:** [guides/polystrata.md](guides/polystrata.md)
 
