@@ -630,7 +630,7 @@ Open WebUI is a ChatGPT-style web page for local models.
 opencode is a terminal and web coding agent, hooked to your own models on PolyStrata (Qwen4 by default; Qwen3.6 for prose and Flint on request).
 
 - **Where:** Minty; run `opencode` in a project folder (`~/.opencode/bin/opencode` in scripts). Config `~/.config/opencode/opencode.json`; background server `opencode serve --service` on http://127.0.0.1:49374, **no systemd unit**
-- **Use:** `opencode` opens on Qwen4; `/models` (or Ctrl+X, M) switches to Qwen3.6 (prose) or Flint; one-shot: `opencode run "prompt"`
+- **Use:** `opencode` opens on Qwen4; `/models` (or Ctrl+X, M) switches to Qwen3.6 (prose, 128K context) or Flint; one-shot: `opencode run "prompt"`
 - **Restart:** after config edits `opencode reload`; server: `pgrep -af 'opencode serve'`
 - **Health:** `~/.opencode/bin/opencode models | grep polystrata` lists 3 models; logs `~/.local/share/opencode/log/opencode.log`
 - **Full guide:** [guides/opencode.md](guides/opencode.md)

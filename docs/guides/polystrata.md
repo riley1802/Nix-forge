@@ -39,7 +39,7 @@ Any OpenAI-compatible app takes three things:
 - **API key:** the contents of `~/.config/polystrata/api-key`, copied from Minty. Paste it into the app's key field; never commit it.
 - **Model:** `qwen4-35b-a3b-ud-q3_k_xl`, `qwen3.6-35b-a3b-ud-q3_k_m` or `flint-40b-a2.5b-ud-q3_k_xl`
 - **Qwen3.6 only:** add `"chat_template_kwargs": {"enable_thinking": false}` to the request body so it answers straight away without a thinking section.
-- **Pictures (Qwen3.6 only):** send them the OpenAI way, as an `image_url` content part with a `data:image/jpeg;base64,...` URI. Qwen4 and Flint don't read pictures. In AnythingLLM pick the model `qwen3.6-35b-a3b-ud-q3_k_m` and attach the picture in the chat.
+- **Pictures (Qwen3.6 only):** send them the OpenAI way, as an `image_url` content part with a `data:image/jpeg;base64,...` URI. Qwen4 and Flint don't read pictures. In AnythingLLM pick the model `qwen3.6-35b-a3b-ud-q3_k_m` and attach the picture in the chat. If it asks for a context window, enter 131072 (Qwen3.6 runs at 128K). Each picture uses about 1,000 of those tokens.
 
 On the desktop, Nod's model settings in Nix-forge are still empty (see [Nod](nod.md)); the Cassini hub's `flintUrl` isn't set either (see [Cassini hub](jarvis-hub.md)).
 
