@@ -104,7 +104,7 @@ Every service on any of Riley's devices (this desktop, Minty, the Pi) that is re
 - Comin (`core/comin`) pulls `riley1802/Nix-forge` `main` every 60s and switches. `main` only moves when CI promote is green.
 - GitHub Actions runner `nix-forge` (`core/github-runner`) runs `.github/workflows/check.yml` on this desktop.
 - homelab-ask-bot is a Discord DM bridge to the n8n ask-homelab webhook on loopback. Secrets are in `~/.config/homelab-ask-bot/`, not git.
-- status-pages is loopback-only: node exporter `127.0.0.1:9100/metrics` and journal gateway `127.0.0.1:19531` for n8n workflows.
+- status-pages listens on loopback: node exporter `127.0.0.1:9100/metrics` and journal gateway `127.0.0.1:19531` for n8n workflows. Since Dec 7, 2026 Tailscale Serve publishes both, and Prometheus 9090 and Loki 3100, on the tailnet with no sign-in, for Homepage cards (Riley's pick). Keep the sockets on loopback.
 - RustDesk direct access is tailnet TCP 21118 only (`apps/rustdesk`).
 - Steam is `gaming/steam`. Games and Wallpaper Engine stay in `/games/steam-library` on the root disk; `~/.local/share/Steam/steamapps` points there. Do not put the library in the Nix store or on the NTFS drive at `/mnt/game-drive`. Remote Play ports stay closed.
 - lidarr-drive is enabled. The 3:00 AM copy timer is installed and uses

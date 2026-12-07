@@ -33,8 +33,11 @@ Sources: `modules/services/homepage.nix`, `modules/network/tailscale.nix`, the "
 | Media | Seerr | http://100.84.132.3:5055 | `127.0.0.1:5055` |
 | Media | Sonarr, Radarr, Lidarr, Prowlarr | http://100.84.132.3:8989, :7878, :8686, :9696 | `/ping` on each |
 | Media | Bazarr | http://100.84.132.3:6767 | `127.0.0.1:6767` |
+| Media | qBittorrent (live speeds and counts, no key needed) | http://100.84.132.3:8080 | `127.0.0.1:8080/api/v2/app/version` |
 | Media | Cleanuparr | https://nixos.taile9f484.ts.net:11011 | `127.0.0.1:11011` |
 | Infra | Grafana | https://nixos.taile9f484.ts.net:3000 | `127.0.0.1:3000/api/health` |
+| Infra | Prometheus | https://nixos.taile9f484.ts.net:9090 | `127.0.0.1:9090/-/ready` |
+| Infra | Loki (plain text status list; read logs in Grafana) | https://nixos.taile9f484.ts.net:3100/services | `127.0.0.1:3100/ready` |
 | Infra | Uptime Kuma | https://nixos.taile9f484.ts.net:3001 | `127.0.0.1:3001` |
 | Infra | Portainer | https://nixos.taile9f484.ts.net:9443 | `127.0.0.1:9000` |
 | Infra | ntfy | https://nixos.taile9f484.ts.net:2586 | `127.0.0.1:2586/v1/health` |
@@ -44,6 +47,8 @@ Sources: `modules/services/homepage.nix`, `modules/network/tailscale.nix`, the "
 | Infra | Nod | https://nixos.taile9f484.ts.net:4310 | `127.0.0.1:4310` |
 | Infra | Cassini hub | https://nixos.taile9f484.ts.net:8443 | `127.0.0.1:8093/v1/health` |
 | Infra | RustDesk | (no web page: 100.84.132.3, port 21118 in the RustDesk app) | none |
+| Infra | Desktop metrics (node exporter) | https://nixos.taile9f484.ts.net:9100/metrics | `127.0.0.1:9100/metrics` |
+| Infra | Desktop journal (journal gateway) | https://nixos.taile9f484.ts.net:19531/browse | `127.0.0.1:19531/browse` |
 | Infra | Minty metrics (node exporter) | http://100.117.150.108:9100/metrics | same |
 | Infra | Minty journal (journal gateway) | http://100.117.150.108:19531/browse | same |
 | AI | PolyStrata (Qwen4, Qwen3.6, Flint) | https://rileys-minty.taile9f484.ts.net:8090 | `/health` |
@@ -53,7 +58,7 @@ Sources: `modules/services/homepage.nix`, `modules/network/tailscale.nix`, the "
 
 Bookmarks: My Buff Portal (https://mybuff.wtamu.edu/), your GitHub profile, Pi-hole admin (http://100.96.188.54/admin).
 
-Left off on purpose: qBittorrent (off for now; its card comes back with live stats when it's back on).
+Added Dec 7, 2026 (your picks): qBittorrent; Prometheus and Loki; desktop metrics and journal. Prometheus, Loki, the node exporter and the journal gateway went on Tailscale Serve for this, with no sign-in, like Minty's.
 
 ## Hook it up
 1. **Make an Immich API key.**
@@ -125,4 +130,4 @@ The last one should say `200`.
 Set `my.services.homepage.enable = false;` and deploy. Then, if you want the keys gone too: `pkexec rm -r /var/lib/homepage-keys`.
 
 ## Tested
-Built from this config in a clean NixOS 26.05 evaluation on Dec 7, 2026, then run on its own: the page answered 200 with every group and bookmark, the white icons loaded locally, the disk reading worked and the ping check ran. Not yet checked on the desktop itself: the live status dots, CPU temperature, the drives on `/vault`, `/data` and `/mnt/game-drive`, the Jellyfin and Immich numbers, and Chrome's start page.
+Built from this config in a clean NixOS 26.05 evaluation on Dec 7, 2026, then run on its own: the page answered 200 with every group and bookmark, the white icons loaded locally, the disk reading worked and the ping check ran. Dec 7, 2026 additions (qBittorrent, Prometheus, Loki, desktop metrics and journal): built the same way, all five cards showed, and the qBittorrent card read live numbers from a stand-in qBittorrent on 127.0.0.1 with no key. The four new Tailscale routes were checked in the built serve script only. Not yet checked on the desktop itself: the live status dots, CPU temperature, the drives on `/vault`, `/data` and `/mnt/game-drive`, the Jellyfin and Immich numbers, and Chrome's start page.
