@@ -1,6 +1,9 @@
 # Loki: stores the desktop's logs so Grafana can search them. API on
-# 127.0.0.1:3100 only; Fluent Bit (infra/fluent-bit) sends the journal here,
-# and Grafana on this machine is the way to look at the logs.
+# 127.0.0.1:3100; Fluent Bit (infra/fluent-bit) sends the journal here,
+# and Grafana on this machine is the way to look at the logs. Since Dec 7
+# 2026 Tailscale Serve also publishes the API on
+# https://nixos.taile9f484.ts.net:3100 (tailnet only, no sign-in) for its
+# Homepage card (network/tailscale.nix). Loki has no web page of its own.
 # https://github.com/NixOS/nixpkgs/blob/nixos-26.05/nixos/modules/services/monitoring/loki.nix
 # https://grafana.com/docs/loki/latest/operations/storage/retention/
 { config, lib, ... }:

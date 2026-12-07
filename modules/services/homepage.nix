@@ -6,8 +6,9 @@
 # - Top bar: resources (storage drives, CPU temperature), clock and date.
 # - Every service card: a site monitor dot (hover it for the response time).
 # - Groups in order: Media, Infra, AI, GitHub; then the device pings.
-# - Cards compact except Jellyfin (live stats) and qBittorrent (left out
-#   while qBittorrent is off; add its card when it's back on).
+# - Cards compact except Jellyfin and qBittorrent (live stats). qBittorrent's
+#   card went on Dec 7 2026 (Riley's pick); its stats need no key, because
+#   qBittorrent skips the login for requests from 127.0.0.1.
 # - Bookmarks: WTAMU portal, GitHub, Pi-hole admin. No Pi-hole stats card.
 # - Ping status for Minty and the Pi. No phone, no Surface.
 # - Look: dark, zinc grey, white icons. Nothing loaded from outside services:
@@ -85,6 +86,9 @@ let
     "source-branch"
     "laptop"
     "raspberry-pi"
+    "download"
+    "fire"
+    "text-search"
   ];
   icon = name: "/icons/white/${name}.svg";
   package = pkgs.homepage-dashboard.overrideAttrs (old: {
@@ -250,6 +254,18 @@ in
               description = "Indexers";
               siteMonitor = local 9696 "/ping";
             })
+            (card "qBittorrent" {
+              icon = icon "download";
+              href = plain desktopIp 8080;
+              description = "Torrents, through PIA";
+              siteMonitor = local 8080 "/api/v2/app/version";
+              # No username or password: qBittorrent skips the login for
+              # 127.0.0.1 (LocalHostAuth = false in arr/qbittorrent.nix).
+              widget = {
+                type = "qbittorrent";
+                url = local 8080 "";
+              };
+            })
             (card "Cleanuparr" {
               icon = icon "broom";
               href = serve 11011;
@@ -265,6 +281,18 @@ in
               href = serve 3000;
               description = "Machine stats and logs";
               siteMonitor = local 3000 "/api/health";
+            })
+            (card "Prometheus" {
+              icon = icon "fire";
+              href = serve 9090;
+              description = "Stats store behind Grafana";
+              siteMonitor = local 9090 "/-/ready";
+            })
+            (card "Loki" {
+              icon = icon "text-search";
+              href = "${serve 3100}/services";
+              description = "Log store behind Grafana (status list only)";
+              siteMonitor = local 3100 "/ready";
             })
             (card "Uptime Kuma" {
               icon = icon "heart-pulse";
@@ -317,6 +345,18 @@ in
             (card "RustDesk" {
               icon = icon "remote-desktop";
               description = "Desktop remote control, ${desktopIp} port 21118 in the RustDesk app";
+            })
+            (card "Desktop metrics" {
+              icon = icon "gauge";
+              href = "${serve 9100}/metrics";
+              description = "Node exporter on the desktop";
+              siteMonitor = local 9100 "/metrics";
+            })
+            (card "Desktop journal" {
+              icon = icon "text-box-outline";
+              href = "${serve 19531}/browse";
+              description = "Journal gateway on the desktop";
+              siteMonitor = local 19531 "/browse";
             })
             (card "Minty metrics" {
               icon = icon "gauge";

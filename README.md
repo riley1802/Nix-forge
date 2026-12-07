@@ -219,7 +219,10 @@ The NixOS firewall stays enabled.
   source. The first sign-in is admin/admin; change it at once. The secret key
   is `secrets/grafana-secret-key.age`. The Node Exporter Full dashboard is a
   pinned, read-only file in `modules/infra/grafana-dashboards/`.
-- Loki listens on `127.0.0.1:3100` only and keeps one year of logs under
+- Prometheus (`127.0.0.1:9090`) and Loki (`127.0.0.1:3100`) are also on
+  Tailscale Serve since Dec 7, 2026 (`nixos.taile9f484.ts.net:9090` and
+  `:3100`, no sign-in), for their Homepage cards.
+- Loki listens on `127.0.0.1:3100` and keeps one year of logs under
   `/var/lib/loki`. Fluent Bit reads the systemd journal, Podman containers
   included, and sends it there. Grafana has Loki as a data source: Explore,
   then Loki, then a query such as `{unit="grafana.service"}`. Labels are
@@ -585,7 +588,9 @@ It connects outbound to Discord only (no listener port). Credentials live in
 `modules/services/status-pages.nix` exposes read-only loopback endpoints for
 n8n homelab workflows: Prometheus node exporter metrics at
 `http://127.0.0.1:9100/metrics` and the systemd journal gateway at
-`http://127.0.0.1:19531`. Nothing is opened on the LAN or tailnet.
+`http://127.0.0.1:19531`. Nothing is opened on the LAN. Since Dec 7, 2026
+Tailscale Serve also publishes both on the tailnet, with no sign-in
+(`nixos.taile9f484.ts.net:9100` and `:19531`), for their Homepage cards.
 
 ## Backups
 

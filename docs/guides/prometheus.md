@@ -7,7 +7,7 @@ Prometheus stores the desktop's machine stats (CPU, memory, disks, network, fail
 ## At a glance
 | | |
 |---|---|
-| Address | none on the tailnet (loopback only); view it through [Grafana](grafana.md) |
+| Address | https://nixos.taile9f484.ts.net:9090 (Prometheus) and https://nixos.taile9f484.ts.net:9100/metrics (node exporter), tailnet only through Tailscale Serve, no sign-in (since Dec 7, 2026); [Grafana](grafana.md) is still the place to read the data |
 | Local port | Prometheus 127.0.0.1:9090, node exporter 127.0.0.1:9100 |
 | Unit | `prometheus.service`, `prometheus-node-exporter.service` |
 | Config | `modules/infra/prometheus.nix`, `modules/services/status-pages.nix` |
@@ -18,7 +18,7 @@ Prometheus stores the desktop's machine stats (CPU, memory, disks, network, fail
 Source files: `modules/infra/prometheus.nix`, `modules/services/status-pages.nix`, `hosts/nixos/default.nix`, `README.md`.
 
 - On/off lines: `my.infra.prometheus.enable = true;` and `my.services.status-pages.enable = true;` in `hosts/nixos/default.nix`.
-- Prometheus listens on `127.0.0.1:9090` only. No HTTPS name is put in front of it on purpose; Grafana on this machine is the way to look.
+- Prometheus listens on `127.0.0.1:9090`. Since Dec 7, 2026 (your pick, for its Homepage card) Tailscale Serve publishes it at https://nixos.taile9f484.ts.net:9090 with no sign-in, and the node exporter at https://nixos.taile9f484.ts.net:9100/metrics. The firewall stays closed; Serve is the only way in from the tailnet. Its admin API (delete data, shut down) is off by default and stays off.
 - Keeps data for `1y` (one year), in `/var/lib/prometheus2`. The config estimates about 8 GB a year.
 - Asks every target every `15s`.
 - What it scrapes (the complete list in the config):
@@ -38,7 +38,7 @@ The unit names `prometheus.service` and `prometheus-node-exporter.service` are t
 ## Hook it up
 - **Grafana:** already connected as the default data source `Prometheus` (`http://127.0.0.1:9090`). Nothing to do.
 - **n8n:** reads `http://127.0.0.1:9100/metrics` directly (status-pages).
-- **Your browser on the desktop:** http://127.0.0.1:9090 opens Prometheus's own page. Not reachable from other devices.
+- **Your browser:** https://nixos.taile9f484.ts.net:9090 from any tailnet device (or http://127.0.0.1:9090 on the desktop) opens Prometheus's own page. It's the **Prometheus** card on [Homepage](homepage.md); **Desktop metrics** is the node exporter's raw page.
 - **Adding another device (not set up today):** that device has to run a node exporter that the desktop can reach over the tailnet, and a new entry goes under `scrapeConfigs` in `modules/infra/prometheus.nix`, shaped like the `node` job with the device's tailnet name and port. Minty's tailnet name in the README is `rileys-minty.taile9f484.ts.net`; whether Minty runs a node exporter is not confirmed from this repo.
 
 ## Use it

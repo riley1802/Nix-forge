@@ -236,7 +236,7 @@ A small Discord bot that lets you DM questions to your homelab.
 - **Full guide:** [guides/homelab-ask-bot.md](guides/homelab-ask-bot.md)
 
 ### Homepage
-Homepage is your start page: every service on the tailnet in one place, with a status dot on each card (hover it for the response time), storage and CPU temperature on top, and live Jellyfin and Immich numbers.
+Homepage is your start page: every service on the tailnet in one place, with a status dot on each card (hover it for the response time), storage and CPU temperature on top, and live Jellyfin, Immich and qBittorrent numbers.
 
 - **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:3010 (tailnet only); Chrome on the desktop opens it at startup
 - **Unit:** `homepage-dashboard.service`
@@ -288,9 +288,9 @@ Jellyfin is the home media server: it plays the TV shows, movies and music that 
 ### Journal gateway (desktop)
 `systemd-journal-gatewayd` is a small read-only web page that hands out the desktop's log lines (the systemd journal) over HTTP.
 
-- **Where:** NixOS desktop (`nixos`)
+- **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:19531/browse (tailnet only, **no sign-in**)
 - **Unit:** `systemd-journal-gatewayd.socket` (starts `systemd-journal-gatewayd.service` on the first request)
-- **Restart:** `sudo systemctl restart systemd-journal-gatewayd.socket`
+- **Restart:** `pkexec systemctl restart systemd-journal-gatewayd.socket`
 - **Health:** `systemctl status systemd-journal-gatewayd.socket --no-pager`
 - **Key file:** none
 - **Full guide:** [guides/journal-gateway-desktop.md](guides/journal-gateway-desktop.md)
@@ -318,9 +318,9 @@ Lidarr runs the music library: add an artist, and it finds albums through Prowla
 ### Loki
 Loki stores every log line the desktop writes, for one year, so you can search them in [Grafana](guides/grafana.md).
 
-- **Where:** NixOS desktop (`nixos`)
+- **Where:** NixOS desktop (`nixos`); API at https://nixos.taile9f484.ts.net:3100 (tailnet only, no sign-in, no web page; read logs in Grafana)
 - **Unit:** `loki.service`
-- **Restart:** `sudo systemctl restart loki.service`
+- **Restart:** `pkexec systemctl restart loki.service`
 - **Health:** `curl -s http://127.0.0.1:3100/ready`
 - **Key file:** none
 - **Full guide:** [guides/loki.md](guides/loki.md)
@@ -478,9 +478,9 @@ One PostgreSQL server holds the databases of Immich, FreshRSS and the Cassini hu
 ### Prometheus and the node exporter
 Prometheus stores the desktop's machine stats (CPU, memory, disks, network, failed services) for one year.
 
-- **Where:** NixOS desktop (`nixos`)
+- **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:9090 and node exporter https://nixos.taile9f484.ts.net:9100/metrics (tailnet only, no sign-in)
 - **Unit:** `prometheus.service`, `prometheus-node-exporter.service`
-- **Restart:** `sudo systemctl restart prometheus.service`
+- **Restart:** `pkexec systemctl restart prometheus.service`
 - **Health:** `curl -s http://127.0.0.1:9090/-/ready`
 - **Key file:** none
 - **Full guide:** [guides/prometheus.md](guides/prometheus.md)
@@ -500,7 +500,7 @@ qBittorrent is the torrent client.
 
 - **Where:** NixOS desktop (`nixos`); http://nixos.taile9f484.ts.net:8080 (tailnet only, asks for the WebUI login)
 - **Unit:** `qbittorrent.service`; `qbittorrent-prefer-video.service` + `.timer` (queue helper, every minute)
-- **Restart:** `sudo systemctl restart qbittorrent.service`
+- **Restart:** `pkexec systemctl restart qbittorrent.service`
 - **Health:** `systemctl status qbittorrent.service --no-pager`
 - **Key file:** WebUI user and password hash saved in `/var/lib/qBittorrent/qBittorrent/config/webui-username-line` and `webui-password-line` (never in Git)
 - **Full guide:** [guides/qbittorrent.md](guides/qbittorrent.md)

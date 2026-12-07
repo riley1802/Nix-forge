@@ -7,7 +7,7 @@ Loki stores every log line the desktop writes, for one year, so you can search t
 ## At a glance
 | | |
 |---|---|
-| Address | none on the tailnet (loopback only); search it in [Grafana](grafana.md) Explore |
+| Address | https://nixos.taile9f484.ts.net:3100 (API only, tailnet only through Tailscale Serve, no sign-in; since Dec 7, 2026); search logs in [Grafana](grafana.md) Explore |
 | Local port | 127.0.0.1:3100 (HTTP), 127.0.0.1:9096 (gRPC, internal) |
 | Unit | `loki.service` |
 | Config | `modules/infra/loki.nix` |
@@ -28,7 +28,7 @@ Source files: `modules/infra/loki.nix`, `modules/infra/fluent-bit.nix`, `modules
 ## Hook it up
 - **Fluent Bit** pushes the journal to `127.0.0.1:3100`. Labels on each line: `job="journal"`, `host="desktop"`, `unit`, `identifier`, `priority`. Nothing else sends to Loki today.
 - **Grafana** reads it. Nothing to set up.
-- Another program could push to `http://127.0.0.1:3100/loki/api/v1/push`, but only from this machine; nothing is opened on the network.
+- Another program on this machine can push to `http://127.0.0.1:3100/loki/api/v1/push`. Since Dec 7, 2026 (your pick, for its Homepage card) Tailscale Serve also publishes the API at https://nixos.taile9f484.ts.net:3100 with no sign-in, so a tailnet device could read or push logs too. Loki has no web page: the **Loki** card on [Homepage](homepage.md) opens `/services`, a plain text list of its parts and whether each is running. The firewall stays closed.
 
 ## Use it
 1. **Search in Grafana.** Why: the easy way. Hamburger menu (three lines, top left), **Explore**, pick **Loki**, switch to **Code**, type `{unit="loki.service"}`, press **Run query**. Check: lines appear.
@@ -98,7 +98,7 @@ In `modules/infra/loki.nix`, commit, push `staging`:
 ## Troubleshooting
 | Symptom | Cause | Check | Fix |
 |---|---|---|---|
-| Explore shows no Loki lines | Loki down | `curl -s http://127.0.0.1:3100/ready` | `sudo systemctl restart loki.service`, read its journal |
+| Explore shows no Loki lines | Loki down | `curl -s http://127.0.0.1:3100/ready` | `pkexec systemctl restart loki.service`, read its journal |
 | Newest lines missing, older ones there | Fluent Bit stopped sending | `systemctl is-active fluent-bit.service` | See [Fluent Bit](fluent-bit.md) |
 | Loki answers 500 for a few seconds after start | Normal start-up; Fluent Bit retries (config comment, Dec 2) | `journalctl -u fluent-bit.service -n 20 --no-pager` | Wait a minute |
 | "no schema config found for time" | A line older than the schema start date | `journalctl -u loki.service -n 50 --no-pager` | Keep `from` at or before the oldest log you want |
