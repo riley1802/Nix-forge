@@ -96,6 +96,22 @@ cd ~ && opencode
 ```
 Then paste everything below the `---` line of that prompt. opencode on Qwen4 can run shell commands and edit files, which the prompt needs.
 
+## Your skills (how it knows you)
+
+opencode loads Riley's skills from `~/.config/opencode/skills/` and the always-on profile from `~/.config/opencode/AGENTS.md`. Each is a symlink into the Nix-forge clone at `~/Nix-forge`, so a `git pull` there updates them; nothing to copy.
+
+| What | Links to | Loads |
+|---|---|---|
+| `AGENTS.md` | `agent-skills/riley-core.md` | every session |
+| `skills/working-with-riley` | `agent-skills/skills/working-with-riley` | when the task needs it |
+| `skills/task-workflow` | `agent-skills/skills/task-workflow` | when the task needs it |
+| `skills/pr-merge-flow` | `agent-skills/skills/pr-merge-flow` | when the task needs it |
+| `skills/nixos-managing` | `pi/skills/nixos-managing` | when the task needs it |
+
+- **Update:** `cd ~/Nix-forge && git pull`. A new skill folder in `agent-skills/skills/` needs one more link: `ln -sfn ~/Nix-forge/agent-skills/skills/<name> ~/.config/opencode/skills/`.
+- **Check:** `ls -l ~/.config/opencode/skills/` shows the links; `opencode run "List the names of the skills you can load, names only."` should name all of them.
+- **Remove:** `rm ~/.config/opencode/skills/<name>` (removes the link only; the repo copy stays).
+
 ## Start, stop, restart
 The terminal UI starts when you run `opencode` and stops when you quit it (Ctrl+C, or `/exit`).
 
