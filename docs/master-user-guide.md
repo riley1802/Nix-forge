@@ -578,6 +578,15 @@ Vaultwarden is a Bitwarden-compatible password server.
 
 ## Minty
 
+### GitHub keys on Minty
+SSH keys that let Minty pull and push your GitHub repos, for you and for local agents (opencode, Qwen4).
+
+- **Where:** Minty; account key `~/.ssh/github_minty` (push + pull, all repos), read-only deploy key `~/.ssh/nixforge_deploy` (Nix-forge only); `~/.ssh/config` picks them
+- **Use:** `git -C ~/Nix-forge pull`; push only work branches, then open a PR
+- **Health:** `ssh -T git@github.com` says "successfully authenticated"; `git -C ~/Nix-forge push --dry-run origin HEAD` shows no "Permission denied"
+- **Commits:** set `git config --global user.name` and `user.email` once (empty for now)
+- **Full guide:** [guides/minty-github-keys.md](guides/minty-github-keys.md)
+
 ### Hermes agent
 Hermes is an AI agent you text through a chat app (you picked Discord) that runs tasks on Minty's terminal.
 
@@ -644,6 +653,7 @@ opencode is a terminal and web coding agent, hooked to your own models on PolySt
 - **Where:** Minty; run `opencode` in a project folder (`~/.opencode/bin/opencode` in scripts). Config `~/.config/opencode/opencode.json`; background server `opencode serve --service` on http://127.0.0.1:49374, **no systemd unit**
 - **Use:** `opencode` opens on Qwen4; `/models` (or Ctrl+X, M) switches to Qwen3.6 (prose, 128K context) or Flint, or to a set context size (e.g. "Qwen3.6 (prose) 64K"); one-shot: `opencode run "prompt"`
 - **Restart:** after config edits `opencode reload`; server: `pgrep -af 'opencode serve'`
+- **Skills:** your agent-skills (profile + 4 skills) load from `~/.config/opencode/skills/` and `AGENTS.md`, symlinked to the Nix-forge clone; `git pull` there updates them. See the guide's "Your skills" section
 - **Health:** `~/.opencode/bin/opencode models | grep polystrata` lists 11 models (3 base + 8 context sizes); logs `~/.local/share/opencode/log/opencode.log`
 - **Full guide:** [guides/opencode.md](guides/opencode.md)
 
