@@ -93,11 +93,11 @@ by `nixos-generate-config` and should not be edited by hand.
 - Netdata was removed. `modules/network/tailscale.nix` still turns off a
   leftover Serve route on port 19999. PIA's port-forward API also uses
   outbound HTTPS to port 19999. That is not a local listener. The same
-  unit turns off retired Serve ports: 3010 (Homepage), 19999 (Netdata),
+  unit turns off retired Serve ports: 19999 (Netdata),
   7575 (homarr), 8081, 8082, 8084, 8085, 8087, and 8088.
   Port 8083 is Spark-X2.6-4B when `my.services.spark.enable` is true.
   Active Serve ports are 2283 Immich, 5678 n8n, 2586 ntfy, 3001 Uptime
-  Kuma, 8083 Spark, 11011 Cleanuparr, and 3000 Grafana.
+  Kuma, 8083 Spark, 11011 Cleanuparr, 3000 Grafana, and 3010 Homepage.
 - Jellyfin, lidarr-drive, and the other arr apps live in
   `modules/services/arr/`. With `lidarr-drive` enabled, the nightly copy
   timer is installed and uses the desktop user's rclone config at

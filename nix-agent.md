@@ -49,6 +49,14 @@ Riley's push rule still applies: agents push only when he asks. `nixctl apply` m
 - Chrome's secure DNS stays off. With it on, Chrome asks Cloudflare and cannot resolve `nixos.taile9f484.ts.net`. MagicDNS names for `taile9f484.ts.net` go through dnsproxy to `100.100.100.100`. Tailscale's own DNS client stays off so it does not replace that forwarder.
 - `*.ts.net` in Chrome is HTTPS-only. `http://nixos.taile9f484.ts.net:PORT` times out. Tailscale Serve terminates TLS. The app itself listens on `127.0.0.1`.
 
+## Homepage rule (Riley, Dec 6 2026)
+
+Every service on any of Riley's devices (this desktop, Minty, the Pi) that is reachable on Tailscale has a card on Homepage (`modules/services/homepage.nix`, https://nixos.taile9f484.ts.net:3010). Services that are not on Tailscale stay off it. Every service that can be on Tailscale should be.
+
+1. Adding, moving, renaming or removing a service on any device means updating its Homepage card in the same change: href (Serve HTTPS address, or the tailnet IP for plain HTTP), siteMonitor (loopback URL for desktop services), group, and the services table in `docs/guides/homepage.md`.
+2. A service that could be on Tailscale but isn't: list it for Riley. Don't publish it yourself.
+3. Groups stay in his order: Media, Infra, AI, GitHub, Devices. Official widgets only, no custom CSS or JS, white icons from the `icons` list in the module, nothing loaded from outside services, no orange.
+
 ## How a service is published
 
 - Bind the app to loopback. Open the port on `tailscale0` only. Add the route in the single Tailscale Serve unit. A second unit that also writes Serve config races the first and drops routes at boot.
@@ -92,6 +100,7 @@ Riley's push rule still applies: agents push only when he asks. `nixctl apply` m
 - Nemotron Speech Streaming (`services/nemotron-speech`, NeMo-Speech.cpp) is live speech-to-text on the RTX 3050, 127.0.0.1:8089, under `packages/gpu-vram-guard.nix`: capped at 1.75 GiB, and it will not start or keep running if the display card runs short. Fluid Speech Pro (`services/fluid-speech`, parakeet.cpp, port 8090) is configured and off. The RTX 3050 is the display. Do not bring back the old llama.cpp servers. Pi (`apps/pi`) is the coding agent on that server. Its config is `/etc/nixos/pi`, extensions are `pi/extensions/`, sessions stay in `~/.local/state/pi/sessions`, and pi-memory notes stay in `~/.local/state/pi/memory`. Do not start a second llama.cpp.
 - Jarvis's voice (`services/jarvis-voice`, unit `jarvis-voice`, log `/var/lib/jarvis-voice-tts/service.log`) is Chatterbox Turbo on the GTX 1660 SUPER, Riley's pick (Dec 1, 2026): OpenAI-style `POST /v1/audio/speech` on 127.0.0.1:8092, under `packages/gpu-vram-guard.nix` (cap 5,000 MiB). Its uv venv lives in `/var/lib/jarvis-voice-tts`; the voice is `voice.flac` in the module. `.github/workflows/tts-check.yml` speaks and times a test clip. The one-off `jarvis-voice-samples` job is removed; `/var/lib/jarvis-voice-samples` (a few MB of old samples) and `/var/lib/jarvis-voice` (about 6 GB, the first deploy's venv, owned by nobody) are unused and need sudo to remove.
 - nixctl-bridge listens on 127.0.0.1:8094 for the Discord operator. Do not publish it off loopback. Read-only nixctl runs immediately. A command saved earlier runs as saved. Anything else waits for Discord approval.
+- Homepage (`services/homepage`, unit `homepage-dashboard`) is back on Riley's ask (Dec 6, 2026): 127.0.0.1:3010, tailnet HTTPS on 3010, Chrome's recommended start page. Widget keys for Immich and Jellyfin are in `/var/lib/homepage-keys/keys.env` (root-only, not git), written by `pkexec homepage-keys`. Follow the Homepage rule above.
 - Comin (`core/comin`) pulls `riley1802/Nix-forge` `main` every 60s and switches. `main` only moves when CI promote is green.
 - GitHub Actions runner `nix-forge` (`core/github-runner`) runs `.github/workflows/check.yml` on this desktop.
 - homelab-ask-bot is a Discord DM bridge to the n8n ask-homelab webhook on loopback. Secrets are in `~/.config/homelab-ask-bot/`, not git.
@@ -103,7 +112,7 @@ Riley's push rule still applies: agents push only when he asks. `nixctl apply` m
   use an age secret.
 ## Removed on purpose
 
-Do not bring these back unless Riley asks in this chat: GitLab, the Rust game server, Hermes, Ghostty, Goose, the Tauri Homeport app, Homepage, Netdata, World Monitor, the Raspberry Pi host, and the Pi OS / USB-bootstrap scripts. Building an aarch64 Pi image on this desktop runs under qemu and pegs every core for hours. The Pi GNOME session also boot-looped on a Pi 4.
+Do not bring these back unless Riley asks in this chat: GitLab, the Rust game server, Hermes, Ghostty, Goose, the Tauri Homeport app, Netdata, World Monitor, the Raspberry Pi host, and the Pi OS / USB-bootstrap scripts. Building an aarch64 Pi image on this desktop runs under qemu and pegs every core for hours. The Pi GNOME session also boot-looped on a Pi 4.
 
 Also removed, with their modules: Obsidian, Vault Pi (`apps/pi-vault`), Crawl4AI, Breeze TTS, the research data platform, EmbeddingGemma, Homarr, Homelable, Kokoro, the old llama.cpp servers (ports 8081, 8082, 8084, 8085, 8087, and 8088), Open Terminal, SearXNG, and Open WebUI. Spark on 8083 (`services/spark`) is the current llama.cpp server and replaced the old stack. Retired Serve ports are turned off by `modules/network/tailscale.nix`. Old files under `/var/lib` were left on disk. Their secret files were deleted from `secrets/` on 2026-12-04 (still in git history). `llama-api-key` stays wired to `services/spark`.
 

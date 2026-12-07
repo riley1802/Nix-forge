@@ -4,6 +4,8 @@ One short section for everything running on Riley's devices: what it is, where i
 
 **Rule:** anything added to any device gets a section here and a full guide, written with the change.
 
+**Homepage rule:** anything on any device that is reachable on Tailscale also gets a card on [Homepage](guides/homepage.md), in the same change.
+
 **Commands:** written from the config and the devices on Dec 6, 2026. Desktop commands haven't been test-run. Minty and Pi commands marked as run in each guide's Tested section ran read-only. Read-only checks (status, logs, health) are safe to try first.
 
 ## Devices
@@ -232,6 +234,16 @@ A small Discord bot that lets you DM questions to your homelab.
 - **Health:** `systemctl status homelab-ask-bot.service --no-pager`
 - **Key file:** `~/.config/homelab-ask-bot/discord-token`, `~/.config/homelab-ask-bot/allowed-user-id`, `~/.config/homelab-ask-bot/ask-key` (not in git, mode 600)
 - **Full guide:** [guides/homelab-ask-bot.md](guides/homelab-ask-bot.md)
+
+### Homepage
+Homepage is your start page: every service on the tailnet in one place, with a status dot on each card (hover it for the response time), storage and CPU temperature on top, and live Jellyfin and Immich numbers.
+
+- **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:3010 (tailnet only); Chrome on the desktop opens it at startup
+- **Unit:** `homepage-dashboard.service`
+- **Restart:** `pkexec systemctl restart homepage-dashboard`
+- **Health:** `systemctl status homepage-dashboard --no-pager`
+- **Keys:** `pkexec homepage-keys` saves the Immich and Jellyfin API keys (root-only file, not in git)
+- **Full guide:** [guides/homepage.md](guides/homepage.md)
 
 ### Immich
 Immich is the self-hosted photo and video backup and gallery.
