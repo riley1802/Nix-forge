@@ -12,7 +12,7 @@ opencode is a terminal (and web) coding agent. On Minty it talks to your own mod
 | Background server | `opencode serve --service`, http://127.0.0.1:49374, started Dec 4 by hand, **no systemd unit** |
 | Model config | `~/.config/opencode/opencode.json` (mode 600) |
 | Server password | `~/.config/opencode/service.json` (path only, never share it) |
-| Models | `polystrata/qwen4-35b-a3b-ista-iq3xxs-q8t` (default; the old name `qwen4-35b-a3b-ud-q3_k_xl` still works), `polystrata/qwen3.6-35b-a3b-ud-q3_k_m` (prose), `polystrata/flint-40b-a2.5b-ud-q3_k_xl` |
+| Models | `polystrata/qwen4-35b-a3b-ista-iq3xxs-q8t` (default; the old name `qwen4-35b-a3b-ud-q3_k_xl` still works), `polystrata/qwen3.6-35b-a3b-ud-q3_k_m` (prose), `polystrata/flint-40b-a2.5b-ud-q3_k_xl`, plus 8 context-size names (since Dec 7): the same names ending in `-32k`/`-64k`/`-128k` (Qwen3.6), `-64k`/`-128k`/`-256k` (Qwen4), `-64k`/`-128k` (Flint) |
 | Model server | PolyStrata, https://rileys-minty.taile9f484.ts.net:8090/v1 (tailnet only) |
 | API key | read from `~/.config/polystrata/api-key` at runtime, never written into the config |
 | Logs | `~/.local/share/opencode/log/opencode.log` |
@@ -81,6 +81,14 @@ PolyStrata keeps one model in GPU memory. Switching swaps models, so the first r
   ```
 Check: the model name shows `qwen3.6-35b-a3b-ud-q3_k_m`. Qwen3.6 is a writing model, not a coding one; keep Qwen4 for code. opencode's own thinking setting for it is untested. PolyStrata runs Qwen3.6 at 128K context and it reads pictures, but sending pictures from opencode is untested.
 
+## Pick a context size
+`/models` lists each model at set sizes too, with names like **Qwen3.6 (prose) 64K**. Same model, smaller or bigger context; see [PolyStrata context-size names](polystrata.md#context-size-names).
+- **One-shot:** `opencode run -m polystrata/qwen4-35b-a3b-ista-iq3xxs-q8t-64k "your prompt"`
+- Each entry in `opencode.json` carries `"limit": {"context": <size>, "output": 8192}`, because without it opencode assumes 32,000. A new size needs a matching entry, then `opencode reload`.
+- Switching sizes reloads the model in PolyStrata, like switching models.
+
+Check: the bottom bar shows the name with its size, e.g. `qwen4-35b-a3b-ista-iq3xxs-q8t-64k`.
+
 ## Run the Qwen4 guides prompt with it
 `docs/prompts/qwen4-finish-user-guides.md` is meant for this setup:
 ```sh
@@ -109,7 +117,7 @@ Check: prints `Configuration reloaded`.
 ```sh
 ~/.opencode/bin/opencode models | grep polystrata
 ```
-Check: three lines, `polystrata/flint-40b-a2.5b-ud-q3_k_xl`, `polystrata/qwen3.6-35b-a3b-ud-q3_k_m` and `polystrata/qwen4-35b-a3b-ista-iq3xxs-q8t`.
+Check: 11 lines: the three base names `polystrata/flint-40b-a2.5b-ud-q3_k_xl`, `polystrata/qwen3.6-35b-a3b-ud-q3_k_m`, `polystrata/qwen4-35b-a3b-ista-iq3xxs-q8t`, plus their 8 context-size names.
 
 ```sh
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:49374/
@@ -140,3 +148,5 @@ Shows what opencode did and any errors. For the model side, see PolyStrata's log
 On Minty on Dec 6, 2026: `opencode reload` printed "Configuration reloaded"; `opencode models` listed both polystrata models; `opencode run -m polystrata/qwen4-35b-a3b-ud-q3_k_xl "Reply with exactly one line: hello from qwen4"` printed `hello from qwen4`, exit 0, in 53 s (including loading Qwen4 from idle; GPU went 243 → 7,279 MiB). Not tested: Flint through opencode, the web app on 49374, the terminal UI, the `/models` switch.
 
 On Minty on Dec 6, 2026 (Qwen3.6 added): config backed up to `~/polystrata/config-backup/opencode.json.2026-12-06`; `opencode reload` printed "Configuration reloaded"; `opencode models | grep polystrata` showed three lines. Not tested: a chat with Qwen3.6 through opencode.
+
+On Minty on Dec 7, 2026 (context-size names): backup `~/polystrata/config-backup/opencode.json.pre-ctx-2026-12-07`; 8 entries added with matching `limit.context`; default and the browse MCP block kept; JSON valid; `opencode models` lists 11 polystrata models. Not tested: a chat through opencode on the new sizes.

@@ -630,9 +630,9 @@ Open WebUI is a ChatGPT-style web page for local models.
 opencode is a terminal and web coding agent, hooked to your own models on PolyStrata (Qwen4 by default; Qwen3.6 for prose and Flint on request).
 
 - **Where:** Minty; run `opencode` in a project folder (`~/.opencode/bin/opencode` in scripts). Config `~/.config/opencode/opencode.json`; background server `opencode serve --service` on http://127.0.0.1:49374, **no systemd unit**
-- **Use:** `opencode` opens on Qwen4; `/models` (or Ctrl+X, M) switches to Qwen3.6 (prose, 128K context) or Flint; one-shot: `opencode run "prompt"`
+- **Use:** `opencode` opens on Qwen4; `/models` (or Ctrl+X, M) switches to Qwen3.6 (prose, 128K context) or Flint, or to a set context size (e.g. "Qwen3.6 (prose) 64K"); one-shot: `opencode run "prompt"`
 - **Restart:** after config edits `opencode reload`; server: `pgrep -af 'opencode serve'`
-- **Health:** `~/.opencode/bin/opencode models | grep polystrata` lists 3 models; logs `~/.local/share/opencode/log/opencode.log`
+- **Health:** `~/.opencode/bin/opencode models | grep polystrata` lists 11 models (3 base + 8 context sizes); logs `~/.local/share/opencode/log/opencode.log`
 - **Full guide:** [guides/opencode.md](guides/opencode.md)
 
 ### PolyStrata
@@ -645,6 +645,7 @@ PolyStrata is the one local model server on Minty: Qwen4 (coding), Qwen3.6 (pros
 - **Key file:** `~/.config/polystrata/api-key` (mode 600)
 - **Qwen4:** `qwen4-35b-a3b-ista-iq3xxs-q8t`, ISTA IQ3_XXS with Unsloth's Q8_0 table (since Dec 6); the old name still works; rollback steps in the full guide
 - **Qwen3.6 context:** 128K tokens (since Dec 6); a chat longer than that gets a clear error
+- **Context sizes (since Dec 7):** add `-32k`/`-64k`/`-128k` to the Qwen3.6 name, `-64k`/`-128k`/`-256k` to Qwen4's, `-64k`/`-128k` to Flint's, e.g. `qwen4-35b-a3b-ista-iq3xxs-q8t-64k`; same model, one config file per size; switching sizes reloads the model
 - **Pictures:** Qwen3.6 only, sent as an OpenAI `image_url` part (base64); reader on the CPU, no GPU memory; picture limit 1024 tokens, so 9 px text reads, and a picture request takes about 20 to 25 s
 - **Full guide:** [guides/polystrata.md](guides/polystrata.md)
 

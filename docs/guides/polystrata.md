@@ -28,6 +28,16 @@ PolyStrata is the one local model server on Minty. It serves Qwen4 (coding), Qwe
   | `qwen3.6-35b-a3b-ud-q3_k_m` | prose: reports, emails, explanations | 131,072 (since Dec 6) | 300 s (5 min) |
   | `flint-40b-a2.5b-ud-q3_k_xl` | general, on request | 262,144 | 300 s (5 min) |
 
+  Context-size names (since Dec 7, 2026): pick a model at a set context by adding a size to its name. Same model files and settings, only the context differs.
+
+  | Base name | Extra names (context) |
+  |---|---|
+  | `qwen3.6-35b-a3b-ud-q3_k_m` | `-32k` (32,768), `-64k` (65,536), `-128k` (131,072, same as the base name) |
+  | `qwen4-35b-a3b-ista-iq3xxs-q8t` | `-64k` (65,536), `-128k` (131,072), `-256k` (262,144, same as the base name) |
+  | `flint-40b-a2.5b-ud-q3_k_xl` | `-64k` (65,536), `-128k` (131,072) |
+
+  Example: `qwen4-35b-a3b-ista-iq3xxs-q8t-64k`. The Qwen3.6 ones read pictures too. Each counts as its own model, so going from one size to another reloads the model (same wait as a swap). See [Context-size names](#context-size-names) below.
+
   Idle values as read from the three configs on Dec 6, 2026. At startup the server log printed "unloads after 120.0 s", which matches Qwen4's line, so check the journal if you want to see which value it's using. Only one model is in GPU memory at a time. Requests for another model wait in a queue, then PolyStrata swaps (about 7 s from idle, 14 s from a loaded model).
 - Sampling defaults (from `/props`): temperature 1.0, top_p 0.95, top_k 20, min_p 0.
 - Tailscale Serve publishes port 8090 on the tailnet with HTTPS. Funnel is off, so the internet can't reach it. See [Tailscale](tailscale.md).
@@ -153,6 +163,24 @@ User units run only while you're logged in unless linger is on (`loginctl show-u
 - Keep a copy in `~/polystrata/config-backup/` before editing.
 - New key: write a new random string into `~/.config/polystrata/api-key` (keep mode 600), restart, then update every app that uses it.
 
+## Context-size names
+PolyStrata has no per-name context setting (`aliases` only adds names), so each size is its own config file next to its base, named base + size, for example `~/polystrata/PolyStrata/terminal/strata-qwen4-ista-iq3xxs-q8t-64k.json`. Each is a copy of the base config with only `model_name`, `display_name` and the `--max-context` number in `args` changed. They point at the same GGUF files, engine, picture reader and expert profile; nothing was copied. The old Qwen4 alias stays on the base Qwen4 name only.
+
+- **Add another size:**
+  1. Task: copy a base config under a new name. Why: one file per size. Check: `ls ~/polystrata/PolyStrata/terminal/strata-*` shows the new file.
+     ```sh
+     cd ~/polystrata/PolyStrata/terminal && cp strata-flint-ud-q3_k_xl.json strata-flint-ud-q3_k_xl-32k.json
+     ```
+  2. Task: in the new file, change `model_name` (add `-32k`), `display_name`, and the number after `"--max-context"` (here `32768`); delete any `aliases` line. Why: two configs can't claim the same name. Check: `python3 -m json.tool strata-flint-ud-q3_k_xl-32k.json` prints the file without an error.
+  3. Task: restart and test. Check: `/v1/models` lists the new name, and a short request to it returns HTTP 200; `/v1/status` with it loaded shows the new context.
+     ```sh
+     systemctl --user restart polystrata
+     ```
+  4. Task: add it to opencode (see [opencode](opencode.md)).
+- **Remove one:** rename its file to end in `.off` (or delete it), then `systemctl --user restart polystrata`.
+- **Undo all of them:** rename the 8 `strata-*-{32k,64k,128k,256k}.json` files to `.off`, copy `~/polystrata/config-backup/opencode.json.pre-ctx-2026-12-07` over `~/.config/opencode/opencode.json`, then `systemctl --user restart polystrata` and `opencode reload`.
+- **Backups:** `~/polystrata/config-backup/*.pre-ctx-2026-12-07` (opencode.json, the three base configs and `start-polystrata.sh`; the last four weren't changed).
+
 ## Troubleshooting
 | Symptom | Likely cause | Check | Fix |
 |---|---|---|---|
@@ -268,3 +296,8 @@ Ran read-only on Minty on Dec 6, 2026: `status`, `is-enabled`, the journal, `/he
 - After the switch: a request by the new name and one by the old name both returned HTTP 200; Qwen3.6 and Flint still answered; `opencode models` listed 3 polystrata models.
 - Qwen3.6 config (`980e8a24…`) and Flint config (`8db6a2a9…`) unchanged. New config fingerprint `cce1f164…`, start script `aad969b7…`, opencode.json `7febc14f…`. No root needed.
 - Not tested (skipped at your ask, to save usage): speed, memory, how much of the table stays in RAM, long prompts, coding quality. Qwen4 has no picture reader, same as before.
+
+### Context-size names added, Dec 7, 2026
+- 8 new configs; base configs and `start-polystrata.sh` unchanged. Fingerprints (first 8): Qwen3.6 32K `045ac8aa`, 64K `b8ae8511`, 128K `782bca3e`; Qwen4 64K `ca3f5a6a`, 128K `1e730e20`, 256K `b6e967b7`; Flint 64K `e7bca838`, 128K `014731ad`; opencode.json `73d847a4`. No root needed.
+- **Tested:** all 12 names (8 new + 3 base + the old Qwen4 alias) answered a short prompt with HTTP 200, and after each request the engine reported the matching context (32768, 65536, 131072 or 262144). Flint at 128K loaded fine. The old alias loads the new Qwen4 at 262144.
+- **Not tested (skipped at your ask, to save usage):** speed, long prompts on the new sizes, pictures on the Qwen3.6 sizes.
