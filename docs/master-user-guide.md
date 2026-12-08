@@ -560,7 +560,7 @@ Sonarr runs the TV library: it tracks the shows Riley wants, asks Prowlarr for t
 A Rust dedicated server with Carbon: everything 10000x, instant crafting, 3000 map, 10 slots, tailnet only.
 
 - **Where:** NixOS desktop (`nixos`); join in Rust with F1 then `client.connect 100.84.132.3:28015` (tailnet only)
-- **Unit:** `rust-server.service` (the game), `rust-server-update.service` (SteamCMD, Carbon and plugins, before each start), `rust-server-rates.path` (puts 10000x into new config files)
+- **Unit:** `rust-server.service` (the game), `rust-server-update.service` (SteamCMD, Carbon and plugins, before each start), `rust-server-rates.path` (puts 10000x into new config files), `rust-server-wipe-restart.timer` (restart on wipe day, first Thursday 2 PM)
 - **Restart:** `pkexec systemctl restart rust-server` (also installs Rust and Carbon updates)
 - **Health:** `systemctl status rust-server --no-pager` and `journalctl -u rust-server -n 50 --no-pager`
 - **Key file:** `/var/lib/rust-server/rcon-password` (made on first start, never in the repo)

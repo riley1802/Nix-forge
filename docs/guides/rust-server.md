@@ -9,7 +9,7 @@ A Rust dedicated server with the Carbon mod framework, running as a native syste
 |---|---|
 | Join | In Rust press F1, type `client.connect 100.84.132.3:28015` |
 | Ports | 28015/UDP game, 28017/UDP query, 28016/TCP WebRCON. All on `tailscale0` only. Nothing on the LAN or the internet |
-| Units | `rust-server.service` (the game), `rust-server-update.service` (runs before each start), `rust-server-rates.path` and `rust-server-rates.service` |
+| Units | `rust-server.service` (the game), `rust-server-update.service` (runs before each start), `rust-server-rates.path` and `rust-server-rates.service`, `rust-server-wipe-restart.timer` (wipe day, 2 PM) |
 | Files | `/var/lib/rust-server/` (game in `server/`, about 10 GB) |
 | World save | `/var/lib/rust-server/server/server/rileys-10000x/` |
 | Mod files | `/var/lib/rust-server/server/carbon/` (`plugins/`, `configs/`, `modules/`) |
@@ -165,10 +165,18 @@ pkexec cat /var/lib/rust-server/rcon-password
 Riley's pick: Facepunch's monthly forced wipe only. There is no extra wipe timer.
 
 - Facepunch's forced wipe is the first Thursday of each month, around 1 PM Central. The update changes the save format, so the old map and blueprints stop loading.
-- The server only picks up an update when it restarts. Until then, players with the new game version can't connect. Restart it after the update is out:
+- The server only picks up an update when it restarts. So `rust-server-wipe-restart.timer` restarts it on wipe day, the first Thursday of the month at 2 PM Central (Riley's pick, Dec 8 2026). The restart runs `rust-server-update` first, which installs the new Rust build and Carbon's matching one. If the server is stopped at that time, it stays stopped.
+- Next wipe-day restarts: Jan 7, Feb 4, Mar 4 and Apr 1, 2027, all at 2 PM.
+- If Facepunch ships late (after 2 PM) and friends get a version error, restart it by hand:
 
 ```sh
 pkexec systemctl restart rust-server
+```
+
+- Check the timer:
+
+```sh
+systemctl list-timers rust-server-wipe-restart --no-pager
 ```
 
 - **Seed:** `rust-server-prepare` keeps the seed in `/var/lib/rust-server/seed`. It makes a new random one only when a new wipe month has started (first Thursday, from noon Central) **and** the Rust build changed since the seed was made. So a restart on wipe morning before Facepunch's update keeps the old map, and a mid-month patch keeps the map too. The save file name contains the seed, which is why the seed only changes at a forced wipe.
@@ -196,7 +204,7 @@ pkexec systemctl restart rust-server
 | Symptom | Check | Fix |
 |---|---|---|
 | Can't connect | `systemctl status rust-server`; is Tailscale on for your PC? | Wait for `Server startup complete`; `tailscale status` on both ends |
-| "Wrong version" after a Thursday | Facepunch updated | `pkexec systemctl restart rust-server` |
+| "Wrong version" after a Thursday | Facepunch updated after the 2 PM restart, or mid-month | `pkexec systemctl restart rust-server` |
 | Rates are 1x | `journalctl -u rust-server-rates -n 50` | Restart once; if a line says `could not read`, the file was mid-write |
 | A plugin is missing | `ls /var/lib/rust-server/server/carbon/plugins` | The download failed; restart to try again |
 | Carbon didn't load | `journalctl -u rust-server | grep -i carbon` | Carbon may lag a Rust update by hours; restart later |
@@ -220,4 +228,5 @@ Not yet run on the desktop:
 - Carbon's module file paths and key names (Gather Manager, Stack Manager): taken from Carbon's DLL and earlier research, not its docs.
 - Quick Smelt at 10000x speed (no cap in its code, but untested this high), and whether all three plugins load under Carbon.
 - `rust-rcon` against a running server.
+- The wipe-day timer was checked with `systemd-analyze calendar` (next: Thu Jan 7 2027, 2 PM CST), not run.
 - Stack sizes at 10000x: a stack is a 32-bit number in Rust, so any item whose normal stack is over 214,748 would overflow. No common item is that high, but this was not checked item by item.

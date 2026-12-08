@@ -11,6 +11,9 @@
 # - Map: procedural, size 3000, random seed (a new one each forced wipe).
 # - 10 player slots.
 # - Wipes: Facepunch's monthly forced wipe only. No extra wipe timer.
+#   The server picks up Facepunch's update only when it restarts, so it
+#   restarts itself on wipe day, the first Thursday of the month at 2 PM
+#   Central (Riley's pick, Dec 8 2026). Facepunch ships around 1 PM.
 # - Reach: tailnet only. Game, query and RCON ports open on tailscale0 only.
 #   No port forward, no LAN.
 #
@@ -323,77 +326,100 @@ in
       allowedTCPPorts = [ rconPort ];
     };
 
-    systemd.services = {
-      rust-server-update = {
-        description = "Rust server: install or update the game, Carbon and plugins";
-        wants = [ "network-online.target" ];
-        after = [ "network-online.target" ];
-        environment.HOME = dir; # SteamCMD keeps its own files under $HOME
-        serviceConfig = {
-          Type = "oneshot";
-          User = user;
-          Group = user;
-          StateDirectory = "rust-server";
-          StateDirectoryMode = "0750";
-          TimeoutStartSec = "1h"; # the first download is about 10 GB
-          ExecStart = lib.getExe update;
+    systemd = {
+      services = {
+        rust-server-update = {
+          description = "Rust server: install or update the game, Carbon and plugins";
+          wants = [ "network-online.target" ];
+          after = [ "network-online.target" ];
+          environment.HOME = dir; # SteamCMD keeps its own files under $HOME
+          serviceConfig = {
+            Type = "oneshot";
+            User = user;
+            Group = user;
+            StateDirectory = "rust-server";
+            StateDirectoryMode = "0750";
+            TimeoutStartSec = "1h"; # the first download is about 10 GB
+            ExecStart = lib.getExe update;
+          };
         };
-      };
 
-      rust-server = {
-        description = "Rust dedicated server (Carbon, 10000x, tailnet only)";
-        wantedBy = [ "multi-user.target" ];
-        # Wants, not Requires: a failed update still starts the installed build.
-        wants = [
-          "rust-server-update.service"
-          "network-online.target"
-        ];
-        after = [
-          "rust-server-update.service"
-          "network-online.target"
-          "tailscaled.service"
-        ];
-        environment.HOME = dir;
-        serviceConfig = {
-          User = user;
-          Group = user;
-          StateDirectory = "rust-server";
-          StateDirectoryMode = "0750";
-          ExecStartPre = [
-            (lib.getExe prepare)
-            (lib.getExe rates) # values from last run's config files
+        rust-server = {
+          description = "Rust dedicated server (Carbon, 10000x, tailnet only)";
+          wantedBy = [ "multi-user.target" ];
+          # Wants, not Requires: a failed update still starts the installed build.
+          wants = [
+            "rust-server-update.service"
+            "network-online.target"
           ];
-          ExecStart = start;
-          Restart = "on-failure";
-          RestartSec = "30s";
-          TimeoutStartSec = "2h"; # covers the update unit on a first install
-          # Rust saves the world when it gets SIGINT, like Ctrl+C at the console.
-          KillSignal = "SIGINT";
-          TimeoutStopSec = "3min";
+          after = [
+            "rust-server-update.service"
+            "network-online.target"
+            "tailscaled.service"
+          ];
+          environment.HOME = dir;
+          serviceConfig = {
+            User = user;
+            Group = user;
+            StateDirectory = "rust-server";
+            StateDirectoryMode = "0750";
+            ExecStartPre = [
+              (lib.getExe prepare)
+              (lib.getExe rates) # values from last run's config files
+            ];
+            ExecStart = start;
+            Restart = "on-failure";
+            RestartSec = "30s";
+            TimeoutStartSec = "2h"; # covers the update unit on a first install
+            # Rust saves the world when it gets SIGINT, like Ctrl+C at the console.
+            KillSignal = "SIGINT";
+            TimeoutStopSec = "3min";
+          };
+        };
+
+        rust-server-wipe-restart = {
+          description = "Rust server: restart on wipe day to install Facepunch's update";
+          serviceConfig = {
+            Type = "oneshot";
+            ExecStart = "${pkgs.systemd}/bin/systemctl try-restart rust-server.service";
+          };
+        };
+
+        # First start: Carbon and the plugins write their config files with 1x
+        # values. This puts 10000x into them and restarts the server once.
+        rust-server-rates = {
+          description = "Rust server: apply the 10000x rates to new config files";
+          serviceConfig = {
+            Type = "oneshot";
+            ExecStart = "${lib.getExe rates} restart";
+            TimeoutStartSec = "45min";
+          };
         };
       };
 
-      # First start: Carbon and the plugins write their config files with 1x
-      # values. This puts 10000x into them and restarts the server once.
-      rust-server-rates = {
-        description = "Rust server: apply the 10000x rates to new config files";
-        serviceConfig = {
-          Type = "oneshot";
-          ExecStart = "${lib.getExe rates} restart";
-          TimeoutStartSec = "45min";
+      # Wipe day: first Thursday of the month, 2 PM Central. The restart runs
+      # rust-server-update first, which installs Facepunch's new build and
+      # Carbon's matching one. try-restart: if the server is stopped, it stays
+      # stopped.
+      timers.rust-server-wipe-restart = {
+        wantedBy = [ "timers.target" ];
+        timerConfig = {
+          OnCalendar = "Thu *-*-01..07 14:00:00"; # local time: this host is America/Chicago
+          Persistent = false; # a missed wipe day is picked up at the next start anyway
+          Unit = "rust-server-wipe-restart.service";
         };
       };
-    };
 
-    systemd.paths.rust-server-rates = {
-      wantedBy = [ "multi-user.target" ];
-      pathConfig = {
-        PathChanged = [
-          "${game}/carbon/configs"
-          "${game}/carbon/modules"
-          "${game}/carbon/modules/GatherManager"
-          "${game}/carbon/modules/StackManager"
-        ];
+      paths.rust-server-rates = {
+        wantedBy = [ "multi-user.target" ];
+        pathConfig = {
+          PathChanged = [
+            "${game}/carbon/configs"
+            "${game}/carbon/modules"
+            "${game}/carbon/modules/GatherManager"
+            "${game}/carbon/modules/StackManager"
+          ];
+        };
       };
     };
   };
