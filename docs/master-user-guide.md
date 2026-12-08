@@ -726,7 +726,7 @@ The overnight agent works through your `overnight` GitHub issues, then Cassini's
 - **Use:** add an issue labeled `overnight` (Nix-forge or Cassini); approve one of its finds by adding `overnight` to an `overnight-found` issue, or close it to say no; comment on its PR to ask for changes; run now with `OVERNIGHT_SKIP_IDLE=1 ~/.local/lib/overnight-agent/overnight-agent.sh`
 - **Stop:** `systemctl --user stop overnight-agent`; timer off: `pkexec systemctl disable --now overnight-agent-wake.timer`
 - **Health:** `~/.local/lib/overnight-agent/overnight-agent.sh --check`; logs `~/overnight/logs/<date>/run.log`
-- **Alerts:** ntfy topic `overnight`, only when a task fails
+- **Alerts:** ntfy topic `overnight`, only when a task fails (a run that hangs after answering is stopped 3 min after its result and isn't a failure)
 - **Full guide:** [guides/overnight-agent.md](guides/overnight-agent.md)
 
 ### PolyStrata
