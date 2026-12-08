@@ -19,8 +19,13 @@ root="$(git rev-parse --show-toplevel)"
 target="$root/secrets/ntfy-auth.age"
 [[ -f "$target" ]] || { echo "no $target; run this inside Nix-forge" >&2; exit 1; }
 
-age_cmd=(age)
-command -v age >/dev/null || age_cmd=(nix run nixpkgs#age --)
+# The desktop has no python3 (and may lack age): borrow both from nixpkgs
+# for this one run (nothing is installed for good).
+if ! command -v python3 >/dev/null || ! command -v age >/dev/null; then
+  [[ -z "${NTFY_TOPIC_IN_NIX_SHELL:-}" ]] || { echo "python3 or age still missing inside nix shell" >&2; exit 1; }
+  echo "Getting python3 and age from nixpkgs for this run..."
+  NTFY_TOPIC_IN_NIX_SHELL=1 exec nix shell nixpkgs#python3 nixpkgs#age --command bash "$0" "$@"
+fi
 
 mapfile -t recipients < <(grep -o 'ssh-ed25519 [A-Za-z0-9+/=]*' "$root/secrets/secrets.nix" | sort -u)
 ((${#recipients[@]} > 0)) || { echo "no recipients found in secrets/secrets.nix" >&2; exit 1; }
@@ -59,6 +64,6 @@ if cmp -s "$work/plain" "$work/new"; then
 fi
 args=()
 for r in "${recipients[@]}"; do args+=(-r "$r"); done
-"${age_cmd[@]}" "${args[@]}" -o "$work/out.age" "$work/new"
+age "${args[@]}" -o "$work/out.age" "$work/new"
 mv "$work/out.age" "$target"
 echo "RESULT: secrets/ntfy-auth.age updated. Next: git add secrets/ntfy-auth.age && git commit -m 'ntfy: add $topic topic' && git push"
