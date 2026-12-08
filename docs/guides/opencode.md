@@ -108,7 +108,7 @@ opencode loads Riley's skills from `~/.config/opencode/skills/` and the always-o
 | `skills/pr-merge-flow` | `agent-skills/skills/pr-merge-flow` | when the task needs it |
 | `skills/nixos-managing` | `pi/skills/nixos-managing` | when the task needs it |
 
-- **Update:** `cd ~/Nix-forge && git pull`. A new skill folder in `agent-skills/skills/` needs one more link: `ln -sfn ~/Nix-forge/agent-skills/skills/<name> ~/.config/opencode/skills/`.
+- **Update:** `cd ~/Nix-forge && git pull`. A new skill folder in `agent-skills/skills/` needs one more link: `bash ~/Nix-forge/minty/agent-skills/link-skills.sh` links every skill for opencode and Qwen Code (see [Agent skills](agent-skills.md); the table above shows the first four).
 - **Check:** `ls -l ~/.config/opencode/skills/` shows the links; `opencode run "List the names of the skills you can load, names only."` should name all of them.
 - **Remove:** `rm ~/.config/opencode/skills/<name>` (removes the link only; the repo copy stays).
 

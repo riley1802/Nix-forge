@@ -639,6 +639,15 @@ Vaultwarden is a Bitwarden-compatible password server.
 
 ## Minty
 
+### Agent skills (Qwen Code and opencode)
+Short skills that teach your local agents your setup, one area each (machines, local models, desktop changes, phone tools, services, the app repos), with `my-setup` as the index. Qwen Code, opencode and the overnight agent load only the one a task needs.
+
+- **Where:** Minty; files in `~/Nix-forge/agent-skills/skills/`, linked into `~/.qwen/skills/` and `~/.config/opencode/skills/`
+- **Use:** nothing to do; ask as usual. Update with `git -C ~/Nix-forge pull`; after a pull that adds a skill, `bash ~/Nix-forge/minty/agent-skills/link-skills.sh`
+- **Health:** `bash ~/Nix-forge/minty/agent-skills/link-skills.sh --check` ends in `RESULT: OK`
+- **Key file:** none
+- **Full guide:** [guides/agent-skills.md](guides/agent-skills.md)
+
 ### GitHub keys on Minty
 SSH keys that let Minty pull and push your GitHub repos, for you and for local agents (opencode, Qwen4).
 
@@ -714,7 +723,7 @@ opencode is a terminal and web coding agent, hooked to your own models on PolySt
 - **Where:** Minty; run `opencode` in a project folder (`~/.opencode/bin/opencode` in scripts). Config `~/.config/opencode/opencode.json`; background server `opencode serve --service` on http://127.0.0.1:49374, **no systemd unit**
 - **Use:** `opencode` opens on Qwen4; `/models` (or Ctrl+X, M) switches to Qwen3.6 (prose, 128K context) or Flint, or to a set context size (e.g. "Qwen3.6 (prose) 64K"); one-shot: `opencode run "prompt"`
 - **Restart:** after config edits `opencode reload`; server: `pgrep -af 'opencode serve'`
-- **Skills:** your agent-skills (profile + 4 skills) load from `~/.config/opencode/skills/` and `AGENTS.md`, symlinked to the Nix-forge clone; `git pull` there updates them. See the guide's "Your skills" section
+- **Skills:** your agent-skills (profile + every skill) load from `~/.config/opencode/skills/` and `AGENTS.md`, symlinked to the Nix-forge clone; `git pull` there updates them. See [Agent skills](guides/agent-skills.md)
 - **Health:** `~/.opencode/bin/opencode models | grep polystrata` lists 11 models (3 base + 8 context sizes); logs `~/.local/share/opencode/log/opencode.log`
 - **Full guide:** [guides/opencode.md](guides/opencode.md)
 

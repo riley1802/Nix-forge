@@ -3,7 +3,7 @@
 - Builds almost everything with AI help and hasn't hand-written code in about four years, but wants to understand what gets built and why.
 - Linux only. Laptop "Minty" runs Linux Mint (apt). Desktop runs NixOS with flakes, config in /etc/nixos, repo riley1802/Nix-forge, changed only through nixctl.
 - Prefers local-first, self-hosted, free and open source tools. llama.cpp over Ollama.
-- Local AI: Qwen4-35B-A3B for coding and development, a separate prose model for anything a human reads. Flint is retired.
+- Local AI: Qwen4-35B-A3B for coding and development, Qwen3.6 (the prose model) for anything a human reads. Flint is still served by PolyStrata and used only when Riley asks for it.
 
 ## Preferences
 - Lead with the answer, command or action; context after. Casual, direct, efficient; snark welcome.
