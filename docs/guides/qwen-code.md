@@ -15,6 +15,7 @@ Qwen Code is Qwen's own terminal coding agent. On the desktop it talks to **Qwen
 | API key | `~/.config/polystrata/api-key` on the desktop (mode 600), a copy of Minty's file. Read by `qwen` at each start, never written into the settings or the Nix store |
 | Phone tools | MCP servers `mobile` and `maestro`, from `/etc/android-testing/mcp-servers.json` |
 | Skill | `~/.qwen/skills/android-ui-testing/SKILL.md` (same text as `/etc/android-testing/GUIDE.md`) |
+| Thinking | off (`my.dev.qwen-code.thinking = false`): much faster, see Tested |
 | Usage statistics to Qwen's servers | off (`my.dev.qwen-code.usageStatistics = false`) |
 | Unit | none; it runs only while you use it |
 
@@ -30,14 +31,15 @@ Qwen Code is Qwen's own terminal coding agent. On the desktop it talks to **Qwen
       "name": "Qwen3.6 on Minty (PolyStrata)",
       "envKey": "POLYSTRATA_API_KEY",
       "baseUrl": "https://rileys-minty.taile9f484.ts.net:8090/v1",
-      "generationConfig": { "timeout": 600000, "maxRetries": 2, "contextWindowSize": 131072, "modalities": { "image": true } }
+      "generationConfig": { "timeout": 600000, "maxRetries": 2, "contextWindowSize": 131072, "modalities": { "image": true },
+        "extra_body": { "chat_template_kwargs": { "enable_thinking": false } } }
     } ] },
     "security": { "auth": { "selectedType": "openai" } },
     "model": { "name": "qwen3.6-35b-a3b-ud-q3_k_m" },
     "privacy": { "usageStatisticsEnabled": false }
   }
   ```
-  `modalities.image` matters: without it Qwen Code swaps every screenshot for a text note, and the model is blind. `security` and `model` are only set when the file has none, so a model you picked yourself stays.
+  `modalities.image` matters: without it Qwen Code swaps every screenshot for a text note, and the model is blind. `extra_body` is added to every request, and `chat_template_kwargs.enable_thinking: false` makes Qwen3.6 answer without its thinking step (it's left out when `thinking = true`). `security` and `model` are only set when the file has none, so a model you picked yourself stays.
 - `android-agents-setup` adds `mcpServers.mobile` and `mcpServers.maestro` to the same file and copies the testing skill, when `qwen` is installed.
 - How a screenshot reaches the model: mobile-mcp returns the picture in its tool result, and Qwen Code sends it to PolyStrata inside the `tool` message as an `image_url` part.
 
@@ -95,6 +97,7 @@ In `hosts/nixos/default.nix`, set `my.dev.qwen-code.enable = true;` or `false;`,
 All in `modules/dev/qwen-code.nix` (options under `my.dev.qwen-code`), then push and run `qwen-code-setup` again:
 - `baseUrl`: PolyStrata's address.
 - `model`: another PolyStrata name, for example `qwen3.6-35b-a3b-ud-q3_k_m-64k` for a 64K context. Only Qwen3.6 reads pictures.
+- `thinking`: `true` lets Qwen3.6 think before each answer. Slower: 25 to 114 s a step in the Dec 8 test, against 0.1 to 15 s with it off.
 - `usageStatistics`: `true` lets Qwen Code send usage statistics to Qwen's servers.
 
 ## Troubleshooting
@@ -104,6 +107,7 @@ All in `modules/dev/qwen-code.nix` (options under `my.dev.qwen-code`), then push
 | `401` or "invalid API key" | wrong or missing key | the curl in Health | Copy the key again (Hook it up, step 2) |
 | Connection refused, timeouts, `000` | Minty asleep, PolyStrata stopped, or Tailscale down | `tailscale ping rileys-minty` | Wake Minty; on Minty `systemctl --user status polystrata` |
 | Model says it can't see the screen, or describes a picture wrongly | `modalities.image` missing, or the model isn't Qwen3.6 | `jq '.modelProviders.openai[] \| {id, generationConfig}' ~/.qwen/settings.json` | Run `qwen-code-setup` again; pick Qwen3.6 with `/model` |
+| Each step takes 30 s or more | thinking is on, or Qwen3.6 was loading | `jq '.modelProviders.openai[].generationConfig.extra_body' ~/.qwen/settings.json` shows `enable_thinking: false` | Run `qwen-code-setup` again; set `thinking = false` |
 | `mobile` or `maestro` missing in `qwen mcp list` | `android-agents-setup` not run since Qwen Code was installed | `jq '.mcpServers \| keys' ~/.qwen/settings.json` | Run `android-agents-setup` |
 | No devices | emulator not started, or the Fold's USB debugging off | `adb devices` | `android-emu start`; see [Android app testing](android-testing.md) |
 
@@ -112,5 +116,16 @@ All in `modules/dev/qwen-code.nix` (options under `my.dev.qwen-code`), then push
 2. Optional, to delete your settings and chats: `rm -r ~/.qwen`. To delete the desktop's key copy: `rm ~/.config/polystrata/api-key`.
 
 ## Tested
-- **Dec 8, 2026, from the cloud (no tailnet):** Qwen Code 0.26.0's npm package was read to confirm it has `modelProviders`, `modalities.image`, `~/.qwen/skills/` and that MCP screenshots go to OpenAI-style servers as an `image_url` part inside the `tool` message. The settings merge (`jq`) was run on sample files: other providers, your own model choice and other settings stay.
+- **Dec 8, 2026, from the cloud (no tailnet):** Qwen Code 0.26.0's npm package was read to confirm it has `modelProviders`, `modalities.image`, `~/.qwen/skills/`, that MCP screenshots go to OpenAI-style servers as an `image_url` part inside the `tool` message, and that `generationConfig.extra_body` is merged into every request. The settings merge (`jq`) was run on sample files: other providers, your own model choice and other settings stay.
+- **Dec 8, 2026, on Minty, straight to PolyStrata** (a Python check, not Qwen Code itself; Qwen3.6, a `tap` tool, and a picture of the number 472):
+
+  | Check | Thinking on | Thinking off |
+  |---|---|---|
+  | Tool call | pass, 25.1 s | pass, 15.2 s (likely includes loading the model) |
+  | Tool call, streamed | pass, 106.1 s | pass, 0.4 s |
+  | Picture in your message | timed out at 300 s | pass, 2.7 s |
+  | Picture in a tool result (how screenshots arrive) | pass, 43.9 s, read "472" | pass, 0.9 s, read "472" |
+  | Same, streamed | pass, 114.0 s | pass, 0.1 s |
+
+  Riley picked thinking off. These are one-step checks; they don't show whether long phone flows go worse without thinking.
 - **Not tested yet:** anything on the desktop itself (no deploy yet), `qwen mcp list`, a real phone test, the `ssh laptop` key copy.

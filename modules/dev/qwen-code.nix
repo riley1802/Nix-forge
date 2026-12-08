@@ -5,6 +5,8 @@
 # - Qwen3.6 on Minty must be able to drive the Android UI testing, next to
 #   Claude Code, Cursor and agy.
 # - Qwen Code is the program that drives it (picked over opencode).
+# - Thinking off. Tested on Minty Dec 8: off passed all 6 checks at 0.1 to
+#   15 s a step; on took 25 to 114 s and one picture check timed out at 300 s.
 #
 # What this module puts on the machine:
 # - `qwen`: Qwen Code from nixpkgs-unstable (see core/overlays.nix), wrapped so
@@ -39,6 +41,11 @@ let
       contextWindowSize = 131072;
       # Without this, Qwen Code replaces screenshots with a text note.
       modalities.image = true;
+    }
+    # Sent with every request. PolyStrata hands chat_template_kwargs to
+    # Qwen3.6's chat template, which skips the thinking step.
+    // lib.optionalAttrs (!cfg.thinking) {
+      extra_body.chat_template_kwargs.enable_thinking = false;
     };
   };
   providerJson = pkgs.writeText "qwen-code-polystrata.json" (builtins.toJSON provider);
@@ -119,6 +126,11 @@ in
       type = lib.types.str;
       default = "qwen3.6-35b-a3b-ud-q3_k_m";
       description = "PolyStrata model name. Qwen3.6 is the one that reads pictures.";
+    };
+    thinking = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = "Let Qwen3.6 think before it answers. Off is much faster (Riley's pick).";
     };
     usageStatistics = lib.mkOption {
       type = lib.types.bool;
