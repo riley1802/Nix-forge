@@ -398,9 +398,9 @@ in
             })
             (card "Qwen connector" {
               icon = icon "connection";
-              href = "https://${mintyHost}:8443/.well-known/oauth-protected-resource/mcp";
+              href = "https://${mintyHost}/.well-known/oauth-protected-resource/mcp";
               description = "Qwen on Minty for Claude (public, GitHub sign-in)";
-              siteMonitor = "https://${mintyHost}:8443/.well-known/oauth-protected-resource/mcp";
+              siteMonitor = "https://${mintyHost}/.well-known/oauth-protected-resource/mcp";
             })
             (card "Open WebUI" {
               icon = icon "chat-processing";

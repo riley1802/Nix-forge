@@ -9,9 +9,9 @@ It is read-only: Qwen Code runs in plan mode (it reads and answers; it can't cha
 ## At a glance
 | | |
 |---|---|
-| Connector URL (what you give Claude) | https://rileys-minty.taile9f484.ts.net:8443/mcp (public, through Funnel) |
+| Connector URL (what you give Claude) | https://rileys-minty.taile9f484.ts.net/mcp (public, through Funnel) |
 | Sign-in | GitHub, through your own GitHub OAuth App. Only GitHub account id `219228115` (riley1802) gets in; every other account is refused |
-| Listens on | `127.0.0.1:8096` (loopback only); Funnel passes 8443 to it |
+| Listens on | `127.0.0.1:8096` (loopback only); Funnel passes port 443 to it |
 | Tools Claude gets | `ask_qwen` (one question to Qwen4 or Qwen3.6), `qwen_code` (Qwen Code reads a folder and answers), `minty_status` (PolyStrata up?, GPU use, allowed folders) |
 | Models | `coding` = `qwen4-35b-a3b-ista-iq3xxs-q8t`, `prose` = `qwen3.6-35b-a3b-ud-q3_k_m`, through PolyStrata on `127.0.0.1:8090` with its key |
 | Folders Qwen Code may read | `~/Nix-forge` (default; `QWEN_MCP_WORKSPACES`) |
@@ -25,14 +25,15 @@ It is read-only: Qwen Code runs in plan mode (it reads and answers; it can't cha
 ## How it's set up
 ```mermaid
 flowchart LR
-  C[Claude, cloud] -- HTTPS, Funnel :8443 --> F[Tailscale Funnel on Minty]
+  C[Claude, cloud] -- HTTPS, Funnel :443 --> F[Tailscale Funnel on Minty]
   F --> M[qwen-mcp :8096, loopback]
   M -- sign-in --> G[GitHub OAuth App]
   M -- ask_qwen --> P[PolyStrata :8090]
   M -- qwen_code, plan mode --> Q[Qwen Code] --> P
 ```
 
-- **Why Funnel:** Claude's connectors are called from Anthropic's servers, not from your devices, so a tailnet-only address can't be reached. Funnel is Tailscale's way to publish one port of one machine. Only port 8443 is published; PolyStrata, qwen serve and everything else stay tailnet-only.
+- **Why Funnel:** Claude's connectors are called from Anthropic's servers, not from your devices, so a tailnet-only address can't be reached. Funnel is Tailscale's way to publish one port of one machine. Only port 443 is published; PolyStrata, qwen serve and everything else stay tailnet-only.
+- **Why port 443:** claude.ai only connects to connectors and their sign-in on the standard HTTPS port, 443. Anthropic said so in [claude-ai-mcp issue 1155](https://github.com/anthropics/claude-ai-mcp/issues/1155) (Oct 18, 2026). The first install used 8443: Funnel worked from the internet (`401` through it), but Claude's attempts never reached Minty and it showed "Couldn't reach". Port 443 on Minty had an old tailnet-only route to `127.0.0.1:7860` that nothing answered (see [Tailscale](tailscale.md)); the installer removes that route only when nothing listens on 7860.
 - **Why a GitHub sign-in:** Claude's custom connectors sign in with OAuth. FastMCP's GitHub provider gives Claude the sign-in it expects (it registers itself, then sends you to GitHub) and asks GitHub who you are. The connector then checks your GitHub account's number, not its name, so a renamed or look-alike account can't get in.
 - **Why read-only:** this is for getting information. Anything that changes files stays with a Claude Code session or the overnight agent.
 - **Lock test mode:** while a file named `lock-test` exists in `~/.config/qwen-mcp`, every account is refused, yours included. `lock-test.sh` uses it so a real sign-in with your own account can prove the lock works.
@@ -43,16 +44,16 @@ flowchart LR
    cd ~/Nix-forge && git pull
    ```
    Check: `ls minty/qwen-mcp` shows `install.sh`.
-2. **Run the installer.** Why: it installs the program and its Python packages, runs the offline tests, and turns on Funnel for port 8443 (asks your password once, through pkexec).
+2. **Run the installer.** Why: it installs the program and its Python packages, runs the offline tests, and turns on Funnel for port 443 (asks your password once, through pkexec). On a Minty that had the first (8443) install, it also moves the address to 443, turns off Funnel on 8443 and removes the old 443 route to 7860.
    ```sh
    bash minty/qwen-mcp/install.sh
    ```
    Check: `OK` for the offline tests and Funnel, and it ends with `RESULT: installed, waiting for the GitHub app`. If Tailscale prints a link instead, open it, allow Funnel for Minty, and run the installer again.
 3. **Make the GitHub OAuth App.** Why: it's the sign-in. On github.com: your picture → Settings → Developer settings → OAuth Apps → New OAuth App.
    - **Application name:** `Qwen connector (Minty)`
-   - **Homepage URL:** `https://rileys-minty.taile9f484.ts.net:8443`
+   - **Homepage URL:** `https://rileys-minty.taile9f484.ts.net`
    - **Application description:** `Sign-in for the Qwen connector on Minty, so Claude can use Qwen4, Qwen3.6 and read-only Qwen Code. Only Riley's account is let in.`
-   - **Authorization callback URL:** `https://rileys-minty.taile9f484.ts.net:8443/auth/callback`
+   - **Authorization callback URL:** `https://rileys-minty.taile9f484.ts.net/auth/callback`
    - Leave "Enable Device Flow" off. Press Register application.
 4. **Save its ID and secret on Minty.** Why: the connector needs both. Run this first; it waits for you:
    ```sh
@@ -64,7 +65,7 @@ flowchart LR
    bash ~/Nix-forge/minty/qwen-mcp/install.sh
    ```
    Check: `OK   connector up, refuses calls without sign-in (401)` and `RESULT: installed. Add the connector in Claude with this URL: …/mcp`.
-6. **Add it in Claude.** Why: this is what gives Claude the tools. In Claude's settings, Connectors → Add custom connector. Name `Qwen on Minty`, URL `https://rileys-minty.taile9f484.ts.net:8443/mcp`, leave the advanced fields empty, Add. Then Connect: GitHub asks you to authorize "Qwen connector (Minty)"; say yes. Check: the connector shows connected, with three tools.
+6. **Add it in Claude.** Why: this is what gives Claude the tools. In Claude's settings, Connectors → Add custom connector. Name `Qwen on Minty`, URL `https://rileys-minty.taile9f484.ts.net/mcp`, leave the advanced fields empty, Add. Then Connect: GitHub asks you to authorize "Qwen connector (Minty)"; say yes. Check: the connector shows connected, with three tools.
 
 ## Use it
 Claude decides when to call it (your rule: when it needs information that isn't worth a Claude Code session). You can also ask directly, for example "ask Qwen4 on Minty …" or "have Qwen Code look through ~/Nix-forge for …".
@@ -82,7 +83,7 @@ systemctl --user stop qwen-mcp
 ```
 **Take it off the internet** (the connector keeps running on loopback):
 ```sh
-pkexec tailscale funnel --https=8443 off
+pkexec tailscale funnel --https=443 off
 ```
 Turn it back on by running `install.sh` again.
 
@@ -94,7 +95,7 @@ systemctl --user status qwen-mcp --no-pager
 journalctl --user -u qwen-mcp -n 50 --no-pager
 ```
 ```sh
-curl -s -o /dev/null -w '%{http_code}\n' -X POST https://rileys-minty.taile9f484.ts.net:8443/mcp
+curl -s -o /dev/null -w '%{http_code}\n' -X POST https://rileys-minty.taile9f484.ts.net/mcp
 ```
 Check: `401` (up, and refusing calls without a sign-in). Refused accounts show in the log as `refused GitHub account …`.
 
@@ -115,7 +116,7 @@ Why: proves that a GitHub account other than the allowed one can't get in, end t
 Edit `~/.config/qwen-mcp/qwen-mcp.env`, then `systemctl --user restart qwen-mcp`.
 - **More folders for Qwen Code:** `QWEN_MCP_WORKSPACES` takes folders separated by `:`. The first one is where a relative `folder` starts.
 - **Model names:** `QWEN_MCP_CODING_MODEL`, `QWEN_MCP_PROSE_MODEL` (must match PolyStrata's names).
-- **Port:** if you change `QWEN_MCP_PUBLIC_URL`'s port (Funnel allows 443, 8443, 10000), change the GitHub app's URLs, the connector URL in Claude and the Homepage card too, then run `install.sh`.
+- **Port:** keep it on 443. Claude won't connect to 8443 or 10000, the other ports Funnel allows.
 
 **New GitHub secret** (for example if it leaked): on the GitHub app's page, generate a new secret and delete the old one, then run `save-github-app.sh` again.
 
@@ -129,8 +130,8 @@ Edit `~/.config/qwen-mcp/qwen-mcp.env`, then `systemctl --user restart qwen-mcp`
 ## Troubleshooting
 | Symptom | Likely cause | Check | Fix |
 |---|---|---|---|
-| Claude can't connect | Minty asleep, service down, or Funnel off | `curl … :8443/mcp` gives `401`? | Wake Minty; `systemctl --user restart qwen-mcp`; run `install.sh` |
-| GitHub says the redirect URI isn't valid | Callback URL on the GitHub app is wrong | the app's settings | Set it to `https://rileys-minty.taile9f484.ts.net:8443/auth/callback` |
+| Claude can't connect | Minty asleep, service down, or Funnel off | `curl -X POST …/mcp` gives `401`? | Wake Minty; `systemctl --user restart qwen-mcp`; run `install.sh` |
+| GitHub says the redirect URI isn't valid | Callback URL on the GitHub app is wrong | the app's settings | Set it to `https://rileys-minty.taile9f484.ts.net/auth/callback` |
 | Signed in but every call fails | Lock test still on, or a different GitHub account | `ls ~/.config/qwen-mcp/lock-test`; log for `refused` | `lock-test.sh end`; sign in as riley1802 |
 | Service won't start | Secrets missing or no allowed ids | `journalctl --user -u qwen-mcp -n 50` | `save-github-app.sh`; check `QWEN_MCP_ALLOWED_GITHUB_IDS` |
 | `ask_qwen` errors | PolyStrata down or key missing | `minty_status`, `systemctl --user status polystrata` | Start PolyStrata |
@@ -138,7 +139,7 @@ Edit `~/.config/qwen-mcp/qwen-mcp.env`, then `systemctl --user restart qwen-mcp`
 
 ## Remove it
 ```sh
-pkexec tailscale funnel --https=8443 off
+pkexec tailscale funnel --https=443 off
 ```
 ```sh
 systemctl --user disable --now qwen-mcp && rm ~/.config/systemd/user/qwen-mcp.service && systemctl --user daemon-reload
@@ -149,4 +150,6 @@ Then delete `~/.local/lib/qwen-mcp` and `~/.config/qwen-mcp`, remove the connect
 - **Offline, in the cloud (Dec 8):** 18 checks: the lock lets id 219228115 in, refuses another id using the name riley1802, a stranger, and a token GitHub rejects; lock test mode refuses even the allowed account and lets it back in afterwards; it won't start with no allowed ids; the three tools; the folder check refuses outside folders, `../` and `~/.config/polystrata`.
 - **Sign-in plumbing, locally:** a call without sign-in gets `401` pointing at `/.well-known/oauth-protected-resource/mcp`; that names the `/mcp` URL; the sign-in metadata offers registration and PKCE; registration refuses a made-up callback and accepts Claude's.
 - **Installer:** ran with fake `tailscale`, `pkexec` and `systemctl`: waits for the GitHub app, `save-github-app.sh` saves with mode 600, the second run reports `401` and `RESULT: installed`.
-- **Not yet run on Minty:** Funnel, a real GitHub sign-in through Claude, the lock test with a real sign-in, Qwen Code's plan mode in a real call, a reboot.
+- **On Minty, Dec 8 (first install, port 8443):** installer ran clean (18 offline checks, Funnel on), GitHub app saved, connector up with `401` on Minty. From the internet: public DNS (Cloudflare and Google) gave only public Funnel addresses, and a POST through Funnel got `401` and showed in the log. Claude's "Add" and "Connect" failed with "Couldn't reach" and nothing from Anthropic reached the log: the 8443 problem above.
+- **Move to 443, in the cloud:** installer ran with fake `tailscale`, `ss` and `pkexec` in Minty's Dec 8 state: moved the address to 443, turned off Funnel on 8443, removed the 443 route to 7860, turned on Funnel on 443, all in one password prompt; the sign-in metadata then names the URL without a port. A second run changes nothing; with something listening on 7860 it refuses and changes nothing.
+- **Not yet run on Minty:** Funnel on 443, a real GitHub sign-in through Claude, the lock test with a real sign-in, Qwen Code's plan mode in a real call, a reboot.
