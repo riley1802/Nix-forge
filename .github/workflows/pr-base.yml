@@ -1,0 +1,31 @@
+# riley1802/Nix-forge: PRs go into staging, never main.
+#
+# Why: main is what Comin deploys. Only the check's promote job should move
+# it, after lint and the full build pass on staging. On Dec 6, 2026 PRs
+# started going into main (main is the repo's default branch, so tools picked
+# it), staging fell 65 commits behind, and the next staging promote failed as
+# non-fast-forward. GitHub Free can't lock main on a private repo, so this
+# job is the guard: a PR aimed at main gets a red X saying where it belongs.
+#
+# Fix a red X here: change the PR's base to staging (Edit next to the title
+# on github.com, or `gh api -X PATCH repos/riley1802/Nix-forge/pulls/N -f base=staging`).
+#
+# Runs on GitHub's own runner, so it never takes the desktop's runner.
+name: pr-base
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions: {}
+
+jobs:
+  base-is-staging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: PRs into main are not allowed
+        run: |
+          echo "::error title=Wrong base branch::Nix-forge PRs go into staging. main only moves when the check promotes a green staging commit. Change this PR's base to staging."
+          exit 1

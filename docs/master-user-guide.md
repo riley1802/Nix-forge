@@ -226,11 +226,11 @@ Three self-hosted GitHub Actions runners live on the desktop.
 - **Full guide:** [guides/github-runners.md](guides/github-runners.md)
 
 ### GitOps and deploys
-This is how a change to the config reaches the desktop: you push to the `staging` branch, a check builds it on the desktop's own runner, a green check moves `main`, and Comin on the desktop switches to `main` within about a minute.
+This is how a change to the config reaches the desktop: you push to the `staging` branch (or merge a pull request into `staging`), a check builds it on the desktop's own runner, a green check moves `main`, and Comin on the desktop switches to `main` within about a minute. Pull requests always go into `staging`; one aimed at `main` gets a red X.
 
 - **Where:** NixOS desktop (`nixos`); https://github.com/riley1802/Nix-forge (Actions tab and commit statuses)
 - **Unit:** `comin.service`, `deploy-report@<commit>.service`, `github-runner-nix-forge.service`
-- **Restart:** `sudo systemctl stop comin.service`
+- **Restart:** `pkexec systemctl stop comin.service`
 - **Health:** `systemctl status comin.service --no-pager`
 - **Key file:** `secrets/github-deploy-status.age` (decrypted to `/run/agenix/github-deploy-status`, root-only); `/run/agenix/ntfy-passwords` for the failure push
 - **Full guide:** [guides/gitops-and-deploys.md](guides/gitops-and-deploys.md)

@@ -19,7 +19,7 @@ These rules come from the chats on this machine (2026-06-29 through 2026-11-03).
 
 Repo: `riley1802/Nix-forge`.
 
-1. Commit on `staging`, push `staging`.
+1. Commit on `staging`, push `staging`. A pull request goes into `staging`, never `main`; `pr-base.yml` marks a PR into `main` red.
 2. `.github/workflows/check.yml` on the self-hosted runner `nixos` (label `nix-forge`) runs lint, build, then promote.
 3. Green promote fast-forwards `main` to that commit.
 4. Comin polls `main` every 60 seconds and switches this host.

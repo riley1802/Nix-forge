@@ -381,3 +381,25 @@ These were installed, broke or got in the way, and Riley had them taken out. Do 
   (pip or uv venvs, downloaded binaries) must not use DynamicUser. For a
   long-running service the runner checks, use a fixed user and a
   world-readable log from the start, and no start limit.
+
+## PRs into main left staging behind, and the promote broke (Dec 6 to Dec 8, 2026)
+
+- **What happened:** from PR #56 (Dec 6) on, PRs were opened into `main`,
+  the repo's default branch, instead of `staging`. Nothing checked them
+  before the merge (check.yml only runs on PRs into `staging`), and every
+  merge deployed straight away. By Dec 8 `staging` was 65 commits behind
+  `main`. PR #67, merged into `staging`, then built green but its promote
+  failed: pushing `staging` to `main` was not a fast-forward. Its change had
+  to go to the desktop through `main` again (PR #72).
+- **Why:** nothing stopped a PR into `main`. GitHub Free can't lock `main`
+  on a private repo, the pre-push hook only covers pushes from the desktop,
+  and tools pick the default branch as a PR's base. Once a few PRs went into
+  `main`, the next ones copied them.
+- **Resolved:** one PR into `staging` merged `main` into `staging`, so
+  `staging` holds everything `main` does and the promote fast-forwards
+  again. `pr-base.yml` puts a red X on any PR aimed at `main`, and the
+  promote job now says "staging is behind main" and how to fix it instead of
+  a bare git error.
+- **Next time:** open every Nix-forge PR with base `staging`, set by hand.
+  If a promote fails with "staging is behind main", open a PR into `staging`
+  that merges `origin/main`; never force-push either branch.

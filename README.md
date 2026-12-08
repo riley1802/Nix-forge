@@ -749,7 +749,9 @@ Turn it off with `nixctl disable dev/claude-remote`.
 The repo is `riley1802/Nix-forge`. Day-to-day changes deploy through GitOps,
 not by pushing straight to `main`.
 
-1. Edit and commit on branch `staging`, then push `staging`.
+1. Edit and commit on branch `staging`, then push `staging`. Pull requests
+   go into `staging` too (set the base by hand: the repo's default branch is
+   `main`).
 2. `.github/workflows/check.yml` runs on the self-hosted runner `nixos` (label
    `nix-forge`): `lint` (`nixfmt`, `statix`, `deadnix`), `build`
    (`nix flake check --show-trace` and `nix build`), then `promote`.
@@ -767,6 +769,11 @@ would skip the check and still deploy. `.githooks/pre-push` refuses pushes to
 ```sh
 git config core.hooksPath .githooks
 ```
+
+The same gap covers pull requests: `.github/workflows/pr-base.yml` puts a red
+X on any PR aimed at `main`. If something lands on `main` anyway, the next
+promote fails with "staging is behind main"; fix it with a PR into `staging`
+that merges `origin/main`.
 
 Local `nixctl` tools still exist for map, status, logs, and one-off applies on
 the machine. GitOps is how committed changes reach the running system after
