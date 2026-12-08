@@ -76,7 +76,7 @@ Tailscale is the private network (the "tailnet", `taile9f484.ts.net`) that joins
 ## Desktop
 
 ### Android app testing
-A full Android testing kit on the desktop: one Android SDK, a test emulator (`cassini-test`), Android Studio, Maestro, mobile-mcp and scrcpy.
+A full Android testing kit on the desktop: one Android SDK, a test emulator (`cassini-test`), Android Studio, Maestro, mobile-mcp and scrcpy, for Claude Code, Cursor, agy and Qwen Code.
 
 - **Where:** NixOS desktop (`nixos`)
 - **Unit:** none (commands you run: `android-emu`, `android-agents-setup`)
@@ -525,6 +525,16 @@ qBittorrent is the torrent client.
 - **Health:** `systemctl status qbittorrent.service --no-pager`
 - **Key file:** WebUI user and password hash saved in `/var/lib/qBittorrent/qBittorrent/config/webui-username-line` and `webui-password-line` (never in Git)
 - **Full guide:** [guides/qbittorrent.md](guides/qbittorrent.md)
+
+### Qwen Code
+Qwen's terminal coding agent, using Qwen3.6 on Minty through PolyStrata. It has the same Android test tools as Claude Code, so Qwen3.6 can test apps on the emulator and the Fold.
+
+- **Where:** NixOS desktop (`nixos`); the model runs on Minty
+- **Unit:** none (commands you run: `qwen`, `qwen-code-setup`)
+- **Restart:** quit and run `qwen` again
+- **Health:** `qwen mcp list` (phone tools) and `qwen-code-setup` (key and PolyStrata reachable)
+- **Key file:** `~/.config/polystrata/api-key` on the desktop, a copy of Minty's
+- **Full guide:** [guides/qwen-code.md](guides/qwen-code.md)
 
 ### Radarr
 Radarr runs the movie library: it tracks the movies Riley wants, asks Prowlarr for torrents, sends them to qBittorrent, and moves finished movies into the movie library for Jellyfin.
