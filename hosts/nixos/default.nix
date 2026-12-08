@@ -21,6 +21,7 @@
   my.dev.claude-remote.enable = true; # Always-on Claude Code Remote Control in ~/duet-work, so Claude chats can work on this machine
   my.dev.android-testing.enable = true; # Android app testing: SDK, emulator, Studio, Maestro + mobile-mcp for Claude Code, Cursor and agy
   my.gaming.steam.enable = true;
+  my.gaming.rust-server.enable = true; # Rust server with Carbon, everything 10000x, tailnet only (Riley, Dec 8 2026)
   my.services.homelab-ask-bot.enable = true;
   my.services.nixctl-bridge.enable = true;
   # Off by Riley, Dec 1: it filled the 1660 Super. Nothing deleted.

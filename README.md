@@ -564,6 +564,10 @@ RustDesk is the remote desktop host for Android on the tailnet. Direct
 access is TCP port 21118 on `tailscale0` only. The client is
 `rustdesk-flutter` from nixpkgs-unstable, the Wayland Flutter client.
 
+## Rust game server
+
+`modules/gaming/rust-server.nix` runs a Rust dedicated server with the Carbon mod framework as a native systemd service, tailnet only (game 28015/UDP, query 28017/UDP, RCON 28016/TCP on `tailscale0`). Everything is 10000x, crafting is instant, the map is 3000 with a new random seed each forced wipe, 10 slots. It restarts itself on wipe day (first Thursday, 2 PM) to install Facepunch's update. Game files live in `/var/lib/rust-server`. Guide: `docs/guides/rust-server.md`.
+
 ## Steam
 
 Steam is `modules/gaming/steam.nix`. The client comes from Nix. Games, workshop files, and Wallpaper Engine stay in `/games/steam-library` on the root disk (`~/.local/share/Steam/steamapps` points there). That directory is not in the Nix store, so a reboot or rebuild does not delete it. Install Wallpaper Engine from inside Steam after logging in. Do not put the library on the NTFS drive at `/mnt/game-drive`.
