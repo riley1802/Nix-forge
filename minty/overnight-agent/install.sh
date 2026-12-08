@@ -15,6 +15,14 @@ mkdir -p "$lib" "$conf/qwen-home" "$HOME/.config/systemd/user" "$HOME/overnight/
 install -m 0755 "$src/overnight-agent.sh" "$lib/overnight-agent.sh"
 rm -rf "$lib/prompts"
 cp -r "$src/prompts" "$lib/prompts"
+# The agent's own skill: a copy for the night script (it goes into every task
+# prompt), and a link so daytime Qwen Code can load it too.
+skill="$(cd "$src/../../agent-skills/skills/overnight-agent" && pwd)"
+install -m 0644 "$skill/SKILL.md" "$lib/SKILL.md"
+mkdir -p "$HOME/.qwen/skills"
+if [[ "$(readlink -f "$HOME/.qwen/skills/overnight-agent")" != "$skill" ]]; then
+  ln -sfnT "$skill" "$HOME/.qwen/skills/overnight-agent"
+fi
 install -m 0644 "$src/qwen-home/settings.json" "$conf/qwen-home/settings.json"
 # Riley's own rules and skills, shared with daytime Qwen Code (links, so an
 # edit in ~/.qwen shows up here too).
@@ -48,5 +56,6 @@ echo "OK   overnight-agent-wake.timer enabled"
 echo "== checks"
 command -v xprintidle >/dev/null && echo "OK   xprintidle" || echo "MISS xprintidle (pkexec apt install xprintidle)"
 [[ -s "$conf/ntfy-token" ]] && echo "OK   ntfy token" || echo "MISS ntfy token at $conf/ntfy-token"
+[[ -r "$HOME/.qwen/skills/overnight-agent/SKILL.md" ]] && echo "OK   skill ~/.qwen/skills/overnight-agent" || echo "MISS skill link ~/.qwen/skills/overnight-agent"
 systemctl list-timers overnight-agent-wake.timer --no-pager | head -2 || true # head closes the pipe early; not a failure
 echo "RESULT: installed. Test with: $lib/overnight-agent.sh --check"

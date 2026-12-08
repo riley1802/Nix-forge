@@ -23,7 +23,7 @@ A fresh clone of {{WORK_REPO}}, on the pull request's own branch {{BRANCH}}, as 
 5. No passwords, tokens or keys in commits, pull requests or your result.
 6. Anything you write for Riley uses pkexec, never sudo.
 7. If something only Riley can decide stops you, don't guess: stop and ask it as the one question in your result.
-8. Don't comment on issues or pull requests. Your result file is your report; it is posted for you.
+8. Don't comment on issues or pull requests. Your result file is your report; it is posted for you. If you notice a problem outside this task, don't fix it here: file it as a new issue the way "Filing what you find" in your guide says.
 
 ## Last steps, always
 1. If you changed anything that works: push {{BRANCH}} (a plain `git push`). If the change alters what the pull request does, update its description with `gh pr edit`.
@@ -38,3 +38,8 @@ summary: <two or three plain sentences: what you changed for his feedback and wh
 ```
 
 Use `done` only when every point of his feedback is handled and the tests pass.
+
+## Your guide
+This is your own guide, the overnight-agent skill. Follow it.
+
+{{SKILL}}
