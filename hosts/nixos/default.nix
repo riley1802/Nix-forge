@@ -40,6 +40,8 @@
   my.network.tailscale.enable = true; # Tailscale mesh VPN / remote access
   # One-time AV1 test, Dec 3 2026: one whole movie encoded and timed; the original is untouched (see modules/services/arr/av1-trial).
   my.services.arr.av1-trial.enable = true; # AV1 trial: whole-movie encode, size, VMAF, speed, plus a QuickSync check
+  # Movie re-encode loop, Dec 8 2026: h264 and VC-1 to AV1 (CRF 26), 4 AM to 2 PM, originals replaced after checks (see modules/services/arr/av1-loop).
+  my.services.arr.av1-loop.enable = true; # AV1 loop: converts the movie library one movie at a time; first run stops after 2 movies
   my.services.arr.bazarr.enable = true; # Bazarr: subtitle downloads for Sonarr/Radarr libraries
   my.services.arr.cleanuparr.enable = true; # Cleanuparr: clean up media the *arr stack no longer tracks
   my.services.arr.jellyfin.enable = true; # Jellyfin: home media server (stream your library)
