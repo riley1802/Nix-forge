@@ -53,6 +53,11 @@
       "mcp__mobile__mobile_release_remote_device"
     ],
     "autoMode": {
+      "hints": {
+        "allow": [
+          "Loading any skill with the skill tool. Skills are Riley's own instruction files in ~/.qwen/skills; loading one only reads text into the conversation and runs nothing."
+        ]
+      },
       "classifier": {
         "timeouts": { "stage1Ms": 60000, "stage2Ms": 120000 }
       },
