@@ -21,10 +21,16 @@
 # - rust-server-update (oneshot, before every start): SteamCMD installs or
 #   updates app 258550, then the latest Carbon Linux build is unpacked over
 #   it, then any missing uMod plugin is downloaded. If the network is down,
-#   the game still starts on what is already installed.
+#   the game still starts on what is already installed. It skips all of
+#   that when it last succeeded under an hour ago, so a crash restart does
+#   not redo a full SteamCMD verify. The wipe-day unit clears that mark.
 # - rust-server: carbon.sh (Carbon's own launcher: it sets LD_PRELOAD to
-#   Unity Doorstop and starts RustDedicated) inside steam-run, which gives
-#   the game the usual Linux library paths it expects.
+#   Unity Doorstop and starts RustDedicated) run by bash inside steam-run,
+#   which gives the game the usual Linux library paths it expects. bash
+#   runs it because Carbon's tarball ships carbon.sh without the execute bit
+#   (mode 644 in the Dec 3 2026 build), and every update unpacks it again.
+# - A start that keeps failing stops after 5 tries in 15 minutes and the
+#   unit shows as failed, instead of looping.
 # - rust-server-rates: puts the 10000x values into the config files that
 #   Carbon and the plugins write on their first start, and restarts the
 #   server once when it changed something. A path unit starts it whenever a
@@ -71,10 +77,18 @@ let
       cd ${dir}
       mkdir -p ${game}
 
+      # Updated under an hour ago: a crash restart or a rates restart, not a
+      # new day. Skip the SteamCMD verify, the Carbon download and plugins.
+      if [ -n "$(find ${dir}/updated-at -mmin -60 2>/dev/null)" ]; then
+        echo "rust-server-update: updated under an hour ago, skipping"
+        exit 0
+      fi
+
       # +force_install_dir must come before +login.
+      steam_ok=1
       steamcmd +force_install_dir ${game} +login anonymous \
         +app_update 258550 validate +quit \
-        || echo "rust-server-update: SteamCMD failed, keeping the installed build"
+        || { steam_ok=0; echo "rust-server-update: SteamCMD failed, keeping the installed build"; }
 
       # Carbon matches the current Rust build, so take the newest
       # production build each start. Unpacking keeps configs and plugins.
@@ -95,6 +109,10 @@ let
             || echo "rust-server-update: could not download $p"
         fi
       done
+
+      # Only a SteamCMD success counts, so a failed one is tried again at the
+      # next start.
+      if [ "$steam_ok" = 1 ]; then touch ${dir}/updated-at; fi
     '';
   };
 
@@ -150,7 +168,8 @@ let
 
   start = pkgs.writeShellScript "rust-server-start" ''
     cd ${game}
-    exec ${pkgs.steam-run}/bin/steam-run ${game}/carbon.sh \
+    # bash, not ./carbon.sh: Carbon's tarball ships it without +x.
+    exec ${pkgs.steam-run}/bin/steam-run ${pkgs.bash}/bin/bash ${game}/carbon.sh \
       -batchmode -nographics -logfile - \
       +server.identity ${identity} \
       +server.hostname "Riley's 10000x" \
@@ -347,6 +366,10 @@ in
         rust-server = {
           description = "Rust dedicated server (Carbon, 10000x, tailnet only)";
           wantedBy = [ "multi-user.target" ];
+          # A start that keeps failing gives up after 5 tries in 15 minutes
+          # and shows as failed (the deploy check sees it), instead of looping.
+          startLimitIntervalSec = 900;
+          startLimitBurst = 5;
           # Wants, not Requires: a failed update still starts the installed build.
           wants = [
             "rust-server-update.service"
@@ -381,7 +404,12 @@ in
           description = "Rust server: restart on wipe day to install Facepunch's update";
           serviceConfig = {
             Type = "oneshot";
-            ExecStart = "${pkgs.systemd}/bin/systemctl try-restart rust-server.service";
+            ExecStart = [
+              # Clear the "updated under an hour ago" mark so the restart
+              # really runs SteamCMD and Carbon's download.
+              "${pkgs.coreutils}/bin/rm -f ${dir}/updated-at"
+              "${pkgs.systemd}/bin/systemctl try-restart rust-server.service"
+            ];
           };
         };
 
@@ -398,7 +426,7 @@ in
       };
 
       # Wipe day: first Thursday of the month, 2 PM Central. The restart runs
-      # rust-server-update first, which installs Facepunch's new build and
+      # a full rust-server-update first, which installs Facepunch's new build and
       # Carbon's matching one. try-restart: if the server is stopped, it stays
       # stopped.
       timers.rust-server-wipe-restart = {
