@@ -48,5 +48,5 @@ echo "OK   overnight-agent-wake.timer enabled"
 echo "== checks"
 command -v xprintidle >/dev/null && echo "OK   xprintidle" || echo "MISS xprintidle (pkexec apt install xprintidle)"
 [[ -s "$conf/ntfy-token" ]] && echo "OK   ntfy token" || echo "MISS ntfy token at $conf/ntfy-token"
-systemctl list-timers overnight-agent-wake.timer --no-pager | head -2
+systemctl list-timers overnight-agent-wake.timer --no-pager | head -2 || true # head closes the pipe early; not a failure
 echo "RESULT: installed. Test with: $lib/overnight-agent.sh --check"
