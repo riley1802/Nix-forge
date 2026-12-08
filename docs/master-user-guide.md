@@ -753,7 +753,7 @@ Qwen Code on Minty as an always-on web page, so you can tell it what to do from 
 - **Approval mode:** Auto (set in `~/.qwen/settings.json`, shared with terminal Qwen Code)
 - **Key file:** `~/.config/qwen-serve/token` (mode 600); phone link `~/.config/qwen-serve/phone-link`
 - **Install:** `pkexec apt install qrencode`, then `bash minty/qwen-serve/install.sh`
-- **Phone QR codes:** `bash minty/qwen-serve/phone-qr.sh` (code 1 opens the page signed in; code 2 is the token for the page's token box). The Fold forgets the token when you close the tab; the token itself never changes on its own
+- **Phone QR codes:** `bash minty/qwen-serve/phone-qr.sh` (code 1 opens the page signed in; code 2 is the token for the page's token box). Bookmark the page in Chrome right after scanning code 1; the bookmark gets you back in after closing the tab (tested Dec 8). The token itself never changes on its own
 - **Full guide:** [guides/qwen-serve.md](guides/qwen-serve.md)
 
 ### Strata Terminal

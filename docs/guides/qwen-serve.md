@@ -62,8 +62,9 @@ qwen serve --hostname <tailscale IP> --port 4170 --workspace "$HOME" \
    bash minty/qwen-serve/install.sh
    ```
    Check: it ends with `RESULT: installed.` and shows `OK` for the page, `/health` with the token, the refusal without the token, and `QR codes printed`.
-4. **Scan code 1 with the Fold.** Why: code 1 is the phone link, which carries the token. Point the Fold's camera at it, open it in Chrome. Check: the Qwen Code page loads and you can start a chat.
-5. **Save the token on the Fold (untested).** Why: the page forgets the token when you close its tab (see below). Close the tab, open https://rileys-minty.taile9f484.ts.net:4170 in Chrome, and it asks for the token. Scan code 2, copy the text, paste it in the box. If Chrome offers to save it as a password, say yes; next time it fills in by itself and you don't need Minty.
+4. **Scan code 1 with the Fold.** Why: code 1 is the phone link, which carries the token. Point the Fold's camera at it, open it in Chrome. Check: the chat opens with no token box (tested Dec 8).
+5. **Bookmark it.** Why: the bookmark is how you get back in after closing the tab. In Chrome, tap ⋮ (three dots, top right), then the star. Check: close the tab, open the bookmark from ⋮ → Bookmarks, and the chat opens (tested Dec 8).
+6. **Optional backup: save the token in Chrome (untested).** Why: a second way in if a bookmark ever asks for the token. Close the tab, open https://rileys-minty.taile9f484.ts.net:4170 in Chrome, and it asks for the token. Scan code 2, copy the text, paste it in the box. If Chrome offers to save it as a password, say yes; next time it fills in by itself and you don't need Minty.
 
 Already installed? Skip step 3: `git pull`, install qrencode, then show the codes with:
 ```sh
@@ -74,10 +75,10 @@ bash minty/qwen-serve/phone-qr.sh
 - **On Minty:** forever. The token only changes if you delete `~/.config/qwen-serve/token` (see "New token"). Reboots, restarts, certificate renewals and re-running the installer all keep it, so the QR codes stay good.
 - **On the Fold:** until you close the tab. The page takes the token out of the address bar and keeps it only in that tab (Qwen Code 0.29.6's Web Shell code; checked Dec 8). A reload keeps it; closing the tab loses it, and the page asks for the token again.
 - **Not the home screen.** "Add to home screen" installs an app that always opens the bare address, so it asks for the token on every launch.
-- **A bookmark can work (untested):** a Chrome bookmark of the full link (with `#token=…`) signs in each time. Bookmark the copied link, not the open page, because the open page's address no longer has the token.
+- **Use a bookmark (tested Dec 8):** bookmark the page right after opening it from code 1 (⋮ → star). Closing the tab and opening the bookmark opens the chat signed in. Why the bookmark keeps the token wasn't checked; if a bookmark ever asks for the token, scan code 1 and bookmark again.
 
 ## Use it
-- **From the Fold:** open the page in Chrome (keep the tab open, or let Chrome fill in the saved token), start or reopen a chat, type what you want done. Qwen Code works in your home folder on Minty, so name the folder ("in ~/Nix-forge, …").
+- **From the Fold:** open your Chrome bookmark, start or reopen a chat, type what you want done. Qwen Code works in your home folder on Minty, so name the folder ("in ~/Nix-forge, …").
 - **Permission prompts:** in Auto mode most steps go ahead; when Qwen Code still asks, the question shows on the page and waits for you (no time limit).
 - **After a restart or a certificate renewal:** reload the page; saved chats can be opened again.
 - **On Minty itself:** the same address works in Minty's browser (it's on the tailnet too), with the same link.
@@ -132,7 +133,7 @@ Check: new QR codes print. The Fold's saved token and any bookmark now get `401`
 | Symptom | Likely cause | Check | Fix |
 |---|---|---|---|
 | Page won't load on the Fold | Minty asleep, Tailscale off on the phone, or service down | `systemctl --user status qwen-serve` on Minty; Tailscale app on the phone | Wake Minty; turn Tailscale on; `systemctl --user restart qwen-serve` |
-| Page asks for the token, or `401` errors | The tab was closed, or opened without the `#token=` part | the address you opened | Let Chrome fill in the saved token, or scan code 1 again (`bash minty/qwen-serve/phone-qr.sh` on Minty) |
+| Page asks for the token, or `401` errors | The tab was closed, or opened without the `#token=` part | the address you opened | Open your bookmark; if that asks too, scan code 1 again (`bash minty/qwen-serve/phone-qr.sh` on Minty) and bookmark again |
 | Service keeps restarting | No certificate, no Tailscale address, or `qwen` not found | `journalctl --user -u qwen-serve -n 50` | `pkexec systemctl start qwen-serve-cert.service`; `tailscale ip -4`; `nvm alias default` |
 | Certificate expired in the browser | Renewal failed | `journalctl -u qwen-serve-cert -n 20` | `pkexec systemctl start qwen-serve-cert.service` |
 | Answers very slow | Model loading or swapping, or the overnight agent is using PolyStrata | `curl -s http://127.0.0.1:8090/status` | Wait |
@@ -152,5 +153,5 @@ Then delete `~/.local/lib/qwen-serve` and `~/.config/qwen-serve`, and any saved 
 - **Stub test:** `install.sh` and `qwen-serve.sh` ran with fake `pkexec`, `systemctl`, `curl`, `tailscale`, and `qwen`: files and modes (token and link 600), the filled-in certificate unit, the check lines, and the exact `qwen serve` command above. shellcheck clean.
 - **Approval-mode edit:** tested on a sample settings file (only `tools.approvalMode` changes) and on a file with comments (left as it was, `MISS` line).
 - **Run on Minty Dec 8 (first install):** certificate fetched, timer enabled, page `200`, `/health` with the token `200`, refused without the token (`401`). KDE Connect couldn't reach the Fold, so the link moved to QR codes.
-- **QR codes:** `phone-qr.sh` ran with a fake `qrencode` (both codes, the missing-qrencode and missing-link `MISS` lines). Not yet run with the real `qrencode`.
-- **Untested until you run it:** the page on the phone, Chrome saving the token, a bookmark of the full link, Auto mode in phone chats (Qwen Code's docs say some modes need a trusted folder), renewal restarts, a reboot.
+- **QR codes, Dec 8 on Minty and the Fold:** `phone-qr.sh` printed both codes with the real `qrencode` 4.1.1. Scanning code 1 opened the chat signed in, with no token box. Bookmarked with the star, closed the tab, opened the bookmark: the chat opened. Earlier, `phone-qr.sh` also ran with a fake `qrencode` for the `MISS` lines.
+- **Still untested:** Chrome saving the token as a password (step 6), the page from outside home Wi-Fi, Auto mode in phone chats (Qwen Code's docs say some modes need a trusted folder), renewal restarts, a reboot.
