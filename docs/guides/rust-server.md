@@ -27,10 +27,11 @@ Source: `modules/gaming/rust-server.nix`. Turned on in `hosts/nixos/default.nix`
 ### The three steps at every start
 
 1. **`rust-server-update`** (oneshot, as user `rust-server`):
-   - If it last succeeded under an hour ago, it skips everything below and logs `updated under an hour ago, skipping`. So a crash restart, or a quick redeploy, doesn't redo a full SteamCMD verify. The mark is the file `/var/lib/rust-server/updated-at`, written only when SteamCMD succeeds.
+   - First, downloads any plugin in the list that is missing from `carbon/plugins/` (from umod.org). This runs at every start, so a plugin added to the list arrives with the next deploy.
+   - If it last succeeded under an hour ago, it skips the rest and logs `updated under an hour ago, skipping`. So a crash restart, or a quick redeploy, doesn't redo a full SteamCMD verify. The mark is the file `/var/lib/rust-server/updated-at`, written only when SteamCMD succeeds.
    - SteamCMD runs `+force_install_dir /var/lib/rust-server/server +login anonymous +app_update 258550 validate +quit`. App 258550 is the Rust dedicated server. No Steam account is needed.
    - Downloads Carbon's newest production build for Linux (`Carbon.Linux.Release.tar.gz` from Carbon's GitHub releases) and unpacks it over the game. Unpacking leaves `carbon/configs`, `carbon/plugins` and `carbon/data` alone.
-   - Downloads any of the three plugins that are missing from `carbon/plugins/`: CraftingController, BetterLoot, QuickSmelt (from umod.org). A plugin that is already there is not replaced, so an update upstream does not change your server by surprise.
+   - The plugins are CraftingController, BetterLoot, QuickSmelt, SpawnHeli and Backpacks. A plugin that is already there is not replaced, so an update upstream does not change your server by surprise.
    - If any download fails (no internet, a site down), it logs it and the game starts on what is already installed.
 2. **`rust-server-prepare`** (before the game, inside `rust-server.service`):
    - Patches two uMod plugins that call Rust code Facepunch removed, so Carbon can compile them. CraftingController: drops `task.cancelled = true;` (the instant bulk craft already returns true). Quick Smelt: `cookable.CanBeCookedByAtTemperature(temperature)` becomes `temperature > cookable.lowTemp && temperature < cookable.highTemp`. Each edit only matches the broken code, so a fixed version from uMod is left alone.
@@ -62,6 +63,7 @@ Riley's pick: "everything 10000x, absolutely everything", smelting included.
 | What | Where it's set | Value |
 |---|---|---|
 | Gathering (trees, nodes, animals) | Carbon module Gather Manager, `Gather`, every entry | 10000 |
+| BetterLoot's own gather totals | BetterLoot, `carbon/data/BetterLoot/GatherRates.json`, every `Override …` switch | false, and every `Gather Multiplier` 1. Otherwise BetterLoot's per-tree totals beat Gather Manager |
 | Picking up (hemp, stones on the ground) | Gather Manager, `Pickup`, every entry | 10000 |
 | Quarries | Gather Manager, `Quarry`, every entry | 10000 |
 | Excavator | Gather Manager, `Excavator`, every entry | 10000 |
@@ -95,7 +97,9 @@ Gather and stack changes force the server's Modded tag. That doesn't matter here
 - **After each start:** `rust-server-apply` waits for the game's `Server startup complete` line (up to 40 minutes), edits the files again, then over RCON reloads both Carbon modules (`c.loadmodule`, then `c.setmodule … 1` to switch one on if it's off), reloads the five plugins (`c.reload`), grants the plugin permissions and logs the two modules' on/off state and hook fire counts.
 - **While it runs:** `rust-server-rates.path` notices a changed file (a plugin writing its first config, say), puts the values in and reloads only what changed. It never restarts the server.
 
-Before Dec 8 2026 the server restarted itself to load new values, and the RCON reloads didn't exist because RCON was off (see Troubleshooting). Gather stayed 1x in game (5 wood a rock hit) even though its file said 10000; the reload after each start is the fix being tried.
+Before Dec 8 2026 the server restarted itself to load new values, and the RCON reloads didn't exist because RCON was off (see Troubleshooting).
+
+**Why gather was 1x.** BetterLoot doesn't only do loot. Its `GatherRates.json` sets the total a whole tree, ore node or pickup gives, per tool ("Override Gather Amounts", on by default for trees and nodes; a tree with a rock is 400 wood in its defaults). Its setting `Stand down gather rates if other gather plugins are loaded` looks for a plugin named GatherManager, but here Gather Manager is a Carbon module, not a plugin, so BetterLoot most likely never stands down. `rust-server-rates` now turns every BetterLoot override off and sets its multipliers to 1. Loot tables are in a different file and aren't touched.
 
 ## Use
 
@@ -237,9 +241,10 @@ pkexec systemctl start rust-server-wipe-restart
 |---|---|---|
 | Can't connect | `systemctl status rust-server`; is Tailscale on for your PC? | Wait for `Server startup complete`; `tailscale status` on both ends |
 | "Wrong version" after a Thursday | Facepunch updated after the 2 PM restart, or mid-month | `pkexec systemctl start rust-server-wipe-restart` |
-| Rates are 1x (5 wood a rock hit) | `journalctl -u rust-server-apply -n 40` | The module table should show `GatherManager` `True` with a fire count after you hit a tree. `False`: run `pkexec rust-rcon 'c.setmodule GatherManager 1'`. A line `could not read`: the file was mid-write, restart once |
+| Rates are 1x (5 wood a rock hit) | `journalctl -u rust-server-apply -n 40` | The module table should show `GatherManager` `True` with a fire count after you hit a tree. `False`: run `pkexec rust-rcon 'c.setmodule GatherManager 1'`. A line `could not read`: the file was mid-write, restart once. Also `grep -c '"Override Gather Amounts": true' /var/lib/rust-server/server/carbon/data/BetterLoot/GatherRates.json` should print 0; if not, BetterLoot is setting gather (see "Why gather was 1x") |
 | `rust-rcon` says `Connection refused` | `journalctl -u rust-server -b \| grep -i 'rcon'` | `RCON password is very insecure, RCON is disabled` means the game got no password. It's passed on the start line (`+rcon.password`), because Rust sets up RCON before it reads `server.cfg`. The journal drops any line with `rcon.password` in it, so the password never lands in the log |
 | `/mymini` or `/backpack` says no permission | `pkexec rust-rcon 'c.show group default'` | `pkexec systemctl restart rust-server-apply` grants them again |
+| `rust-server-apply` says `Couldn't grant permission - permission does not exist` or `Plugin … was not found` | `ls /var/lib/rust-server/server/carbon/plugins` | The plugin isn't loaded. No `.cs` file: the download didn't run (Dec 8: it used to be skipped within an hour of the last update) or failed; restart the server. File there: look for `Failed compiling` in the game log |
 | Rust won't open, or stops at Easy Anti-Cheat | Steam, Rust, **Properties**, **Launch Options** | Paste the launch option from Step 2 |
 | Kicked on join with an anti-cheat or authentication message | `journalctl -u rust-server \| grep -i -E 'secure\|encryption\|eac'` | The server must start with `server.secure 0` and `server.encryption 0`; check the start line in `systemctl cat rust-server` |
 | A plugin says `Failed compiling` | `journalctl -u rust-server \| grep -A3 'Failed compiling'` | Facepunch removed something it uses. Look for a newer version on uMod, or add a patch like the two in `rust-server-prepare` |
@@ -277,8 +282,14 @@ Checked in the cloud for the Dec 8 extras PR:
 - The Spawn Heli (3.2.2), Backpacks (3.17.10) and BetterLoot files on uMod were fetched and are plugin source. The setting keys and permission names come from Spawn Heli 3.1.1 (GitHub) and Backpacks 3.17.10 source.
 - The start line now ends with `+rcon.password "$(cat /var/lib/rust-server/rcon-password)"`; the unit has `LogFilterPatterns=~rcon\.password` (systemd 260 on NixOS 26.05).
 
+Dec 8, after the extras PR went live (Riley's `journalctl -u rust-server-apply` paste):
+- Both modules showed `True`. Spawn Heli and Backpacks were `not found` and all 7 grants failed with `permission does not exist`: the two plugin files were never downloaded, because the update step skipped everything within an hour of the last update (PR 88 had deployed 45 minutes earlier). The download now runs before that check, and the grants now come after the reloads.
+- BetterLoot loaded its `GatherRates` file, which is how its gather overrides were found (from its uMod page: "Node sections currently initialize with gather overrides enabled").
+
+Checked in the cloud for the fix: the rates script builds (shellcheck passes); on a sample `GatherRates.json` it set every `Override …` switch to false and each `Gather Multiplier` to 1, left other keys alone, and a second run changed nothing; after-start mode reloads first and grants after. The update step's text passes `bash -n` (it can't be built in the cloud).
+
 Not yet run on the desktop:
-- Whether the reload after each start fixes gather, and the 500,000,000 stacks, `/mymini` and `/backpack` in game.
+- Whether turning BetterLoot's overrides off gives 10000x gather (a tree hit should give thousands of wood), whether Spawn Heli and Backpacks compile under Carbon, and the 500,000,000 stacks, `/mymini` and `/backpack` in game.
 - Whether `LogFilterPatterns` also drops the game's own stdout lines (it should: journald filters every message from the unit). Check with `journalctl -u rust-server -b | grep -c rcon.password`, which should print 0.
 - Easy Anti-Cheat off: `server.secure 0`, `server.encryption 0`, `server.eac 0` added to the start line (Dec 8). Not yet seen on the desktop: whether a client started with the launch option can join, and whether `server.eac` is still a real convar (hosting guides set it; a uMod post says it was removed).
 - Joining the server, and the 10000x values in game.

@@ -108,8 +108,20 @@ let
       cd ${dir}
       mkdir -p ${game}
 
+      # A plugin added to the list is downloaded at the next start, even
+      # inside the hour below. Files already there are left alone.
+      mkdir -p ${game}/carbon/plugins
+      for p in ${lib.escapeShellArgs plugins}; do
+        if [ ! -s "${game}/carbon/plugins/$p.cs" ]; then
+          curl -fsSL --retry 3 -o "${game}/carbon/plugins/$p.cs.part" \
+            "https://umod.org/plugins/$p.cs" \
+            && mv "${game}/carbon/plugins/$p.cs.part" "${game}/carbon/plugins/$p.cs" \
+            || echo "rust-server-update: could not download $p"
+        fi
+      done
+
       # Updated under an hour ago: a crash restart or a quick redeploy, not a
-      # new day. Skip the SteamCMD verify, the Carbon download and plugins.
+      # new day. Skip the SteamCMD verify and the Carbon download.
       if [ -n "$(find ${dir}/updated-at -mmin -60 2>/dev/null)" ]; then
         echo "rust-server-update: updated under an hour ago, skipping"
         exit 0
@@ -130,16 +142,6 @@ let
         rm -f carbon.tar.gz.part
         echo "rust-server-update: Carbon download failed, keeping the installed one"
       fi
-
-      mkdir -p ${game}/carbon/plugins
-      for p in ${lib.escapeShellArgs plugins}; do
-        if [ ! -s "${game}/carbon/plugins/$p.cs" ]; then
-          curl -fsSL --retry 3 -o "${game}/carbon/plugins/$p.cs.part" \
-            "https://umod.org/plugins/$p.cs" \
-            && mv "${game}/carbon/plugins/$p.cs.part" "${game}/carbon/plugins/$p.cs" \
-            || echo "rust-server-update: could not download $p"
-        fi
-      done
 
       # Only a SteamCMD success counts, so a failed one is tried again at the
       # next start.
@@ -364,6 +366,22 @@ let
                if (.key | startswith("Blueprint Weight")) then .value = 1.0 else . end)
            else . end)'
 
+      # BetterLoot also sets tree, ore and pickup totals ("Override Gather
+      # Amounts", on by default), which beat Gather Manager: 5 wood a hit at
+      # "10000x". Its "stand down" list names a GatherManager plugin, not
+      # Carbon's module. Every override off and multipliers at 1, so Gather
+      # Manager alone sets gather. Loot tables are in another file.
+      f=${game}/carbon/data/BetterLoot/GatherRates.json
+      [ -f "$f" ] && edit BetterLoot "$f" '
+        walk(if type == "object" then
+               with_entries(
+                 if (.key | startswith("Override ")) and (.value | type) == "boolean"
+                 then .value = false
+                 elif .key == "Gather Multiplier" and (.value | type) == "number"
+                 then .value = 1.0
+                 else . end)
+             else . end)'
+
       f=$confs/QuickSmelt.json
       [ -f "$f" ] && edit QuickSmelt "$f" '
         (if has("Use Permission") then ."Use Permission" = false else . end)
@@ -388,11 +406,6 @@ let
       if [ "$mode" = start ]; then
         # Everything, so a value written while the game was starting counts.
         changed+=(GatherManager StackManager ${lib.concatStringsSep " " plugins})
-        # Every player is in Carbon's "default" group. Granting again is
-        # harmless ("Already has that permission").
-        for perm in ${lib.escapeShellArgs grants}; do
-          rcon "c.grant group default $perm"
-        done
       fi
       # Each name once, in a stable order.
       mapfile -t todo < <(printf '%s\n' "''${changed[@]}" | sort -u)
@@ -408,6 +421,12 @@ let
         esac
       done
       if [ "$mode" = start ]; then
+        # After the reloads, so each plugin has registered its permissions.
+        # Every player is in Carbon's "default" group. Granting again is
+        # harmless ("Already has that permission").
+        for perm in ${lib.escapeShellArgs grants}; do
+          rcon "c.grant group default $perm"
+        done
         # On/off state and hook fire counts, for the journal.
         { rust-rcon 'c.modules' || true; } | grep -E 'name|GatherManager|StackManager' || true
       fi
