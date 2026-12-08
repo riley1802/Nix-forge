@@ -2,9 +2,14 @@
 # Overnight agent, user part. One night's work on Minty:
 #   1. wait until Minty has been idle 30 minutes (or the timer woke it),
 #   2. act on Riley's feedback on its own open pull requests,
-#   3. work through open GitHub issues labeled "overnight", oldest first,
+#   3. work through open GitHub issues labeled "overnight" in Nix-forge and
+#      Cassini, oldest first,
 #   4. then Cassini's build plan with the time left,
+#   5. then, with any time still left, hunt: run each repo's checks and tests
+#      and file an issue labeled "overnight-found" for each new problem,
 # each task in Qwen Code with Qwen4 512K, at most 2 hours, never past 8 AM.
+# Issues the agent files itself (label "overnight-found") wait until Riley
+# adds the "overnight" label; then a later night works on them.
 # After each task Qwen3.6 writes a short report, posted as a comment on the
 # task's pull request (or its issue if there is no PR). ntfy only on failure.
 #
@@ -25,6 +30,7 @@ conf="${OVERNIGHT_CONF:-$HOME/.config/overnight-agent/agent.env}"
 
 : "${TASK_REPO:=riley1802/nix-forge}"
 : "${TASK_LABEL:=overnight}"
+: "${FOUND_LABEL:=overnight-found}"
 : "${CASSINI_REPO:=riley1802/cassini}"
 : "${STOP_AT:=08:00}"
 : "${IDLE_MINUTES:=30}"
@@ -38,6 +44,7 @@ conf="${OVERNIGHT_CONF:-$HOME/.config/overnight-agent/agent.env}"
 : "${NTFY_TOKEN_FILE:=$HOME/.config/overnight-agent/ntfy-token}"
 : "${QWEN_HOME_DIR:=$HOME/.config/overnight-agent/qwen-home}"
 : "${PROMPTS_DIR:=$here/prompts}"
+: "${SKILL_FILE:=$here/SKILL.md}"
 : "${WORK_DIR:=$HOME/overnight/work}"
 : "${LOG_ROOT:=$HOME/overnight/logs}"
 
@@ -99,21 +106,40 @@ POLYSTRATA_API_KEY="$(cat "$POLYSTRATA_KEY_FILE" 2>/dev/null)" ||
 export POLYSTRATA_API_KEY
 curl -fsS -m 20 "$POLYSTRATA_URL/health" >/dev/null || fail "PolyStrata does not answer at $POLYSTRATA_URL"
 [[ -r "$QWEN_HOME_DIR/settings.json" ]] || fail "no Qwen Code settings at $QWEN_HOME_DIR"
+[[ -r "$SKILL_FILE" ]] || fail "no overnight-agent skill at $SKILL_FILE (run install.sh again)"
 log "preflight ok: qwen $(qwen --version 2>/dev/null), stop at $(date -d "@$stop_epoch" '+%F %R')"
 
 # ---------- tasks ----------
-list_issues() { # oldest first: number<TAB>title
-  gh issue list -R "$TASK_REPO" --label "$TASK_LABEL" --state open --limit 100 \
-    --json number,title,createdAt |
-    jq -r 'sort_by(.createdAt)[] | "\(.number)\t\(.title)"'
+list_issues() { # oldest first, both repos: repo<TAB>number<TAB>title
+  local r
+  for r in "$TASK_REPO" "$CASSINI_REPO"; do
+    gh issue list -R "$r" --label "$TASK_LABEL" --state open --limit 100 \
+      --json number,title,createdAt | jq -c --arg r "$r" '.[] + {repo: $r}'
+  done | jq -rs 'sort_by(.createdAt)[] | "\(.repo)\t\(.number)\t\(.title)"'
 }
 
 if [[ "$mode" == "check" ]]; then
-  log "tonight's issues in $TASK_REPO (label $TASK_LABEL), oldest first:"
-  list_issues | sed 's/^/  #/'
+  log "tonight's issues labeled $TASK_LABEL in $TASK_REPO and $CASSINI_REPO, oldest first:"
+  list_issues | awk -F'\t' '{print "  " $1 "#" $2 "\t" $3}'
   log "then Cassini's plan in $CASSINI_REPO with the time left"
+  log "then, with any time still left, a hunt for problems in both repos"
   exit 0
 fi
+
+# ---------- labels ----------
+# Both repos need both labels: "overnight" (Riley's OK, the agent works on it)
+# and "overnight-found" (filed by the agent, waiting for Riley's OK).
+ensure_label() { # repo, name, color, description
+  local have
+  have="$(gh label list -R "$1" --search "$2" --limit 100 --json name -q '.[].name' 2>/dev/null)"
+  grep -qx -- "$2" <<<"$have" && return 0
+  gh label create "$2" -R "$1" --color "$3" --description "$4" >/dev/null 2>&1 &&
+    log "made the label $2 in $1" || log "could not make the label $2 in $1"
+}
+for r in "$TASK_REPO" "$CASSINI_REPO"; do
+  ensure_label "$r" "$TASK_LABEL" 1d76db "The overnight agent works on this (Riley's OK)"
+  ensure_label "$r" "$FOUND_LABEL" 5319e7 "Filed by the overnight agent; add the overnight label to have it worked on"
+done
 
 # ---------- idle wait ----------
 game_running() { pgrep -f '/steamapps/common/' >/dev/null; }
@@ -178,11 +204,13 @@ prepare_repo() { # repo, branch[, "existing"] -> sets repo_dir, base
 }
 
 # Runs Qwen Code on one task, then posts the report.
-# Args: name (for logs), repo, branch, prompt text, issue number or "",
-# and for feedback runs the PR's URL.
-# Returns 0 if the task finished with a PR, 1 otherwise.
+# Args: name (for logs), repo, branch, prompt text, the task's issue as
+# owner/name#number or "", for feedback runs the PR's URL (else ""), and
+# "nopr" for a hunt (no pull request, no report comment: the issues it
+# files are its report).
+# Returns 0 if the task finished (with a PR, unless nopr), 1 otherwise.
 run_task() {
-  local name="$1" repo="$2" branch="$3" prompt="$4" issue="${5:-}" known_pr="${6:-}"
+  local name="$1" repo="$2" branch="$3" prompt="$4" issue="${5:-}" known_pr="${6:-}" kind="${7:-}"
   local budget=$(($(left) - 600)) # keep 10 minutes for the report
   ((budget > TASK_MAX_SECONDS)) && budget=$TASK_MAX_SECONDS
   if ((budget < 900)); then
@@ -190,6 +218,8 @@ run_task() {
     return 2
   fi
   prompt="${prompt//\{\{MINUTES\}\}/$((budget / 60))}"
+  prompt="${prompt//\{\{DAY\}\}/$day}"
+  prompt="${prompt//\{\{SKILL\}\}/$(cat "$SKILL_FILE")}"
   local out="$logdir/$name"
   printf '%s\n' "$prompt" >"$out.prompt.md"
   log "$name: Qwen Code in $repo_dir on $branch, up to $((budget / 60)) min"
@@ -218,6 +248,7 @@ run_task() {
   [[ -r "$result" ]] && status="$(sed -n 's/^status:[[:space:]]*//p' "$result" | head -1)"
   local ok=0
   [[ $rc -eq 0 && -n "$pr_url" && "$status" == "done" ]] && ok=1
+  [[ "$kind" == "nopr" && $rc -eq 0 && "$status" == "done" ]] && ok=1
 
   local why
   case $rc in
@@ -272,19 +303,21 @@ $report_marker $day. Qwen Code $why after $minutes min. Log: \`$logdir/$name.*\`
   # Where the report goes: the PR, else the task's issue, else (a Cassini
   # piece with no PR) the standing "Overnight agent: Cassini plan" issue.
   local where=""
-  if [[ -n "$pr_url" ]]; then
+  if [[ "$kind" == "nopr" ]]; then
+    : # a hunt's report is the issues it filed (logged above in result.md)
+  elif [[ -n "$pr_url" ]]; then
     where="$pr_url"
     gh pr comment "$pr_url" --body "$report" >/dev/null || log "$name: could not comment on $pr_url"
   elif [[ -n "$issue" ]]; then
-    where="$TASK_REPO#$issue"
-    gh issue comment "$issue" -R "$TASK_REPO" --body "$report" >/dev/null || log "$name: could not comment on #$issue"
+    where="$issue"
+    gh issue comment "${issue##*#}" -R "${issue%#*}" --body "$report" >/dev/null || log "$name: could not comment on $issue"
   elif cassini_question_is_new "$result"; then
     where="$(cassini_report_issue)"
     [[ -n "$where" ]] && { gh issue comment "$where" --body "$report" >/dev/null || log "$name: could not comment on $where"; }
   fi
 
   if ((ok)); then
-    log "$name: done, $pr_url"
+    log "$name: done${pr_url:+, $pr_url}"
     return 0
   fi
   log "$name: not done (status ${status:-none})"
@@ -351,8 +384,8 @@ pr_feedback() { # repo, PR number: prints Riley's feedback since the agent's las
       | "\(.who), \(.where), \(.at):\n\(.body)\n"'
 }
 
-issue_comments() { # issue number: prints its comments, oldest first
-  gh issue view "$1" -R "$TASK_REPO" --json comments |
+issue_comments() { # repo, issue number: prints its comments, oldest first
+  gh issue view "$2" -R "$1" --json comments |
     jq -r --arg m "$report_marker" '.comments[]
       | "\(if (.body | contains($m)) then "Your earlier report" else .author.login end), \(.createdAt):\n\(.body)\n"'
 }
@@ -389,32 +422,37 @@ done 3< <(for r in "$TASK_REPO" "$CASSINI_REPO"; do
 done)
 
 # ---------- issues ----------
-while IFS=$'\t' read -r -u 3 number title; do
+while IFS=$'\t' read -r -u 3 issue_repo number title; do
   [[ -z "$number" ]] && continue
   ((($(left)) < 900)) && break
-  body="$(gh issue view "$number" -R "$TASK_REPO" --json body -q .body)"
-  # "Repo: owner/name" on its own line picks another repo; default Nix-forge.
+  body="$(gh issue view "$number" -R "$issue_repo" --json body -q .body)"
+  # "Repo: owner/name" on its own line picks another repo; default: the
+  # issue's own repo.
   work_repo="$(sed -n 's/^[[:space:]]*Repo:[[:space:]]*\([A-Za-z0-9_.-]*\/[A-Za-z0-9_.-]*\).*/\1/p' <<<"$body" | head -1)"
-  work_repo="${work_repo:-$TASK_REPO}"
+  work_repo="${work_repo:-$issue_repo}"
+  # Nix-forge issues keep the short name; other repos' issues add the repo's
+  # name, so two repos' issue numbers can't share a branch.
+  tag="issue-$number"
+  [[ "${issue_repo,,}" != "${TASK_REPO,,}" ]] && tag="issue-${issue_repo##*/}-$number"
   # Skip an issue that already has an open overnight PR waiting for Riley.
   # (Read into a variable first: with pipefail, grep -q stopping early could
   # make gh fail with SIGPIPE and the check come out false.)
   open_heads="$(gh pr list -R "$work_repo" --state open --json headRefName -q '.[].headRefName')"
-  if grep -q "^overnight/issue-$number-" <<<"$open_heads"; then
-    log "issue #$number: already has an open PR; skipping"
+  if grep -q "^overnight/$tag-" <<<"$open_heads"; then
+    log "$issue_repo#$number: already has an open PR; skipping"
     continue
   fi
-  branch="overnight/issue-$number-$day"
+  branch="overnight/$tag-$day"
   if ! prepare_repo "$work_repo" "$branch"; then
-    ntfy "Overnight: issue #$number failed" "Could not prepare $work_repo"
+    ntfy "Overnight: $issue_repo#$number failed" "Could not prepare $work_repo"
     failed_count=$((failed_count + 1))
     continue
   fi
-  comments="$(issue_comments "$number")"
+  comments="$(issue_comments "$issue_repo" "$number")"
   prompt="$(fill "$PROMPTS_DIR/issue.md" \
-    "NUMBER=$number" "TITLE=$title" "BODY=$body" "COMMENTS=${comments:-none}" "TASK_REPO=$TASK_REPO" \
+    "NUMBER=$number" "TITLE=$title" "BODY=$body" "COMMENTS=${comments:-none}" "ISSUE_REPO=$issue_repo" \
     "WORK_REPO=$work_repo" "BRANCH=$branch" "BASE=$base")"
-  run_task "issue-$number" "$work_repo" "$branch" "$prompt" "$number"
+  run_task "$tag" "$work_repo" "$branch" "$prompt" "$issue_repo#$number"
   case $? in
     0) done_count=$((done_count + 1)) ;;
     2) break ;;
@@ -437,7 +475,7 @@ while ((($(left)) >= 1800)); do
   answers=""
   standing="$(gh issue list -R "$TASK_REPO" --state open --search "\"$cassini_report_title\" in:title" \
     --json number,title -q ".[] | select(.title == \"$cassini_report_title\") | .number" | head -1)"
-  [[ -n "$standing" ]] && answers="$(issue_comments "$standing")"
+  [[ -n "$standing" ]] && answers="$(issue_comments "$TASK_REPO" "$standing")"
   prompt="$(fill "$PROMPTS_DIR/cassini.md" \
     "WORK_REPO=$CASSINI_REPO" "BRANCH=$branch" "BASE=$base" "OPEN_PRS=${open_prs:-none}" \
     "ANSWERS=${answers:-none}")"
@@ -452,7 +490,28 @@ while ((($(left)) >= 1800)); do
   break
 done
 
-log "night done: $done_count task(s) with a PR, $failed_count failed"
+# ---------- hunt with the time left ----------
+# Read-only: run each repo's own checks and tests, file what fails as
+# "overnight-found" issues. Nothing is pushed; the branch stays local.
+for hunt_repo in "$TASK_REPO" "$CASSINI_REPO"; do
+  ((($(left)) < 1800)) && break
+  branch="overnight/hunt-$day"
+  prepare_repo "$hunt_repo" "$branch" || {
+    ntfy "Overnight: hunt in $hunt_repo failed" "Could not prepare $hunt_repo"
+    failed_count=$((failed_count + 1))
+    continue
+  }
+  prompt="$(fill "$PROMPTS_DIR/hunt.md" "WORK_REPO=$hunt_repo" "BRANCH=$branch" "BASE=$base")"
+  run_task "hunt-${hunt_repo##*/}" "$hunt_repo" "$branch" "$prompt" "" "" nopr
+  case $? in
+    0) done_count=$((done_count + 1)) ;;
+    2) break ;;
+    *) failed_count=$((failed_count + 1)) ;;
+  esac
+  log "hunt-${hunt_repo##*/}: $(sed -n 's/^filed:[[:space:]]*//p' "$logdir/hunt-${hunt_repo##*/}.result.md" 2>/dev/null | head -1)"
+done
+
+log "night done: $done_count task(s) finished, $failed_count failed"
 
 # Tell the root part it may put Minty back to sleep: nobody is using it.
 if is_idle; then

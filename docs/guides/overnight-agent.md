@@ -4,12 +4,17 @@
 
 The overnight agent builds and fixes things while you sleep. At 2 AM a timer wakes Minty. Once Minty has been idle for 30 minutes, the agent works through its task list in [Qwen Code](qwen-code.md) with **Qwen4 512K** on [PolyStrata](polystrata.md). Each task ends in a pull request. **Qwen3.6** then reads what happened and posts a short report as a comment on that PR. You merge it, or reply on the PR with what to change, and the agent works on your reply the next night. It never merges and stops starting work at 8 AM.
 
+Problems it notices along the way, and failures it finds in a hunt with spare time, become issues labeled `overnight-found`. They wait for you: add the `overnight` label to one and a later night works on it.
+
 ## At a glance
 | | |
 |---|---|
-| Task list | open issues labeled [`overnight`](https://github.com/riley1802/Nix-forge/issues?q=is%3Aopen+label%3Aovernight) in Nix-forge, oldest first. A `Repo: owner/name` line in the issue sends the agent to another repo |
+| Task list | open issues labeled `overnight` in [Nix-forge](https://github.com/riley1802/Nix-forge/issues?q=is%3Aopen+label%3Aovernight) and [Cassini](https://github.com/riley1802/cassini/issues?q=is%3Aopen+label%3Aovernight), oldest first across both. A `Repo: owner/name` line in the issue sends the agent to another repo |
+| Its own finds | issues labeled `overnight-found` in the repo where the problem is ([Nix-forge](https://github.com/riley1802/Nix-forge/issues?q=is%3Aopen+label%3Aovernight-found), [Cassini](https://github.com/riley1802/cassini/issues?q=is%3Aopen+label%3Aovernight-found)); they run only after you add `overnight`. No limit per night; it checks open and closed issues first so it doesn't file the same thing twice |
+| Spare time | after Cassini's plan, with 30+ min left: a hunt that runs each repo's checks and tests and files what fails. Read-only: no commits, no PRs |
 | After the list | the next free piece of Cassini's build plan (`docs/build-plan/` in riley1802/cassini), as long as time is left |
-| Order each night | 1. your feedback on its open PRs, 2. issues, 3. Cassini's plan |
+| Order each night | 1. your feedback on its open PRs, 2. issues, 3. Cassini's plan, 4. the hunt |
+| Its own skill | `agent-skills/skills/overnight-agent/SKILL.md`: how the agent works and how it files issues. Put into every night prompt, and linked as `~/.qwen/skills/overnight-agent` for daytime Qwen Code |
 | When | timer at 2:00 wakes Minty; starts after 30 min with no keyboard or mouse use and no Steam game; stops starting work at 8:00 |
 | Per task | at most 2 hours, and never past 8:00 |
 | Coding model | `qwen4-35b-a3b-ista-iq3xxs-q8t-512k` (thinking on, the model's default) |
@@ -36,15 +41,18 @@ flowchart TD
   P --> F[your feedback on its open PRs]
   F --> G[overnight issues, oldest first]
   G --> C[Cassini's next free plan piece, while 30+ min left]
-  C --> E[Minty back to sleep if the timer woke it and nobody used it]
+  C --> H[hunt: checks and tests in both repos, file what fails, while 30+ min left]
+  H --> E[Minty back to sleep if the timer woke it and nobody used it]
 ```
 For each task:
-1. A fresh branch from the repo's default branch (`overnight/issue-<n>-<date>` or `overnight/cassini-<date>-<n>`), or the PR's own branch for feedback.
+1. A fresh branch from the repo's default branch (`overnight/issue-<n>-<date>` for a Nix-forge issue, `overnight/issue-cassini-<n>-<date>` for a Cassini one, or `overnight/cassini-<date>-<n>`), or the PR's own branch for feedback. The hunt uses a local `overnight/hunt-<date>` branch it never pushes.
 2. `qwen -p` with the task, its comments and the rules (`prompts/*.md`). The agent commits, tests, pushes its branch, opens the PR and writes `.overnight/result.md` (status, PR, tests, one question).
 3. Qwen3.6 reads that result, the commits, the changed files and the end of the log, and writes the report. If Qwen3.6 doesn't answer, the raw facts are posted instead.
 4. The script, not the model, looks up the PR on GitHub and posts the report there.
 
-Skipped automatically: an issue that already has an open `overnight/issue-<n>-…` PR (your feedback on that PR is the way to change it). A Cassini question identical to the previous one isn't posted twice.
+Each prompt ends with the agent's own skill, so every task knows how the night works and how to file what it finds. At night start the script makes the `overnight` and `overnight-found` labels in both repos if they're missing.
+
+Skipped automatically: an issue that already has an open `overnight/issue-…-<n>-…` PR (your feedback on that PR is the way to change it). A Cassini question identical to the previous one isn't posted twice.
 
 ## How it's set up
 Files in the repo (`minty/overnight-agent/`), copied into place by `install.sh`:
@@ -56,7 +64,8 @@ Files in the repo (`minty/overnight-agent/`), copied into place by `install.sh`:
 | `overnight-agent-wake.sh` | `/usr/local/lib/overnight-agent/` | notes whether the timer woke Minty, holds a sleep lock (`systemd-inhibit`), starts your user service and waits, then suspends again if it woke Minty and nobody used it |
 | `systemd/overnight-agent.service` | `~/.config/systemd/user/` | runs the agent as you |
 | `overnight-agent.sh` | `~/.local/lib/overnight-agent/` | the night itself |
-| `prompts/` | `~/.local/lib/overnight-agent/prompts/` | `issue.md`, `revision.md`, `cassini.md` (what Qwen4 is told), `report.md` (what Qwen3.6 is told) |
+| `prompts/` | `~/.local/lib/overnight-agent/prompts/` | `issue.md`, `revision.md`, `cassini.md`, `hunt.md` (what Qwen4 is told), `report.md` (what Qwen3.6 is told) |
+| `../../agent-skills/skills/overnight-agent/SKILL.md` | `~/.local/lib/overnight-agent/SKILL.md` (copy), `~/.qwen/skills/overnight-agent` (link) | the agent's own skill |
 | `qwen-home/settings.json` | `~/.config/overnight-agent/qwen-home/` | Qwen Code settings for the night (below) |
 | `agent.env.example` | `~/.config/overnight-agent/agent.env` (first install only) | your settings |
 
@@ -108,6 +117,8 @@ The night's Qwen Code settings:
 
 ## Use it
 - **Give it a task:** tell me in the chat; I write the issue with the `overnight` label. You can also make one yourself on GitHub. Write what to do and what "done" means. For another repo, put `Repo: riley1802/cassini` on its own line.
+- **Approve one of its finds:** open the `overnight-found` issue on GitHub (in the app: the issue, then Labels) and tick `overnight`. Leave `overnight-found` on; it shows where the issue came from. The next night works on it with your other issues, oldest first.
+- **Turn one down:** close the issue. The agent checks closed issues too, so it won't file the same problem again.
 - **Answer its question:** reply on the issue (or on "Overnight agent: Cassini plan"). The next night it reads every comment on the issue before starting again.
 - **Ask for changes:** comment on its PR, or leave review comments on lines. The next night it works on everything you wrote since its last report, on the same branch, before any new issue. Its own reports end with "_Overnight agent on Minty,_", which is how it tells them apart from yours.
 - **Done with a task:** merge the PR (the issue closes itself through "Closes …#n"), or close the PR and issue.
@@ -132,7 +143,8 @@ Edit `~/.config/overnight-agent/agent.env` on Minty; the next run uses it. Every
 | `STOP_AT` | `08:00` | stop starting work |
 | `IDLE_MINUTES` | `30` | idle time before it starts |
 | `TASK_MAX_SECONDS` | `7200` | per task |
-| `TASK_REPO`, `TASK_LABEL` | `riley1802/nix-forge`, `overnight` | where the task list lives |
+| `TASK_REPO`, `TASK_LABEL` | `riley1802/nix-forge`, `overnight` | where the task list lives (Cassini's issues with the same label count too) |
+| `FOUND_LABEL` | `overnight-found` | the label on issues it files itself |
 | `CASSINI_REPO` | `riley1802/cassini` | the plan it works on after the list |
 | `CODE_MODEL`, `REPORT_MODEL` | Qwen4 512K, Qwen3.6 | PolyStrata names |
 | `NTFY_TOPIC` | `overnight` | failure alerts |
@@ -150,6 +162,8 @@ The 2 AM wake time is in `/etc/systemd/system/overnight-agent-wake.timer` (`OnCa
 | Preflight fails: qwen not found | nvm's default Node changed | `bash -lc 'nvm ls default'` | `nvm alias default 26` |
 | Every task ends "hit its time limit" with nothing done | auto mode's check keeps timing out on Qwen4 | the task's `*.qwen.err` for "classifier" lines | raise `stage1Ms`/`stage2Ms` in `qwen-home/settings.json` |
 | Report says "Qwen3.6 could not write this report" | Qwen3.6 didn't answer (load failed or busy) | `journalctl --user -u polystrata -n 50` | nothing; the raw facts were posted instead |
+| Its finds never run | they lack the `overnight` label | the issue's labels | add `overnight` |
+| A hunt files nothing for a repo | that repo's checks can't run on Minty (a tool is missing, for example Nix or the Android SDK) | the `filed:` and `summary:` lines in `hunt-<repo>.result.md` | install the tool if you want those checks; the hunt never installs anything |
 | No phone alert on a failure | token missing or topic not in the access list | the curl test in setup step 5 | redo setup steps 1 and 5 |
 
 ## Remove it
@@ -163,6 +177,7 @@ The 2 AM wake time is in `/etc/systemd/system/overnight-agent-wake.timer` (`OnCa
 - **Questions at the start of the night.** Those come with the Cassini app later (your pick). Until then the agent asks one question in its report, and you answer on the issue.
 
 ## Tested
+- **Dec 8, 2026, in the cloud (not on Minty), the skill and hunt change:** shellcheck passes. `--check` listed approved issues from both repos oldest first and made no labels. A full night against stand-ins for `gh`, `qwen` and PolyStrata made the missing labels in both repos, ran a Cassini issue on `overnight/issue-cassini-5-…` in the Cassini clone and posted its report on that Cassini issue, ran a Nix-forge issue as before, then the hunt in both repos with no report comment and its filed issue in the log. Every prompt carried the skill and no leftover `{{…}}`.
 - **Dec 8, 2026, in the cloud (not on Minty):** shellcheck passes on every script. A full night ran against stand-ins for `gh`, `qwen` and PolyStrata: feedback on an open PR (a comment and a line comment) went into the revision prompt; issues ran oldest first; a finished task's report went to its PR; a timed-out task's report went to its issue with an ntfy alert; a blocked Cassini run opened "Overnight agent: Cassini plan" and posted there without an alert; text with `&` stayed intact; the resuspend flag was written.
 - **Dec 8, 2026, from Qwen Code 0.29.6's own package:** the settings names `permissions.autoMode.classifier.timeouts.stage1Ms`/`stage2Ms`, that stage 1 never thinks, and that `write_file` falls under `Edit` rules.
 - `tools/ntfy-add-topic.sh`'s edit was tried on sample access lists (comma list in quotes, a single entry, run twice): it adds `user:overnight:perm` next to each `user:deploy:perm` once.

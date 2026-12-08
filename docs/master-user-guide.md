@@ -719,11 +719,11 @@ opencode is a terminal and web coding agent, hooked to your own models on PolySt
 - **Full guide:** [guides/opencode.md](guides/opencode.md)
 
 ### Overnight agent
-The overnight agent works through your `overnight` GitHub issues, then Cassini's build plan, while you sleep: Qwen4 codes and opens a PR, Qwen3.6 posts a short report on it, and you merge or reply with changes.
+The overnight agent works through your `overnight` GitHub issues, then Cassini's build plan, while you sleep: Qwen4 codes and opens a PR, Qwen3.6 posts a short report on it, and you merge or reply with changes. Problems it finds become `overnight-found` issues that wait for your OK.
 
 - **Where:** Minty; wakes at 2:00, starts after 30 idle minutes, stops starting work at 8:00, 2 h per task. Settings `~/.config/overnight-agent/agent.env`
 - **Unit:** `overnight-agent-wake.timer` and `.service` (system), `overnight-agent.service` (user: use `systemctl --user`)
-- **Use:** add an issue labeled `overnight`; comment on its PR to ask for changes; run now with `OVERNIGHT_SKIP_IDLE=1 ~/.local/lib/overnight-agent/overnight-agent.sh`
+- **Use:** add an issue labeled `overnight` (Nix-forge or Cassini); approve one of its finds by adding `overnight` to an `overnight-found` issue, or close it to say no; comment on its PR to ask for changes; run now with `OVERNIGHT_SKIP_IDLE=1 ~/.local/lib/overnight-agent/overnight-agent.sh`
 - **Stop:** `systemctl --user stop overnight-agent`; timer off: `pkexec systemctl disable --now overnight-agent-wake.timer`
 - **Health:** `~/.local/lib/overnight-agent/overnight-agent.sh --check`; logs `~/overnight/logs/<date>/run.log`
 - **Alerts:** ntfy topic `overnight`, only when a task fails
