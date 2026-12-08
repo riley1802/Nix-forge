@@ -71,12 +71,13 @@ The night's Qwen Code settings:
 ## Set it up (once, after the merge)
 1. **Make the `overnight` ntfy topic.** Why: the phone only gets topics the access list allows. On the desktop:
    ```sh
-   cd /etc/nixos && git switch staging && git pull && bash tools/ntfy-add-topic.sh overnight
+   cd /etc/nixos && git switch main && git pull && bash tools/ntfy-add-topic.sh overnight
    ```
    It asks for your password once and copies `deploy`'s access to `overnight`. Check: it prints an `added:` line naming `overnight` and `RESULT: secrets/ntfy-auth.age updated`. Then:
    ```sh
    git add secrets/ntfy-auth.age && git commit -m "ntfy: add overnight topic" && git push
    ```
+   This goes on `main` (where PRs merge now; `staging` is many commits behind it). The push runs the GitHub check, and Comin switches the desktop once main moves.
 2. **Subscribe on the phone.** In the ntfy app, add the topic `overnight` on your server, like the others.
 3. **Install the idle checker on Minty.** Why: it's how the agent sees 30 minutes without keyboard or mouse.
    ```sh
