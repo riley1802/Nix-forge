@@ -226,11 +226,11 @@ Three self-hosted GitHub Actions runners live on the desktop.
 - **Full guide:** [guides/github-runners.md](guides/github-runners.md)
 
 ### GitOps and deploys
-This is how a change to the config reaches the desktop: you push to the `staging` branch, a check builds it on the desktop's own runner, a green check moves `main`, and Comin on the desktop switches to `main` within about a minute.
+This is how a change to the config reaches the desktop: you push to the `staging` branch (or merge a pull request into `staging`), a check builds it on the desktop's own runner, a green check moves `main`, and Comin on the desktop switches to `main` within about a minute. Pull requests always go into `staging`; one aimed at `main` gets a red X.
 
 - **Where:** NixOS desktop (`nixos`); https://github.com/riley1802/Nix-forge (Actions tab and commit statuses)
 - **Unit:** `comin.service`, `deploy-report@<commit>.service`, `github-runner-nix-forge.service`
-- **Restart:** `sudo systemctl stop comin.service`
+- **Restart:** `pkexec systemctl stop comin.service`
 - **Health:** `systemctl status comin.service --no-pager`
 - **Key file:** `secrets/github-deploy-status.age` (decrypted to `/run/agenix/github-deploy-status`, root-only); `/run/agenix/ntfy-passwords` for the failure push
 - **Full guide:** [guides/gitops-and-deploys.md](guides/gitops-and-deploys.md)
@@ -599,7 +599,7 @@ Sonarr runs the TV library: it tracks the shows Riley wants, asks Prowlarr for t
 ### Rust game server
 A Rust dedicated server with Carbon: everything 10000x, instant crafting, 3000 map, 10 slots, tailnet only.
 
-- **Where:** NixOS desktop (`nixos`); join in Rust with F1 then `client.connect 100.84.132.3:28015` (tailnet only)
+- **Where:** NixOS desktop (`nixos`); join in Rust with F1 then `client.connect 100.84.132.3:28015` (tailnet only). Easy Anti-Cheat is off on the server, because it doesn't run on Linux; on a Linux PC set Rust's Steam Launch Options to `bash -c 'exec "${@/Rust.exe/RustClient.exe}"' -- %command%` first
 - **Unit:** `rust-server.service` (the game), `rust-server-update.service` (SteamCMD, Carbon and plugins, before each start), `rust-server-rates.path` (puts 10000x into new config files), `rust-server-wipe-restart.timer` (restart on wipe day, first Thursday 2 PM)
 - **Restart:** `pkexec systemctl restart rust-server` (installs updates too, unless it updated under an hour ago); `pkexec systemctl start rust-server-wipe-restart` restarts with a forced update
 - **Health:** `systemctl status rust-server --no-pager` and `journalctl -u rust-server -n 50 --no-pager`

@@ -7,6 +7,7 @@
 # pull_request (only PRs into staging) and workflow_dispatch run lint and
 # build only (no promote). The filter keeps PRs aimed at any other branch off
 # the desktop's runner.
+# PRs aimed at main get a red X from pr-base.yml; every PR goes into staging.
 #
 # Runs on the self-hosted runner on the desktop (label nix-forge), which
 # reuses the desktop's /nix/store. Nix is already installed there, so there
@@ -120,6 +121,12 @@ jobs:
             echo "main ($(git rev-parse --short origin/main)) already has ${GITHUB_SHA}; nothing to promote."
             echo "promoted=false" >> "$GITHUB_OUTPUT"
             exit 0
+          fi
+          # main has commits staging lacks (something went into main without
+          # staging). A promote can't fast-forward then, so say how to fix it.
+          if ! git merge-base --is-ancestor origin/main "${GITHUB_SHA}"; then
+            echo "::error title=staging is behind main::main has $(git rev-list --count "${GITHUB_SHA}..origin/main") commit(s) that staging lacks, so main can't fast-forward. Open a PR into staging that merges origin/main, then merge it."
+            exit 1
           fi
           git push origin "${GITHUB_SHA}:refs/heads/main"
           echo "promoted=true" >> "$GITHUB_OUTPUT"

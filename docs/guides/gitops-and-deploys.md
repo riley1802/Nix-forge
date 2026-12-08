@@ -1,6 +1,6 @@
 # GitOps and deploys
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/core/comin.nix`, `modules/core/deploy-report.nix`, `modules/core/github-runner.nix`, `.github/workflows/check.yml` · **Last checked:** 2026-12-06
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/core/comin.nix`, `modules/core/deploy-report.nix`, `modules/core/github-runner.nix`, `.github/workflows/check.yml`, `.github/workflows/pr-base.yml` · **Last checked:** 2026-12-08
 
 This is how a change to the config reaches the desktop: you push to the `staging` branch, a check builds it on the desktop's own runner, a green check moves `main`, and Comin on the desktop switches to `main` within about a minute. Afterwards the desktop reports to GitHub whether the deploy really worked.
 
@@ -10,16 +10,17 @@ This is how a change to the config reaches the desktop: you push to the `staging
 | Address | https://github.com/riley1802/Nix-forge (Actions tab and commit statuses) |
 | Local port | none you use (Comin's metrics stay on 127.0.0.1; port not set in the config) |
 | Unit | `comin.service`, `deploy-report@<commit>.service`, `github-runner-nix-forge.service` |
-| Config | `modules/core/comin.nix`, `modules/core/comin-skip-revert.patch`, `modules/core/deploy-report.nix`, `.github/workflows/check.yml`, `.githooks/pre-push` |
+| Config | `modules/core/comin.nix`, `modules/core/comin-skip-revert.patch`, `modules/core/deploy-report.nix`, `.github/workflows/check.yml`, `.github/workflows/pr-base.yml`, `.githooks/pre-push` |
 | Data | your clone at `/etc/nixos`; Comin's deploy key at `/var/lib/comin-auth/deploy_key` |
 | Secrets | `secrets/github-deploy-status.age` (decrypted to `/run/agenix/github-deploy-status`, root-only); `/run/agenix/ntfy-passwords` for the failure push |
 
 ## How it's set up
-Source files: `modules/core/comin.nix`, `modules/core/deploy-report.nix`, `modules/core/github-runner.nix`, `.github/workflows/check.yml`, `.githooks/pre-push`, `flake.nix`, `README.md` ("Git and deploy"), `nix-agent.md`.
+Source files: `modules/core/comin.nix`, `modules/core/deploy-report.nix`, `modules/core/github-runner.nix`, `.github/workflows/check.yml`, `.github/workflows/pr-base.yml`, `.githooks/pre-push`, `flake.nix`, `README.md` ("Git and deploy"), `nix-agent.md`.
 
 The flow:
 ```text
 you: edit in /etc/nixos on staging -> git push origin staging
+ or: a pull request into staging -> "merge" on GitHub (same thing: a push to staging)
 check.yml on runner "nixos":  lint -> build -> promote (fast-forward main)
 Comin on the desktop:         sees new main (polls every 60 s) -> builds -> switches
 deploy report on the desktop: checks the switch -> posts "deploy/desktop" to GitHub
@@ -30,9 +31,11 @@ watchdog on GitHub's servers: waits up to 10 min for that report
 - Starts on a push to `staging`, a hand push to `main`, a pull request into `staging`, or by hand (**Run workflow**). A newer run on the same branch cancels the older one.
 - `lint`: `nixfmt --check` on every `.nix` file, `statix check`, `deadnix --fail`.
 - `build`: `nix flake check --show-trace` (this also runs the VM tests in `checks/`, for the backup and the Cassini hub), then builds the desktop system without switching. On a push it compares the new system with what `main` holds; if they are identical it marks `system_changed=false`.
-- `promote` (pushes to `staging` only): fast-forwards `main` to the exact commit that passed. If `main` already contains it (two merges close together), it skips instead of failing.
+- `promote` (pushes to `staging` only): fast-forwards `main` to the exact commit that passed. If `main` already contains it (two merges close together), it skips instead of failing. If `main` has commits `staging` lacks, it fails with "staging is behind main" and says how to fix it (see Troubleshooting).
 - `watchdog` (runs on `ubuntu-latest`, GitHub's own machine, so it works when the desktop is off): if nothing in the system changed, it posts a green `deploy/desktop` right away. Otherwise it checks every 20 seconds for 10 minutes for the desktop's report and fails if none arrives.
 - Pull requests and hand runs only lint and build; they never promote.
+
+**pr-base.yml** (`.github/workflows/pr-base.yml`), runs on `ubuntu-latest`: a pull request aimed at `main` gets a red X, "Wrong base branch". Every PR goes into `staging`. GitHub Free can't lock `main` on a private repo, so this is the guard for PRs, as the pre-push hook is for hand pushes. It exists because PRs went into `main` from Dec 6 to Dec 8, 2026, `staging` fell 65 commits behind, and the promote broke (`lessons.md` has the story).
 
 **Comin** (`modules/core/comin.nix`):
 - Pulls `ssh://git@ssh.github.com:443/riley1802/Nix-forge.git` (SSH over port 443 so it works on any network), branch `main` only, every `60` seconds. No testing branch.
@@ -94,6 +97,8 @@ git commit -m "what changed"
 git push origin staging
 ```
 Check: the push prints `staging -> staging`.
+
+   **From another machine or an agent:** push a work branch and open a pull request with base `staging` (the repo's default branch is `main`, so set the base by hand). Its checks run `lint` and `build` only. Merging it is the push to `staging` that steps 5 and 6 follow.
 5. **Watch the check.** Why: main only moves if it is green.
 ```sh
 gh run list --repo riley1802/Nix-forge --workflow check.yml --limit 5
@@ -159,15 +164,15 @@ nixctl rollback
 That returns the running system to the previous version right away. Then push the revert as above so `main` matches; Comin deploys whatever the next new `main` commit says. If the desktop won't boot, pick the previous generation in the boot menu (systemd-boot lists every kept NixOS version).
 
 ## Start, stop, restart
-Each asks for your password. Stopping Comin pauses all deploys until it starts again (or the next boot).
+Each asks for your password (pkexec). Stopping Comin pauses all deploys until it starts again (or the next boot).
 ```sh
-sudo systemctl stop comin.service
+pkexec systemctl stop comin.service
 ```
 ```sh
-sudo systemctl start comin.service
+pkexec systemctl start comin.service
 ```
 ```sh
-sudo systemctl restart comin.service
+pkexec systemctl restart comin.service
 ```
 Check:
 ```sh
@@ -175,7 +180,7 @@ systemctl is-active comin.service
 ```
 Re-run a failed report by hand for a commit (full 40-character id; asks for your password). It needs `/run/deploy-report/<commit>` from the hook, so it only works soon after that deploy in the same boot:
 ```sh
-sudo systemctl start deploy-report@FULLCOMMITID.service
+pkexec systemctl start deploy-report@FULLCOMMITID.service
 ```
 
 ## Health and logs
@@ -215,7 +220,9 @@ Comin, the deploy report and the runner are core modules; they are always on and
 | Check run stays "Queued" | Runner on the desktop down or desktop off | `systemctl is-active github-runner-nix-forge.service` | See [GitHub runners](github-runners.md) |
 | Push to main refused by "pre-push" | The hook is doing its job | none | Push `staging` instead |
 | Push refused "non-fast-forward" on staging | Someone (a PR merge) pushed first | `git status` | `git pull --rebase origin staging`, push again |
-| Check green, desktop not changed after 2 min | Comin can't fetch (deploy key, network) | `journalctl -u comin.service -n 80 --no-pager` | Check the key exists (`sudo test -f /var/lib/comin-auth/deploy_key && echo ok`) and network |
+| `promote` red: "staging is behind main" | Something landed on `main` without going through `staging` (a PR into `main`) | `git fetch origin && git rev-list --count origin/staging..origin/main` prints more than 0 | On a new branch from `origin/staging`: `git merge origin/main`, push the branch, open a PR into `staging`, merge it. Never force-push either branch |
+| PR has a red X "Wrong base branch" | It was opened into `main` | the PR's base on GitHub | Change the base to `staging`: **Edit** next to the PR title, or `gh api -X PATCH repos/riley1802/Nix-forge/pulls/N -f base=staging` |
+| Check green, desktop not changed after 2 min | Comin can't fetch (deploy key, network) | `journalctl -u comin.service -n 80 --no-pager` | Check the key exists (`pkexec test -f /var/lib/comin-auth/deploy_key && echo ok`) and network |
 | `deploy/desktop` red "Failed units: X" | A service failed after the switch | `nixctl logs X` | Fix the module or revert, push |
 | `deploy/desktop` red "Running system is not this commit's system" | Switch didn't take or a local `nixctl apply/rollback` changed it | `readlink -f /run/current-system` | Push a new commit or restart Comin |
 | Report never posts, journal shows curl 401/403 | Deploy-status token expired | `journalctl -u 'deploy-report@*' -n 40 --no-pager` | Replace the token (above) |
