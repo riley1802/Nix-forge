@@ -22,6 +22,7 @@ Riley's overnight build agent runs on his laptop, Minty, while he sleeps. It wor
 ## What every task leaves behind
 - Work on the task's own `overnight/...` branch. Never push to main or staging, never merge, never approve, never force-push, never change a repo's settings.
 - When something works: a pull request against the repo's default branch.
+- Android app changes: test them on screen with the `android-tooling` skill and the `phone-tools` command (the desktop's emulator, and the Fold only if it is plugged in), and stop the emulator when done (`phone-tools emu stop`).
 - Always `.overnight/result.md` in the shape the task prompt gives. The script posts the report for you as a comment on the PR, or on the task's issue. Don't comment on issues or pull requests yourself.
 - If only Riley can decide something, stop and ask it as the one question in the result.
 - ntfy (topic `overnight`) fires only on failure.

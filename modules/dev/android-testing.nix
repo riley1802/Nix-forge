@@ -141,7 +141,7 @@ let
           # SwiftShader renders on the CPU, so the emulator never takes VRAM
           # from the RTX 3050 (displays) or the 1660 Super (voice).
           nohup emulator -avd "$name" "''${window[@]}" -gpu swiftshader \
-            -no-boot-anim -no-audio -no-snapshot-save >"$log" 2>&1 &
+            -no-boot-anim -no-audio -no-snapshot-save </dev/null >"$log" 2>&1 &
           pid=$!
           # Give up after 5 minutes, or at once if the emulator exits, so a
           # failed start never leaves an agent waiting forever.
@@ -245,10 +245,130 @@ let
       echo "RESULT: done. Restart Cursor and agy so they load the new servers."
     '';
   };
+
+  # The overnight agent on Minty reaches the phone tools through this, and
+  # only this: its SSH key is authorized with command="android-remote-gate",
+  # so whatever it asks for, sshd runs this script, which reads the request
+  # from $SSH_ORIGINAL_COMMAND (Riley's pick, Dec 8 2026: a phone-tools key,
+  # not the laptop's full login).
+  android-remote-gate = pkgs.writeShellApplication {
+    name = "android-remote-gate";
+    runtimeInputs = [
+      sdk
+      android-emu
+      pkgs.coreutils
+      pkgs.findutils
+    ];
+    text = ''
+      export ANDROID_HOME=${sdkRoot}
+      export ANDROID_SDK_ROOT=${sdkRoot}
+      export PATH="$PATH:/run/current-system/sw/bin"
+      inbox="''${XDG_DATA_HOME:-$HOME/.local/share}/android-remote/inbox"
+      max_apk_bytes=$((500 * 1024 * 1024))
+
+      usage() {
+        cat >&2 <<'USAGE'
+      This key only runs the phone tools. Allowed:
+        mobile                    mobile-mcp server (stdio)
+        maestro                   Maestro MCP server (stdio)
+        devices                   list connected devices
+        emu start|stop|status     the test emulator (headless)
+        emu reset                 delete the emulator (stop it first); the next start makes a fresh one
+        put-apk NAME.apk          read an APK on stdin, print where it was saved
+        logcat SERIAL [crash]     recent log lines (or the crash log) of one device
+      USAGE
+        exit 2
+      }
+
+      # Split on spaces only; no shell ever sees the request.
+      read -r -a req <<<"''${SSH_ORIGINAL_COMMAND:-}"
+      [ "''${#req[@]}" -gt 0 ] || usage
+
+      serial_ok() { [[ "$1" =~ ^[A-Za-z0-9._:-]{1,64}$ ]]; }
+
+      # One adb server, started away from this SSH channel so the session can close.
+      adb start-server </dev/null >/dev/null 2>&1 || true
+
+      case "''${req[0]}" in
+        mobile)
+          [ "''${#req[@]}" -eq 1 ] || usage
+          export PATH="${sdk}/bin:${pkgs.nodejs}/bin:/run/current-system/sw/bin"
+          exec ${pkgs.nodejs}/bin/npx -y "@mobilenext/mobile-mcp@${mobileMcpVersion}"
+          ;;
+        maestro)
+          [ "''${#req[@]}" -eq 1 ] || usage
+          exec ${pkgs.maestro}/bin/maestro mcp
+          ;;
+        devices)
+          [ "''${#req[@]}" -eq 1 ] || usage
+          exec adb devices -l
+          ;;
+        emu)
+          [ "''${#req[@]}" -eq 2 ] || usage
+          case "''${req[1]}" in
+            start | stop | status | reset) exec android-emu "''${req[1]}" </dev/null ;;
+            *) usage ;;
+          esac
+          ;;
+        put-apk)
+          [ "''${#req[@]}" -eq 2 ] || usage
+          name="''${req[1]}"
+          [[ "$name" =~ ^[A-Za-z0-9._-]{1,100}\.apk$ ]] || {
+            echo "put-apk: the name must look like app-debug.apk (letters, digits, . _ -)" >&2
+            exit 2
+          }
+          mkdir -p "$inbox"
+          # Uploads older than 3 days go, so the inbox never grows.
+          find "$inbox" -type f -mtime +3 -delete
+          tmp="$(mktemp "$inbox/.upload.XXXXXX")"
+          trap 'rm -f "$tmp"' EXIT
+          head -c "$((max_apk_bytes + 1))" >"$tmp"
+          size="$(stat -c %s "$tmp")"
+          if [ "$size" -gt "$max_apk_bytes" ]; then
+            echo "put-apk: bigger than 500 MB, not saved" >&2
+            exit 1
+          fi
+          if [ "$size" -eq 0 ]; then
+            echo "put-apk: nothing arrived on stdin" >&2
+            exit 1
+          fi
+          mv "$tmp" "$inbox/$name"
+          trap - EXIT
+          echo "$inbox/$name"
+          ;;
+        logcat)
+          if [ "''${#req[@]}" -lt 2 ] || [ "''${#req[@]}" -gt 3 ]; then usage; fi
+          serial_ok "''${req[1]}" || usage
+          if [ "''${#req[@]}" -eq 3 ]; then
+            [ "''${req[2]}" = crash ] || usage
+            exec adb -s "''${req[1]}" logcat -d -v time -b crash
+          fi
+          exec adb -s "''${req[1]}" logcat -d -v time -t 3000
+          ;;
+        *)
+          usage
+          ;;
+      esac
+    '';
+  };
 in
 {
-  options.my.dev.android-testing.enable =
-    lib.mkEnableOption "Android app testing for Riley and his coding agents (SDK, emulator, Studio, Maestro, mobile-mcp)";
+  options.my.dev.android-testing = {
+    enable = lib.mkEnableOption "Android app testing for Riley and his coding agents (SDK, emulator, Studio, Maestro, mobile-mcp)";
+
+    remoteAgentKeys = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "ssh-ed25519 AAAA... overnight-phone" ];
+      description = ''
+        SSH public keys that may use the phone tools on this machine over the
+        tailnet, and nothing else: each is authorized with
+        command="android-remote-gate",restrict, so it can start the emulator,
+        the mobile-mcp and Maestro servers, copy in an APK and read logs, but
+        gets no shell, no port forwarding and no other command.
+      '';
+    };
+  };
 
   config = lib.mkIf cfg.enable {
     nixpkgs.config.android_sdk.accept_license = true;
@@ -278,10 +398,23 @@ in
         pkgs.jdk17
         android-emu
         android-agents-setup
+        android-remote-gate
       ];
     };
 
     # The emulator needs hardware virtualisation (kvm-intel is already loaded).
-    users.users.${config.my.user}.extraGroups = [ "kvm" ];
+    users.users.${config.my.user} = {
+      extraGroups = [ "kvm" ];
+      openssh.authorizedKeys.keys = map (
+        key: ''command="${android-remote-gate}/bin/android-remote-gate",restrict ${key}''
+      ) cfg.remoteAgentKeys;
+    };
+
+    assertions = [
+      {
+        assertion = cfg.remoteAgentKeys == [ ] || config.services.openssh.enable;
+        message = "my.dev.android-testing.remoteAgentKeys needs the SSH server (my.network.openssh.enable).";
+      }
+    ];
   };
 }

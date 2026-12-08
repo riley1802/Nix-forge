@@ -94,6 +94,8 @@ fail() { # message: report a whole-run failure and stop
 }
 
 # ---------- preflight ----------
+# phone-tools (Android tests on the desktop) lives in ~/.local/bin.
+export PATH="$HOME/.local/bin:$PATH"
 export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
 # shellcheck source=/dev/null
 [[ -s "$NVM_DIR/nvm.sh" ]] && . "$NVM_DIR/nvm.sh" && nvm use --silent default >/dev/null
@@ -224,12 +226,17 @@ run_task() {
   printf '%s\n' "$prompt" >"$out.prompt.md"
   log "$name: Qwen Code in $repo_dir on $branch, up to $((budget / 60)) min"
 
+  # Headless auto mode leaves the shell and write_file out unless they are
+  # named here (Qwen Code 0.29 docs, "Run headless queries"; checked Dec 8
+  # 2026 with 0.29.6). Naming them only makes them available: each command
+  # still goes through Auto mode's check unless an allow rule covers it.
   local start rc
   start="$(now)"
   (cd "$repo_dir" &&
     timeout --kill-after=60 $((budget + 180)) \
       env QWEN_HOME="$QWEN_HOME_DIR" \
       qwen -p "$prompt" -m "$CODE_MODEL" --approval-mode auto \
+      --allowed-tools run_shell_command,write_file \
       --max-wall-time "${budget}s" -o json \
       </dev/null >"$out.qwen.json" 2>"$out.qwen.err")
   rc=$?
@@ -512,6 +519,11 @@ for hunt_repo in "$TASK_REPO" "$CASSINI_REPO"; do
 done
 
 log "night done: $done_count task(s) finished, $failed_count failed"
+
+# The desktop's test emulator: stop it if a task left it running.
+if command -v phone-tools >/dev/null && [[ -r "$HOME/.ssh/overnight-phone" ]]; then
+  phone-tools emu stop >/dev/null 2>&1 || log "phone-tools: could not stop the emulator"
+fi
 
 # Tell the root part it may put Minty back to sleep: nobody is using it.
 if is_idle; then
