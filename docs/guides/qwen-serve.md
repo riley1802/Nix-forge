@@ -115,7 +115,7 @@ rm ~/.config/qwen-serve/token && bash ~/Nix-forge/minty/qwen-serve/install.sh
 Check: a new link reaches the Fold; the old home-screen icon now gets `401`, so replace it.
 
 ## Things to know
-- **Minty asleep = page down.** Nothing here keeps Minty awake (not decided yet). The overnight agent's 2 AM timer can wake it, and puts it back to sleep afterwards if it woke it.
+- **Minty asleep = page down.** Nothing here keeps Minty awake (your pick, Dec 8: leave sleep alone), and the Fold can't wake it. The overnight agent's 2 AM timer can wake it, and puts it back to sleep afterwards if it woke it.
 - **One model at a time.** PolyStrata loads one model at once. If you chat from the phone while the overnight agent runs (2 to 8 AM), requests take turns and may swap models (about 7 to 14 s a swap), and the overnight agent uses Qwen4 512K.
 - **Whole home folder.** Qwen Code can read and change anything under `/home/riley`, including keys and configs. It can't use pkexec without your password.
 - **Experimental.** `qwen serve` is marked "Stage 1 experimental" in Qwen Code 0.29.6's help.
@@ -138,9 +138,6 @@ systemctl --user disable --now qwen-serve && rm ~/.config/systemd/user/qwen-serv
 pkexec bash -c 'systemctl disable --now qwen-serve-cert.timer; rm -f /etc/systemd/system/qwen-serve-cert.{service,timer}; rm -rf /usr/local/lib/qwen-serve /var/lib/qwen-serve-cert; systemctl daemon-reload'
 ```
 Then delete `~/.local/lib/qwen-serve` and `~/.config/qwen-serve`, and the home-screen icon on the Fold. Saved chats stay in Qwen Code's own folders.
-
-## Not decided yet
-- Whether Minty should stay awake for it.
 
 ## Tested
 - **Not run on Minty** (this was written from the cloud). Checked: the flags against your `qwen serve --help` from Qwen Code 0.29.6 on Minty (Dec 8); the docs for auth, `#token=` links, origins and saved chats (v0.29.0 docs); Tailscale's Serve source for why Serve can't be used.
