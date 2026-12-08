@@ -1,0 +1,13 @@
+# The Qwen connector for Claude, as Riley's user. Installed to
+# ~/.config/systemd/user by install.sh.
+#   systemctl --user status qwen-mcp
+[Unit]
+Description=Qwen on Minty for Claude's connector (MCP, 127.0.0.1:8096, public through Funnel :8443)
+
+[Service]
+ExecStart=%h/.local/lib/qwen-mcp/qwen-mcp.sh
+Restart=on-failure
+RestartSec=15
+
+[Install]
+WantedBy=default.target
