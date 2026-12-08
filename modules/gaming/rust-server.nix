@@ -85,7 +85,10 @@ let
   # Server owners (full admin: F1 console admin commands). Riley asked for
   # it on Dec 8 2026. id is the SteamID64: 17 digits starting 7656.
   owners = [
-    # { id = "7656XXXXXXXXXXXXX"; name = "Riley"; }
+    {
+      id = "76561199122425244";
+      name = "Riley";
+    }
   ];
 
   gamePort = 28015; # UDP, players
