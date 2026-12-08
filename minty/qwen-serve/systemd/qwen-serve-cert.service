@@ -1,0 +1,13 @@
+# Gets Tailscale's certificate for qwen serve. Started by qwen-serve-cert.timer
+# and once by install.sh. Installed to /etc/systemd/system by install.sh,
+# which fills in @USER@ and @HOST@.
+[Unit]
+Description=qwen serve: fetch or renew Tailscale's HTTPS certificate
+After=tailscaled.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Environment=QWEN_SERVE_USER=@USER@
+Environment=QWEN_SERVE_HOST=@HOST@
+ExecStart=/usr/local/lib/qwen-serve/qwen-serve-cert.sh

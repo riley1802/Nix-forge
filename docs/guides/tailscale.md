@@ -262,6 +262,8 @@ Serve routes on Minty (tailnet only, Funnel off):
 | `https://rileys-minty.taile9f484.ts.net:8090` | `127.0.0.1:8090` | [PolyStrata](polystrata.md) |
 | `https://rileys-minty.taile9f484.ts.net` (443) | `127.0.0.1:7860` | Stale: nothing listens on 7860 |
 
+Not through Serve: [qwen serve](qwen-serve.md) listens on Minty's Tailscale address itself at `https://rileys-minty.taile9f484.ts.net:4170`, with a certificate from `tailscale cert`, because qwen serve refuses proxied requests on loopback.
+
 Check it (all ran read-only on Dec 6, 2026):
 
 ```sh
