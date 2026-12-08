@@ -56,7 +56,11 @@ The full desktop loop is the skill `android-ui-testing` (`/etc/android-testing/G
 4. Look with `mobile_list_elements_on_screen` first and tap by element. Take a screenshot only when the layout itself is the question; pictures are slow on the local model.
 5. Errors: `adb -s SERIAL logcat -d -v time '*:E'` on the desktop, `phone-tools logcat SERIAL crash` from Minty, `mobile_list_crashes`. The crash's stack trace (file and line) is the bug report.
 6. A path that works becomes a Maestro flow in the app repo, `.maestro/<journey>.yaml`. It passes before you say it works: `maestro test .maestro/` on the desktop, or each flow's YAML through the Maestro tool from Minty.
-7. Stop the emulator. Report what ran, what passed and what was only compiled. Never claim it works without a run.
+7. Real-data check: the app must show data from its real source, not built-in stand-ins.
+   - Code: `grep -rniE 'mock|fake|dummy|placeholder|lorem|sample data|hardcoded' app/src/main` for stand-in data added or left behind.
+   - Screen: read the values with `mobile_list_elements_on_screen` and check each against what its source returns (the hub's API, once it exists).
+   - A value with no real source yet: say so in the result. Never count it as passed.
+8. Stop the emulator. Report what ran, what passed and what was only compiled. Never claim it works without a run.
 
 Packages: Cassini `dev.riley.cassini`. Compose elements without text or `contentDescription` have no name: suggest a `testTag`, don't save coordinate taps in a flow.
 
