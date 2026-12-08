@@ -99,7 +99,7 @@ Gather and stack changes force the server's Modded tag. That doesn't matter here
 
 Before Dec 8 2026 the server restarted itself to load new values, and the RCON reloads didn't exist because RCON was off (see Troubleshooting).
 
-**Why gather was 1x.** BetterLoot doesn't only do loot. Its `GatherRates.json` sets the total a whole tree, ore node or pickup gives, per tool ("Override Gather Amounts", on by default for trees and nodes; a tree with a rock is 400 wood in its defaults). Its setting `Stand down gather rates if other gather plugins are loaded` looks for a plugin named GatherManager, but here Gather Manager is a Carbon module, not a plugin, so BetterLoot most likely never stands down. `rust-server-rates` now turns every BetterLoot override off and sets its multipliers to 1. Loot tables are in a different file and aren't touched.
+**Why gather was 1x.** BetterLoot doesn't only do loot. Its `GatherRates.json` sets the total a whole tree, ore node or pickup gives, per tool ("Override Gather Amounts", on by default for trees and nodes; a tree with a rock is 400 wood in its defaults). Its setting `Stand down gather rates if other gather plugins are loaded` looks for a plugin named GatherManager, but here Gather Manager is a Carbon module, not a plugin, so BetterLoot most likely never stands down (an inference: that part of its code wasn't readable). `rust-server-rates` now turns every BetterLoot override off and sets its multipliers to 1, so Gather Manager alone sets gather. Loot tables are in a different file and aren't touched. Confirmed Dec 8: a rock hit on a tree went from 5 wood to 50,000.
 
 ## Use
 
@@ -143,26 +143,30 @@ client.connect 100.84.132.3:28015
 
 **Check:** you spawn on the beach. Hit a tree once with a rock: you get tens of thousands of wood instead of a handful.
 
-### Step 3: Make yourself admin
+### Step 3: Make yourself owner (admin)
 
-**Do:** find your SteamID64 (a 17-digit number starting with 7656, shown on your Steam profile page under Account details), then:
+Owner gives you the admin commands in the F1 console: give yourself items, fly (noclip), teleport, set the time, god mode, kick and ban. Owners are set in Nix-forge, so they survive restarts and wipes.
 
-```sh
-pkexec rust-rcon 'ownerid 7656XXXXXXXXXXXXX "Riley" "owner"'
+**Do:** find your SteamID64. In the Steam app, click your name at the top right, then **Account details**. It's the 17-digit number starting with 7656 under your account name. Then add it to the `owners` list in `modules/gaming/rust-server.nix`:
+
+```nix
+owners = [
+  { id = "7656XXXXXXXXXXXXX"; name = "Riley"; }
+];
 ```
 
+Merge it, and once the desktop has deployed it, restart the server and join again:
+
 ```sh
-pkexec rust-rcon 'server.writecfg'
+pkexec systemctl restart rust-server
 ```
 
-Then disconnect and join again.
+**What and why:** before each start, `rust-server-prepare` rewrites every `ownerid` line in `users.cfg` from that list, and Rust reads `users.cfg` when it starts. Bans and moderators in that file are kept. An owner added by hand with RCON (`ownerid …` then `server.writecfg`) is removed at the next start, so the Nix list is the one place owners come from. A wrong id (not 17 digits starting 7656) stops the rebuild with a message saying so.
 
-**What and why:** `ownerid` makes you owner (full admin). `server.writecfg` saves it into `users.cfg` so it survives restarts.
-
-**Check:** in game press F1 and type `ownerid`; or run:
+**Check:** in game press F1 and type `ownerid`, or:
 
 ```sh
-pkexec rust-rcon 'moderatorid' ; pkexec rust-rcon 'ownerid'
+pkexec rust-rcon 'ownerid'
 ```
 
 ### Step 4: Let a friend in
@@ -180,12 +184,13 @@ pkexec rust-rcon 'moderatorid' ; pkexec rust-rcon 'ownerid'
 | Who's on | `pkexec rust-rcon 'status'` |
 | Say something in chat | `pkexec rust-rcon 'say Server restarts in 5 minutes'` |
 | Save now | `pkexec rust-rcon 'server.save'` |
-| Restart | `pkexec systemctl restart rust-server` (installs updates too, unless it updated under an hour ago) |
+| Restart | `pkexec systemctl restart rust-server` (installs Rust and Carbon updates too, unless it updated under an hour ago; missing plugins download either way) |
 | Restart and force an update | `pkexec systemctl start rust-server-wipe-restart` (same as wipe day; does nothing if the server is stopped) |
 | Stop | `pkexec systemctl stop rust-server` |
 | Keep it off at boot | set `my.gaming.rust-server.enable = false;` (files stay) |
 | List plugins | `pkexec rust-rcon 'c.plugins'` |
 | List Carbon modules | `pkexec rust-rcon 'c.modules'` |
+| Did the after-start reload work | `pkexec journalctl -u rust-server-apply -n 80 --no-pager` (ends with a table: `GatherManager` and `StackManager` `True`) |
 | Live log | `journalctl -u rust-server -f` |
 
 `rust-rcon` reads the password itself, so it needs `pkexec`. It talks to `127.0.0.1:28016` and prints only the reply to your command.
@@ -288,11 +293,29 @@ Dec 8, after the extras PR went live (Riley's `journalctl -u rust-server-apply` 
 
 Checked in the cloud for the fix: the rates script builds (shellcheck passes); on a sample `GatherRates.json` it set every `Override …` switch to false and each `Gather Multiplier` to 1, left other keys alone, and a second run changed nothing; after-start mode reloads first and grants after. The update step's text passes `bash -n` (it can't be built in the cloud).
 
+Confirmed on the desktop and in game, Dec 8 2026 (Riley):
+- Joining with the Step 2 launch option works, so Easy Anti-Cheat off works.
+- A rock hit on a tree gives 50,000 wood (it was 5 before turning BetterLoot's gather overrides off).
+- Spawn Heli 3.2.2 and Backpacks 3.17.10 compile and load under Carbon (`rust-server-apply` log, 3:25 PM).
+- `/mymini` and `/backpack` work, and items in the backpack stay after dying.
+
 Not yet run on the desktop:
-- Whether turning BetterLoot's overrides off gives 10000x gather (a tree hit should give thousands of wood), whether Spawn Heli and Backpacks compile under Carbon, and the 500,000,000 stacks, `/mymini` and `/backpack` in game.
+- The 500,000,000 stacks in game.
+- Owners from the `owners` list (Step 3): the script was run on a test `users.cfg` in the cloud (owner line written, bans and moderators kept) and a bad id stops evaluation; not yet run on the desktop.
 - Whether `LogFilterPatterns` also drops the game's own stdout lines (it should: journald filters every message from the unit). Check with `journalctl -u rust-server -b | grep -c rcon.password`, which should print 0.
-- Easy Anti-Cheat off: `server.secure 0`, `server.encryption 0`, `server.eac 0` added to the start line (Dec 8). Not yet seen on the desktop: whether a client started with the launch option can join, and whether `server.eac` is still a real convar (hosting guides set it; a uMod post says it was removed).
-- Joining the server, and the 10000x values in game.
+- Whether `server.eac` is still a real convar (hosting guides set it; a uMod post says it was removed). Joining works either way.
+- The other 10000x values in game (loot, scrap, smelting, crafting).
 - Quick Smelt at 10000x speed (no cap in its code, but untested this high), and why CraftingController and QuickSmelt wrote no config.
 - The wipe-day timer was checked with `systemd-analyze calendar` (next: Thu Jan 7 2027, 2 PM CST), not run.
 - The password is on the game's command line, so any local account can see it with `ps`. The desktop has one user, and RCON is open on the tailnet only.
+
+## History
+
+| Date | PR | What changed |
+|---|---|---|
+| Dec 8 2026 | 71 | Server added and first start fixed (`carbon.sh` started with `bash`) |
+| Dec 8 2026 | 76 | CraftingController and Quick Smelt patched to compile under Carbon; the rates step waits for `Server startup complete` |
+| Dec 8 2026 | 88 | Easy Anti-Cheat off on the server; Linux launch option in Step 2 |
+| Dec 8 2026 | 94 | `/mymini`, 144-slot `/backpack`, 500,000,000 stacks, RCON fixed (password on the start line), `rust-server-apply` reloads after each start; barrels left vanilla |
+| Dec 8 2026 | 95 | New plugins download even within the hour; grants after reloads; BetterLoot's gather overrides off (gather now 10000x) |
+| Dec 8 2026 | this one | Owners set in Nix-forge (Step 3); guide brought up to date |
