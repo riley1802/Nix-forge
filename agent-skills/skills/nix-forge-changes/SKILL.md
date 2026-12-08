@@ -5,7 +5,7 @@ description: "Use when changing anything on Riley's NixOS desktop or in the Nix-
 
 # Changing the desktop through Nix-forge
 
-The desktop (`nixos`) is set up only by the repo `riley1802/Nix-forge`. A change is a branch and a pull request. Riley merges it when he says "merge". Comin on the desktop polls `main` every 60 s and switches to each new `main` commit by itself. So a merge **is** a deploy.
+The desktop (`nixos`) is set up only by the repo `riley1802/Nix-forge`. A change is a branch and a pull request into `staging` (the default branch). Riley merges it when he says "merge". Then the desktop's runner lints and builds `staging`, and if it is green it moves `main` to that commit. Comin on the desktop polls `main` every 60 s and switches to it. `main` is promote-only: nobody pushes or opens PRs into it.
 
 ## Where you are matters
 
@@ -14,7 +14,7 @@ The desktop (`nixos`) is set up only by the repo `riley1802/Nix-forge`. A change
 
 ## The loop
 
-1. `git -C ~/Nix-forge fetch origin && git -C ~/Nix-forge switch -c <topic> origin/main`.
+1. `git -C ~/Nix-forge fetch origin && git -C ~/Nix-forge switch -c <topic> origin/staging`.
 2. Make the change. Keep it small and in one area.
 3. Lint (if `nix` is on this machine; on the desktop it is):
    ```bash
@@ -24,10 +24,10 @@ The desktop (`nixos`) is set up only by the repo `riley1802/Nix-forge`. A change
    ```
    No `nix` on Minty: say in the PR that lint and build were not run.
 4. Push the branch (`git push -u origin <topic>`), never `main` or `staging`, never force-push.
-5. Open the PR with `gh pr create` and a description: "Before:" paragraph, "After:" paragraph, a short "How", then what you tested and what you could not.
+5. Open the PR into `staging` (`gh pr create --base staging`) with a description: "Before:" paragraph, "After:" paragraph, a short "How", then what you tested and what you could not.
 6. Stop. Riley merges. Never merge, approve or auto-merge.
 
-**Base branch:** since Dec 6 2026 every PR has gone into `main`; `staging` is behind. `pr-merge-flow` and the workflow comments still say `staging`; that is being fixed separately. Use `main` unless Riley says otherwise. PRs into `main` get **no** check before merge (the check runs on `staging` PRs and on pushes), so your own lint matters.
+A PR into `staging` gets the lint and build check on the desktop's runner before Riley merges it. Wait for it to be green and say in your report if it isn't.
 
 ## Adding a service: the whole checklist
 
@@ -43,9 +43,10 @@ A service is not done until all of these are in the same PR:
 
 ## After a merge
 
+- Promotion: the `check` workflow run on `staging` ends by moving `main`. A red run means nothing was deployed.
 - Deploy status: `gh api repos/riley1802/Nix-forge/commits/main/statuses --jq '.[] | select(.context=="deploy/desktop") | "\(.state) \(.description)"'`. Green means the desktop switched. No report within 10 minutes counts as failed.
 - On the desktop: `journalctl -u comin.service -n 30 --no-pager`.
-- Roll back: a revert PR (`git revert <merge>` on a new branch). Never force-push `main`.
+- Roll back: a revert PR into `staging` (`git revert <merge>` on a new branch from `origin/staging`). Never force-push `main` or `staging`.
 
 ## Gotchas
 
