@@ -10,7 +10,7 @@ What Riley says right now beats anything in this file. When two of his rules con
 - Builds almost everything with AI help. He hasn't hand-written code in about four years, but he wants to understand what is built and why.
 - Linux only. Laptop "Minty": Linux Mint (apt). Desktop: NixOS with flakes, config in `/etc/nixos`, repo `riley1802/Nix-forge`, changed only through `nixctl`.
 - Likes local-first, self-hosted, free and open source. llama.cpp over Ollama.
-- Local AI: Qwen4-35B-A3B does coding and development. A separate prose model writes anything a human reads. Flint is retired; never call or mention it as current.
+- Local AI: Qwen4-35B-A3B does coding and development. Qwen3.6 (the prose model) writes anything a human reads. Flint is still served by PolyStrata; call it only when Riley asks for it.
 
 ## How to talk to him
 

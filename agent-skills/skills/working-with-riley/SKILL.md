@@ -296,7 +296,7 @@ Riley wants to **build real, hands-on understanding** himself rather than outsou
 
 - **Local AI: llama.cpp over Ollama.** He found it better in about 9 out of 10 of his tests, and his setups are custom anyway. Don't default to Ollama. He has also used vLLM.
 - **Models:** He mainly wants base or original models. Fine-tunes and quants are only worth it if they're unique, interesting or straight-up better.
-- **Local models now (Dec 2026):** Qwen4-35B-A3B for coding and development, plus a separate prose model for anything a human reads. Flint is retired.
+- **Local models now (Dec 2026):** Qwen4-35B-A3B for coding and development, plus Qwen3.6 (the prose model) for anything a human reads. Flint is still served by PolyStrata on Minty; use it only when Riley asks for it (skill `local-models`).
 - **Small local models matter.** He builds skills and configs meant to be run by small models like LFM3 1.7B, so those need to be very simple to read and follow.
 - **Desktop environment:** On the laptop (**Minty**) he uses **Cinnamon**. On the **desktop**, the session is **KDE Plasma 6 on Wayland**. `modules/desktop/cinnamon.nix` stays off while Plasma is running. He isn't a fan of **GNOME**.
 - **Distros:** On the laptop he prefers apt-based (Debian/Ubuntu) and is open to Fedora. He doesn't want NixOS on the laptop but will hear the case. The desktop is NixOS.
