@@ -85,6 +85,16 @@ A full Android testing kit on the desktop: one Android SDK, a test emulator (`ca
 - **Key file:** none
 - **Full guide:** [guides/android-testing.md](guides/android-testing.md)
 
+### AV1 loop
+Converts the movie library (h264 and VC-1) to AV1 on the CPU, one movie at a time, and replaces each original once the new file passes every check. **Originals are deleted for good**; a movie that fails a check stays as it was. Only starts a movie from 4 AM to 2 PM; the first run stops after 2 movies as a test.
+
+- **Where:** NixOS desktop (`nixos`)
+- **Unit:** `av1-loop.service` (the loop), `av1-loop.timer` (hourly)
+- **Restart:** `pkexec systemctl start --no-block av1-loop.service`
+- **Health:** `cat /var/lib/av1-loop/status.txt`, or Actions > av1-loop-report on GitHub
+- **Key file:** none (failure alerts use `/run/agenix/ntfy-passwords`)
+- **Full guide:** [guides/av1-loop.md](guides/av1-loop.md)
+
 ### AV1 trial
 A one-time test Riley asked for on Dec 3 2026: it encodes one whole movie to AV1 on the CPU, measures time, size, quality and decode speed, and puts the copy next to the original in Jellyfin so both can be played back to back.
 
