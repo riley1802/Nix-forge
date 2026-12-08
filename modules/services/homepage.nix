@@ -93,6 +93,7 @@ let
     "magnify"
     "spider-web"
     "cellphone-text"
+    "connection"
   ];
   icon = name: "/icons/white/${name}.svg";
   package = pkgs.homepage-dashboard.overrideAttrs (old: {
@@ -394,6 +395,12 @@ in
               href = "https://${mintyHost}:4170";
               description = "Qwen Code chat on Minty; open your phone link (it holds the token)";
               siteMonitor = "https://${mintyHost}:4170/";
+            })
+            (card "Qwen connector" {
+              icon = icon "connection";
+              href = "https://${mintyHost}:8443/.well-known/oauth-protected-resource/mcp";
+              description = "Qwen on Minty for Claude (public, GitHub sign-in)";
+              siteMonitor = "https://${mintyHost}:8443/.well-known/oauth-protected-resource/mcp";
             })
             (card "Open WebUI" {
               icon = icon "chat-processing";

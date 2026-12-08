@@ -756,6 +756,17 @@ PolyStrata is the one local model server on Minty: Qwen4 (coding), Qwen3.6 (pros
 - **Pictures:** Qwen3.6 only, sent as an OpenAI `image_url` part (base64); reader on the CPU, no GPU memory; picture limit 1024 tokens, so 9 px text reads, and a picture request takes about 20 to 25 s
 - **Full guide:** [guides/polystrata.md](guides/polystrata.md)
 
+### Qwen connector for Claude (qwen-mcp)
+Lets Claude, cloud threads included, ask Qwen4 and Qwen3.6 on Minty or have read-only Qwen Code look through a folder, without a Claude Code session. Public through Tailscale Funnel, behind a GitHub sign-in that only lets your account in.
+
+- **Where:** Minty; https://rileys-minty.taile9f484.ts.net:8443/mcp (public, GitHub sign-in); the program listens on `127.0.0.1:8096`
+- **Unit:** `qwen-mcp.service` (user: use `systemctl --user`)
+- **Restart:** `systemctl --user restart qwen-mcp`
+- **Health:** `systemctl --user status qwen-mcp --no-pager`; a POST to the URL without sign-in gives `401`
+- **Key file:** `~/.config/qwen-mcp/` (GitHub Client ID and secret, signing key; mode 600)
+- **Install:** `bash minty/qwen-mcp/install.sh`, then the GitHub app steps in the guide
+- **Full guide:** [guides/qwen-mcp.md](guides/qwen-mcp.md)
+
 ### Qwen Code from the phone (qwen serve)
 Qwen Code on Minty as an always-on web page, so you can tell it what to do from the Fold over Tailscale. Same settings, rules and skills as Minty's terminal Qwen Code; chats are saved.
 
