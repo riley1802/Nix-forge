@@ -397,8 +397,10 @@ while IFS=$'\t' read -r -u 3 number title; do
   work_repo="$(sed -n 's/^[[:space:]]*Repo:[[:space:]]*\([A-Za-z0-9_.-]*\/[A-Za-z0-9_.-]*\).*/\1/p' <<<"$body" | head -1)"
   work_repo="${work_repo:-$TASK_REPO}"
   # Skip an issue that already has an open overnight PR waiting for Riley.
-  if gh pr list -R "$work_repo" --state open --json headRefName \
-    -q '.[].headRefName' | grep -q "^overnight/issue-$number-"; then
+  # (Read into a variable first: with pipefail, grep -q stopping early could
+  # make gh fail with SIGPIPE and the check come out false.)
+  open_heads="$(gh pr list -R "$work_repo" --state open --json headRefName -q '.[].headRefName')"
+  if grep -q "^overnight/issue-$number-" <<<"$open_heads"; then
     log "issue #$number: already has an open PR; skipping"
     continue
   fi
