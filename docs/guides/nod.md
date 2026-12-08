@@ -181,4 +181,10 @@ Updating Nod: change `rev` (and its `hash`) in the module. A new commit gets new
 4. To wipe it for good (root, cannot be undone): remove the `nod_*` volumes with Podman (`pkexec podman volume ls`, then `pkexec podman volume rm NAME`) and delete `/var/lib/nod-server`. Losing `secrets.env` loses every sign-in Nod stored.
 
 ## Tested
-Not test-run. Riley asked on Dec 6, 2026 to skip running each command, so the commands above come from the config and haven't been run on the desktop yet. The read-only ones (status, logs, health checks) are safe to try first.
+The n8n hookup was tested on the desktop on Dec 8, 2026:
+- The bridge check under Health and logs, run from inside `nod-server-1`, printed `401` (n8n reached, asking for the token). Before the bridge, the same check to the tailnet address ended in `TimeoutError`.
+- Hook it up steps 4 to 7 done in that order. Nod's n8n app showed as connected with `http://host.containers.internal:5690` and the access token.
+- Asked to list workflows, Nod listed all 6 (five Homelab workflows plus `test`); n8n's own list also shows 6.
+- Asked to add a Manual Trigger and a Set node (`hello` = `from Nod`) to `test` as a draft, Nod did it without publishing or running it. Riley checked in n8n: both nodes are there and `test` is still inactive.
+
+Not test-run: the rest of the commands above. Riley asked on Dec 6, 2026 to skip running each command, so they come from the config. The read-only ones (status, logs, health checks) are safe to try first.
