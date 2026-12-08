@@ -92,6 +92,7 @@ let
     "gamepad-variant"
     "magnify"
     "spider-web"
+    "cellphone-text"
   ];
   icon = name: "/icons/white/${name}.svg";
   package = pkgs.homepage-dashboard.overrideAttrs (old: {
@@ -387,6 +388,12 @@ in
               href = "https://${mintyHost}:8090";
               description = "Qwen4, Qwen3.6 and Flint on Minty";
               siteMonitor = "https://${mintyHost}:8090/health";
+            })
+            (card "Qwen Code (phone)" {
+              icon = icon "cellphone-text";
+              href = "https://${mintyHost}:4170";
+              description = "Qwen Code chat on Minty; open your phone link (it holds the token)";
+              siteMonitor = "https://${mintyHost}:4170/";
             })
             (card "Open WebUI" {
               icon = icon "chat-processing";

@@ -743,6 +743,17 @@ PolyStrata is the one local model server on Minty: Qwen4 (coding), Qwen3.6 (pros
 - **Pictures:** Qwen3.6 only, sent as an OpenAI `image_url` part (base64); reader on the CPU, no GPU memory; picture limit 1024 tokens, so 9 px text reads, and a picture request takes about 20 to 25 s
 - **Full guide:** [guides/polystrata.md](guides/polystrata.md)
 
+### Qwen Code from the phone (qwen serve)
+Qwen Code on Minty as an always-on web page, so you can tell it what to do from the Fold over Tailscale. Same settings, rules and skills as Minty's terminal Qwen Code; chats are saved.
+
+- **Where:** Minty; https://rileys-minty.taile9f484.ts.net:4170 (tailnet only, HTTPS with Tailscale's certificate). Open it with your phone link, which holds the token
+- **Unit:** `qwen-serve.service` (user: use `systemctl --user`); `qwen-serve-cert.timer` (system, daily certificate check)
+- **Restart:** `systemctl --user restart qwen-serve`
+- **Health:** `systemctl --user status qwen-serve --no-pager`; logs `journalctl --user -u qwen-serve -n 50`
+- **Key file:** `~/.config/qwen-serve/token` (mode 600); phone link `~/.config/qwen-serve/phone-link`
+- **Install or resend the link:** `bash minty/qwen-serve/install.sh` (Fold on home Wi-Fi; sends the link over KDE Connect)
+- **Full guide:** [guides/qwen-serve.md](guides/qwen-serve.md)
+
 ### Strata Terminal
 Strata Terminal is the desktop app from the Strata project, separate from [PolyStrata](guides/polystrata.md) (the server you use).
 

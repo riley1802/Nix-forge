@@ -1,0 +1,13 @@
+# Qwen Code's daemon for the phone, as Riley's user. Installed to
+# ~/.config/systemd/user by install.sh.
+#   systemctl --user status qwen-serve
+[Unit]
+Description=Qwen Code on the tailnet for the phone (qwen serve, port 4170)
+
+[Service]
+ExecStart=%h/.local/lib/qwen-serve/qwen-serve.sh
+Restart=on-failure
+RestartSec=15
+
+[Install]
+WantedBy=default.target

@@ -53,6 +53,7 @@ Sources: `modules/services/homepage.nix`, `modules/network/tailscale.nix`, the "
 | Infra | Minty metrics (node exporter) | http://100.117.150.108:9100/metrics | same |
 | Infra | Minty journal (journal gateway) | http://100.117.150.108:19531/browse | same |
 | AI | PolyStrata (Qwen4, Qwen3.6, Flint) | https://rileys-minty.taile9f484.ts.net:8090 | `/health` |
+| AI | Qwen Code (phone; open your phone link, the card's link has no token) | https://rileys-minty.taile9f484.ts.net:4170 | `/` |
 | AI | Open WebUI | http://100.117.150.108:3000 | `/health` |
 | AI | SearXNG | https://nixos.taile9f484.ts.net:8888 | `127.0.0.1:8888/healthz` |
 | AI | Crawl4AI (playground; token needed) | https://nixos.taile9f484.ts.net:11235/playground | `127.0.0.1:11235/health` |
@@ -60,6 +61,8 @@ Sources: `modules/services/homepage.nix`, `modules/network/tailscale.nix`, the "
 | Devices | Minty, Raspberry Pi | (no link) | ping 100.117.150.108, 100.96.188.54 |
 
 Bookmarks: My Buff Portal (https://mybuff.wtamu.edu/), your GitHub profile, Pi-hole admin (http://100.96.188.54/admin).
+
+Added Dec 8, 2026: Qwen Code (phone), see [qwen serve](qwen-serve.md).
 
 Added Dec 8, 2026: SearXNG and Crawl4AI (the local research tools you picked for the brain-dump planner and the overnight agent).
 
