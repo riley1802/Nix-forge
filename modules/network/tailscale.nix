@@ -84,6 +84,16 @@ let
       port = 3100;
       on = config.my.infra.loki.enable;
     }
+    # SearXNG: tailnet only, no sign-in (services/searxng.nix).
+    {
+      port = 8888;
+      on = config.my.services.searxng.enable;
+    }
+    # Crawl4AI: tailnet only, token sign-in (services/crawl4ai.nix).
+    {
+      port = 11235;
+      on = config.my.services.crawl4ai.enable;
+    }
     # Desktop node exporter and journal gateway: tailnet only, no sign-in,
     # read-only (services/status-pages.nix); Homepage cards, like Minty's.
     {

@@ -2,7 +2,7 @@
 
 **Device:** NixOS desktop (`nixos`) · **Modules:** `modules/services/podman.nix`, `modules/infra/portainer.nix` · **Last checked:** 2026-12-06
 
-Podman is the container engine on the desktop (Riley's call, Dec 2: "Podman only", no Docker). Portainer CE is a web dashboard to see and manage those containers. Today two things run in Podman: Portainer itself and the [Nod](nod.md) stack.
+Podman is the container engine on the desktop (Riley's call, Dec 2: "Podman only", no Docker). Portainer CE is a web dashboard to see and manage those containers. Today three things run in Podman: Portainer itself, the [Nod](nod.md) stack, and [Crawl4AI](crawl4ai.md) (since Dec 8, 2026).
 
 ## At a glance
 | | |

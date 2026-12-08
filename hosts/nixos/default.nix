@@ -89,6 +89,8 @@
   my.services.vaultwarden.enable = true; # Vaultwarden: password server, HTTPS on :8222 through Tailscale Serve
   my.services.uptime-kuma.enable = true; # Uptime Kuma: uptime monitoring and status pages
   my.services.homepage.enable = true; # Homepage: start page for every tailnet service, HTTPS on :3010 through Tailscale Serve
+  my.services.searxng.enable = true; # SearXNG: private search for agents, HTTPS on :8888 through Tailscale Serve, JSON on
+  my.services.crawl4ai.enable = true; # Crawl4AI: web pages to Markdown for agents, Podman, HTTPS on :11235 through Tailscale Serve, token sign-in
 
   # Set once at install. Never change it.
   system.stateVersion = "26.05";
