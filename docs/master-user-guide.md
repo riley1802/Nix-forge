@@ -135,6 +135,16 @@ Cleanuparr watches the download queues of Sonarr, Radarr, Lidarr and qBittorrent
 - **Key file:** none in the repo; its login and the API keys it stores are in `/var/lib/cleanuparr`
 - **Full guide:** [guides/cleanuparr.md](guides/cleanuparr.md)
 
+### Crawl4AI
+Crawl4AI opens a web page in a headless browser and hands it back as clean Markdown, so agents can read pages. It's the reading half of the local research tools; [SearXNG](#searxng) is the search half.
+
+- **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:11235 (tailnet only, token needed on every call except `/health`); playground at `/playground`
+- **Unit:** `podman-crawl4ai.service` (a Podman container)
+- **Restart:** `pkexec systemctl restart podman-crawl4ai.service`
+- **Health:** `curl -s http://127.0.0.1:11235/health`
+- **Key file:** `/var/lib/crawl4ai/env` (root only, made on first start, not in git): the API token
+- **Full guide:** [guides/crawl4ai.md](guides/crawl4ai.md)
+
 ### Disks and mounts
 This module mounts the desktop's three extra disks: the vault SSD at `/vault`, the Samsung NVMe at `/data`, and the 4 TB USB game drive at `/mnt/game-drive`.
 
@@ -525,6 +535,16 @@ Radarr runs the movie library: it tracks the movies Riley wants, asks Prowlarr f
 - **Health:** `systemctl status radarr.service --no-pager`
 - **Key file:** none in the repo; Radarr's API key is in its `config.xml`
 - **Full guide:** [guides/radarr.md](guides/radarr.md)
+
+### SearXNG
+SearXNG is a private search page and search API: it asks many search engines at once and keeps no account or history. Agents call it for JSON results; you can use it in the browser too.
+
+- **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:8888 (tailnet only, no sign-in)
+- **Unit:** `searx.service`; helpers `searx-init.service` (writes the settings at start), `searxng-secret.service` (makes the secret key once)
+- **Restart:** `pkexec systemctl restart searx.service`
+- **Health:** `curl -s http://127.0.0.1:8888/healthz`
+- **Key file:** `/var/lib/searxng-secret/env` (made once, not in git): the secret key. Nothing to paste
+- **Full guide:** [guides/searxng.md](guides/searxng.md)
 
 ### Seerr
 Seerr (formerly Jellyseerr) is the request page: pick a show or movie, and it hands the request to Sonarr or Radarr.

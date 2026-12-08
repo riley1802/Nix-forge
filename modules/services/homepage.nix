@@ -90,6 +90,8 @@ let
     "fire"
     "text-search"
     "gamepad-variant"
+    "magnify"
+    "spider-web"
   ];
   icon = name: "/icons/white/${name}.svg";
   package = pkgs.homepage-dashboard.overrideAttrs (old: {
@@ -391,6 +393,18 @@ in
               href = plain mintyIp 3000;
               description = "Chat page on Minty";
               siteMonitor = "${plain mintyIp 3000}/health";
+            })
+            (card "SearXNG" {
+              icon = icon "magnify";
+              href = serve 8888;
+              description = "Private search for agents and you";
+              siteMonitor = local 8888 "/healthz";
+            })
+            (card "Crawl4AI" {
+              icon = icon "spider-web";
+              href = "${serve 11235}/playground";
+              description = "Web pages to Markdown for agents (token needed)";
+              siteMonitor = local 11235 "/health";
             })
           ];
         }

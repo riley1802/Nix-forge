@@ -54,10 +54,14 @@ Sources: `modules/services/homepage.nix`, `modules/network/tailscale.nix`, the "
 | Infra | Minty journal (journal gateway) | http://100.117.150.108:19531/browse | same |
 | AI | PolyStrata (Qwen4, Qwen3.6, Flint) | https://rileys-minty.taile9f484.ts.net:8090 | `/health` |
 | AI | Open WebUI | http://100.117.150.108:3000 | `/health` |
+| AI | SearXNG | https://nixos.taile9f484.ts.net:8888 | `127.0.0.1:8888/healthz` |
+| AI | Crawl4AI (playground; token needed) | https://nixos.taile9f484.ts.net:11235/playground | `127.0.0.1:11235/health` |
 | GitHub | Nix-forge, Pull requests, Deploys | github.com links | none |
 | Devices | Minty, Raspberry Pi | (no link) | ping 100.117.150.108, 100.96.188.54 |
 
 Bookmarks: My Buff Portal (https://mybuff.wtamu.edu/), your GitHub profile, Pi-hole admin (http://100.96.188.54/admin).
+
+Added Dec 8, 2026: SearXNG and Crawl4AI (the local research tools you picked for the brain-dump planner and the overnight agent).
 
 Added Dec 7, 2026 (your picks): qBittorrent; Prometheus and Loki; desktop metrics and journal. Prometheus, Loki, the node exporter and the journal gateway went on Tailscale Serve for this, with no sign-in, like Minty's.
 
