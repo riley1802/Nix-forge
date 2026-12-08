@@ -27,7 +27,9 @@
 #   done.tsv        converted: date, path, old codec, old MiB, new MiB, minutes
 #   skip.tsv        never tried again: date, path, size, reason. A file Radarr
 #                   replaces (new size) is tried again.
-#   tries.tsv       path, size, encodes started and not finished
+#   cutoffs.tsv     path, size, encodes cut off by a crash or power loss
+#                   (tries.tsv before Dec 8 2026 also counted script errors,
+#                   so it is not read any more)
 #   candidates.tsv  what is left: path, codec, MiB (written every run)
 #   swap.journal    only exists during the rename; read at the next start
 #   status.txt      what it is doing now
@@ -45,9 +47,10 @@ NTFY_TOPIC=${NTFY_TOPIC:-}
 
 DONE="$STATE/done.tsv"
 SKIP="$STATE/skip.tsv"
-TRIES="$STATE/tries.tsv"
+TRIES="$STATE/cutoffs.tsv"
 JOURNAL="$STATE/swap.journal"
 touch "$DONE" "$SKIP" "$TRIES"
+rm -f "$STATE/tries.tsv"
 
 # Each line goes to service.log (the runner cannot read the journal) and to
 # the journal. Printing never stops the run, even with nowhere to print.
@@ -85,7 +88,7 @@ if ! flock -n 9; then
 fi
 
 current=""      # source being converted
-current_key=""  # its path<TAB>size in tries.tsv
+current_key=""  # its path<TAB>size in cutoffs.tsv
 
 # A stop (deploy, shutdown, systemctl stop) is not the movie's fault, so it
 # does not count as a try. A power loss or kernel crash skips this trap and
@@ -97,17 +100,24 @@ on_term() {
   log "stopped${current:+ during $current}; it starts over at the next run"
   exit 0
 }
+# An error in this script is not the movie's fault either, so it does not
+# count as a try; the next run starts the movie over.
 on_exit() {
   local rc=$?
   if (( rc != 0 )); then
+    if [[ -n $current_key ]]; then untry "$current_key" || true; fi
     alert "AV1 loop stopped with an error" "Exit $rc${current:+ while on $current}. Last lines: $(tail -n 5 "$STATE/service.log" | tail -c 900)"
     status "error (exit $rc)"
   fi
 }
 trap on_term TERM INT
 trap on_exit EXIT
+# Names the command that stopped the run, so the alert says why. Only to the
+# file: some functions run inside $(...), where stdout is the result.
+err_rc=0
+trap 'err_rc=$?; printf "%s error: line %s exited %s: %s\n" "$(date "+%F %T")" "$LINENO" "$err_rc" "$BASH_COMMAND" >> "$STATE/service.log"' ERR
 
-# tries.tsv: key<TAB>count, key = path<TAB>size.
+# cutoffs.tsv: key<TAB>count, key = path<TAB>size.
 tries_of() { awk -F'\t' -v p="$1" -v s="$2" '$1 == p && $2 == s {print $3; f = 1} END {if (!f) print 0}' "$TRIES"; }
 set_tries() {
   local p=$1 s=$2 n=$3
@@ -327,7 +337,11 @@ while IFS=$'\t' read -r -u 4 src codec _; do
 
   # Swap: one rename on the same file system. The original is deleted by
   # it, so this only happens after every check above has passed.
-  touch -r "$src" "$tmp"
+  # Keep the original's date where the file system allows it. Through the
+  # bindfs view every file shows as rileyt's, and only the owner may set a
+  # file's date, so there it is refused and the file keeps the date it was
+  # converted. That stopped the first real run (Dec 8 2026, exit 1).
+  touch -r "$src" "$tmp" 2> /dev/null || true
   printf '%s\n%s\n' "$src" "$tmp" > "$JOURNAL"
   sync "$tmp"
   mv -f "$tmp" "$src"
