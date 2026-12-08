@@ -200,17 +200,16 @@ let
     ];
     text = ''
       if [ "''${1:-}" = restart ]; then
-        # Carbon writes its module files at start; the plugins write theirs
-        # after the map is up, minutes later. Wait for all of them (up to
-        # 40 minutes) so one restart covers everything.
+        # Carbon and every plugin that loads have written their config files
+        # by the time the game logs "Server startup complete". Wait for that
+        # line from the current run (up to 40 minutes), so one restart covers
+        # everything and a plugin that failed to load cannot stall it.
         for _ in $(seq 240); do
-          n=0
-          for f in ${game}/carbon/configs/{CraftingController,BetterLoot,QuickSmelt}.json; do
-            [ -f "$f" ] && n=$((n + 1))
-          done
-          grep -rqs --include='*.json' GlobalItemsMultiplier ${game}/carbon/modules && n=$((n + 1))
-          grep -rqs --include='*.json' '"Excavator"' ${game}/carbon/modules && n=$((n + 1))
-          [ "$n" = 5 ] && break
+          since=$(systemctl show -p ActiveEnterTimestamp --value rust-server.service)
+          if [ -n "$since" ] && journalctl -u rust-server.service --since "$since" \
+            --no-pager -q -o cat | grep -q 'Server startup complete'; then
+            break
+          fi
           sleep 10
         done
         sleep 30 # let the last file finish writing
@@ -229,26 +228,26 @@ let
         fi
         rm -f "$tmp"
       }
-      find_with() { # first JSON under $1 that contains the string $2
-        grep -rl --include='*.json' -- "$2" "$1" 2>/dev/null | head -n 1 || true
-      }
-
       mods=${game}/carbon/modules
       confs=${game}/carbon/configs
 
-      f=$(find_with "$mods" GlobalItemsMultiplier)
-      [ -n "$f" ] && edit "$f" '
+      # Carbon's own module files (seen on the desktop, Dec 8 2026): both
+      # start with "Enabled": false and every value at 1.0.
+      f=$mods/StackManager/config.json
+      [ -f "$f" ] && edit "$f" '
         (if has("Enabled") then .Enabled = true else . end)
         | (if (.Config? | type) == "object" and (.Config | has("GlobalMultiplier"))
            then .Config.GlobalMultiplier = ${toString rate} else . end)'
 
-      f=$(find_with "$mods" '"Excavator"')
-      [ -n "$f" ] && edit "$f" '
+      f=$mods/GatherManager/config.json
+      [ -f "$f" ] && edit "$f" '
         (if has("Enabled") then .Enabled = true else . end)
         | if (.Config? | type) == "object" then
+            # Every entry, not only "*": Carbon ships per-item lines (seeds,
+            # skulls) at 1.0 that would otherwise stay 1x.
             reduce ("Pickup", "Gather", "Quarry", "Excavator") as $k (.;
               if (.Config[$k]? | type) == "object"
-              then .Config[$k]["*"] = ${toString rate} else . end)
+              then .Config[$k] |= map_values(${toString rate}) else . end)
           else . end'
 
       f=$confs/CraftingController.json
