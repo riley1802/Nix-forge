@@ -678,7 +678,7 @@ PolyStrata is the one local model server on Minty: Qwen4 (coding), Qwen3.6 (pros
 - **Key file:** `~/.config/polystrata/api-key` (mode 600)
 - **Qwen4:** `qwen4-35b-a3b-ista-iq3xxs-q8t`, ISTA IQ3_XXS with Unsloth's Q8_0 table (since Dec 6); the old name still works; rollback steps in the full guide
 - **Qwen3.6 context:** 128K tokens (since Dec 6); a chat longer than that gets a clear error
-- **Context sizes (since Dec 7):** add `-32k`/`-64k`/`-128k` to the Qwen3.6 name, `-64k`/`-128k`/`-256k` to Qwen4's, `-64k`/`-128k` to Flint's, e.g. `qwen4-35b-a3b-ista-iq3xxs-q8t-64k`; same model, one config file per size; switching sizes reloads the model
+- **Context sizes (since Dec 7):** add `-32k`/`-64k`/`-128k` to the Qwen3.6 name, `-64k`/`-128k`/`-256k`/`-512k`/`-1m` to Qwen4's (512K and 1M since Dec 8; a 480K prompt takes about 33 min to read, and past 512K is untested), `-64k`/`-128k` to Flint's, e.g. `qwen4-35b-a3b-ista-iq3xxs-q8t-64k`; same model, one config file per size; switching sizes reloads the model
 - **Pictures:** Qwen3.6 only, sent as an OpenAI `image_url` part (base64); reader on the CPU, no GPU memory; picture limit 1024 tokens, so 9 px text reads, and a picture request takes about 20 to 25 s
 - **Full guide:** [guides/polystrata.md](guides/polystrata.md)
 
