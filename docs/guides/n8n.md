@@ -48,7 +48,7 @@ Sources: `modules/services/n8n.nix`, `modules/network/tailscale.nix`, `README.md
    Why: the FreshRSS module keeps its API on so n8n can pull items. See [FreshRSS](freshrss.md) for the API password.
 6. **Nod.**
    Why: Nod builds and fixes workflows through n8n's instance-level MCP server.
-   Riley's picks (Dec 8, 2026): access token, every workflow switched on for MCP, Nod asks before it publishes, unpublishes, archives or runs a workflow, and a nightly export as the safety net. The steps are in [Nod](nod.md), Hook it up, steps 4 to 7. The export is in [n8n workflow export](n8n-export.md).
+   Riley's picks (Dec 8, 2026): access token, every workflow switched on for MCP, Nod asks before it publishes, unpublishes, archives or runs a workflow, and a nightly export as the safety net. The steps are in [Nod](nod.md), Hook it up, steps 4 to 7. The export is in [n8n workflow export](n8n-export.md). Nod reaches n8n through a bridge on port 5690 (`http://host.containers.internal:5690`, Podman bridges only) that the Nod module adds, because n8n's own 5678 is open on the tailnet only and Nod's container comes in on a Podman bridge.
 
 ## Use it
 1. **Build a workflow.** Open the editor, press the button to create a workflow, add a trigger node (webhook, schedule, manual), add more nodes, then save.

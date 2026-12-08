@@ -409,11 +409,11 @@ A small local command gate for the Discord operator.
 Nod is n8n Labs' open-source personal agent (a research preview), self-hosted here as a trial.
 
 - **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:4310 (tailnet only)
-- **Unit:** `nod-server.service` (runs the whole container stack)
+- **Unit:** `nod-server.service` (runs the whole container stack); `nod-n8n-bridge.socket` (bridge to n8n, port 5690, Podman bridges only)
 - **Restart:** `pkexec systemctl restart nod-server.service`
 - **Health:** `systemctl status nod-server.service --no-pager`
 - **Key file:** `/var/lib/nod-server/secrets.env` (root only; sign-in token, vault key, Postgres password). Optional model key file: `my.services.nod.model.keyFile` (not set). The n8n access token lives in Nod's own app settings, not in this repo
-- **n8n hookup:** Nod's n8n app with n8n's MCP access token, every workflow switched on, ask-first rule for publish, unpublish, archive and run; safety net is the [n8n workflow export](guides/n8n-export.md)
+- **n8n hookup:** Nod's n8n app at `http://host.containers.internal:5690` with n8n's MCP access token, every workflow switched on, ask-first rule for publish, unpublish, archive and run; safety net is the [n8n workflow export](guides/n8n-export.md)
 - **Full guide:** [guides/nod.md](guides/nod.md)
 
 ### ntfy
