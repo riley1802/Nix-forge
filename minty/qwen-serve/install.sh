@@ -98,26 +98,20 @@ systemctl list-timers qwen-serve-cert.timer --no-pager | head -2 || true # head 
 echo "== phone link"
 (umask 077 && printf '%s/#token=%s\n' "$url" "$token" >"$conf/phone-link")
 echo "Saved in $conf/phone-link (it holds the token; keep it private)."
-# Send it to the Fold over KDE Connect (your pick). The phone has to be on the
-# home Wi-Fi. Set QWEN_SERVE_PHONE to a device id to pick another phone.
-if command -v kdeconnect-cli >/dev/null; then
-  phone="${QWEN_SERVE_PHONE:-}"
-  if [[ -z "$phone" ]]; then
-    phone="$(kdeconnect-cli -a --id-name-only 2>/dev/null | grep -i fold | head -n1 | cut -d' ' -f1 || true)"
-  fi
-  if [[ -n "$phone" ]] && kdeconnect-cli -d "$phone" --share "$(cat "$conf/phone-link")" >/dev/null 2>&1; then
-    echo "OK   sent to the phone over KDE Connect (device $phone). Open it in Chrome on the Fold."
-  else
-    echo "MISS couldn't send over KDE Connect. Is the Fold on home Wi-Fi? Devices it can reach now:"
-    kdeconnect-cli -a 2>/dev/null || true
-    echo "     Send it again: bash $src/install.sh   (or: kdeconnect-cli -d <id> --share \"\$(cat $conf/phone-link)\")"
-  fi
-else
-  echo "MISS kdeconnect-cli not found; the link is in $conf/phone-link"
+# Print the QR codes for the Fold (your pick, in place of KDE Connect).
+# Show them again any time with: bash $src/phone-qr.sh
+qr=0
+if bash "$src/phone-qr.sh"; then
+  qr=1
+  echo "OK   QR codes printed. Show them again any time: bash $src/phone-qr.sh"
 fi
 
 if [[ "$code" == 200 && "$withkey" == 200 ]]; then
-  echo "RESULT: installed. Open the phone link on the Fold, then add it to the home screen."
+  if [[ "$qr" == 1 ]]; then
+    echo "RESULT: installed. Scan code 1 with the Fold to open Qwen Code."
+  else
+    echo "RESULT: installed. Install qrencode, then run: bash $src/phone-qr.sh"
+  fi
 else
   echo "RESULT: installed, but a check failed (see MISS lines)."
 fi
