@@ -89,7 +89,7 @@ The night's Qwen Code settings:
    ```sh
    git add secrets/ntfy-auth.age && git commit -m "ntfy: add overnight topic" && git push origin HEAD:ntfy-overnight-topic
    ```
-   The repo's pre-push check blocks a hand push to `main` (Comin deploys whatever lands there), and `staging` is many commits behind main, so the change goes up on its own branch. Open a PR from `ntfy-overnight-topic` to `main` (or ask me to) and merge it. Comin then switches the desktop, and ntfy restarts with the new access list. Afterwards `git pull` on the desktop.
+   The repo's pre-push check blocks a hand push to `main` (Comin deploys whatever lands there), so the change goes up on its own branch. Open a PR from `ntfy-overnight-topic` to `staging` (or ask me to) and merge it. The green check on `staging` moves `main`, Comin then switches the desktop, and ntfy restarts with the new access list. Afterwards `git pull` on the desktop.
 2. **Subscribe on the phone.** In the ntfy app, add the topic `overnight` on your server, like the others.
 3. **Install the idle checker on Minty.** Why: it's how the agent sees 30 minutes without keyboard or mouse.
    ```sh
