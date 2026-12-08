@@ -47,6 +47,7 @@ flowchart TD
 For each task:
 1. A fresh branch from the repo's default branch (`overnight/issue-<n>-<date>` for a Nix-forge issue, `overnight/issue-cassini-<n>-<date>` for a Cassini one, or `overnight/cassini-<date>-<n>`), or the PR's own branch for feedback. The hunt uses a local `overnight/hunt-<date>` branch it never pushes.
 2. `qwen -p` with the task, its comments and the rules (`prompts/*.md`). The agent commits, tests, pushes its branch, opens the PR and writes `.overnight/result.md` (status, PR, tests, one question).
+   Writing that file is always its last step. If Qwen Code is still running 3 minutes after the file appears (it sometimes doesn't exit after it has answered), the script stops it and counts the task as finished, so a hang can't eat the 2 hours or send a false alert.
 3. Qwen3.6 reads that result, the commits, the changed files and the end of the log, and writes the report. If Qwen3.6 doesn't answer, the raw facts are posted instead.
 4. The script, not the model, looks up the PR on GitHub and posts the report there.
 
@@ -143,6 +144,7 @@ Edit `~/.config/overnight-agent/agent.env` on Minty; the next run uses it. Every
 | `STOP_AT` | `08:00` | stop starting work |
 | `IDLE_MINUTES` | `30` | idle time before it starts |
 | `TASK_MAX_SECONDS` | `7200` | per task |
+| `RESULT_GRACE_SECONDS` | `180` | how long Qwen Code may keep running after writing its result before it's stopped |
 | `TASK_REPO`, `TASK_LABEL` | `riley1802/nix-forge`, `overnight` | where the task list lives (Cassini's issues with the same label count too) |
 | `FOUND_LABEL` | `overnight-found` | the label on issues it files itself |
 | `CASSINI_REPO` | `riley1802/cassini` | the plan it works on after the list |
@@ -160,6 +162,7 @@ The 2 AM wake time is in `/etc/systemd/system/overnight-agent-wake.timer` (`OnCa
 | Preflight fails: gh | `gh` signed out | `gh auth status` | `gh auth login` |
 | Preflight fails: PolyStrata | PolyStrata stopped | `systemctl --user status polystrata` | `systemctl --user restart polystrata` |
 | Preflight fails: qwen not found | nvm's default Node changed | `bash -lc 'nvm ls default'` | `nvm alias default 26` |
+| `run.log` says "still running 3 min after writing its result" | Qwen Code didn't exit by itself after it answered; the script stopped it 3 minutes later | the task's `*.qwen.err` | nothing to fix: the task counts as finished if its result says done and its PR is open |
 | Every task ends "hit its time limit" with nothing done | auto mode's check keeps timing out on Qwen4 | the task's `*.qwen.err` for "classifier" lines | raise `stage1Ms`/`stage2Ms` in `qwen-home/settings.json` |
 | Report says "Qwen3.6 could not write this report" | Qwen3.6 didn't answer (load failed or busy) | `journalctl --user -u polystrata -n 50` | nothing; the raw facts were posted instead |
 | Its finds never run | they lack the `overnight` label | the issue's labels | add `overnight` |
@@ -177,6 +180,7 @@ The 2 AM wake time is in `/etc/systemd/system/overnight-agent-wake.timer` (`OnCa
 - **Questions at the start of the night.** Those come with the Cassini app later (your pick). Until then the agent asks one question in its report, and you answer on the issue.
 
 ## Tested
+- **Dec 8, 2026, in the cloud (not on Minty), the stop-on-result fix:** shellcheck passes. In a full night against stand-ins, the first task's Qwen Code wrote its result and then hung with a child process; with a 5-second grace the script stopped both, logged "still running … after writing its result; stopping it", counted the run as exit 0 and went on to the next task. The other tasks exited normally and ran as before.
 - **Dec 8, 2026, in the cloud (not on Minty), the skill and hunt change:** shellcheck passes. `--check` listed approved issues from both repos oldest first and made no labels. A full night against stand-ins for `gh`, `qwen` and PolyStrata made the missing labels in both repos, ran a Cassini issue on `overnight/issue-cassini-5-…` in the Cassini clone and posted its report on that Cassini issue, ran a Nix-forge issue as before, then the hunt in both repos with no report comment and its filed issue in the log. Every prompt carried the skill and no leftover `{{…}}`.
 - **Dec 8, 2026, in the cloud (not on Minty):** shellcheck passes on every script. A full night ran against stand-ins for `gh`, `qwen` and PolyStrata: feedback on an open PR (a comment and a line comment) went into the revision prompt; issues ran oldest first; a finished task's report went to its PR; a timed-out task's report went to its issue with an ntfy alert; a blocked Cassini run opened "Overnight agent: Cassini plan" and posted there without an alert; text with `&` stayed intact; the resuspend flag was written.
 - **Dec 8, 2026, from Qwen Code 0.29.6's own package:** the settings names `permissions.autoMode.classifier.timeouts.stage1Ms`/`stage2Ms`, that stage 1 never thinks, and that `write_file` falls under `Edit` rules.
