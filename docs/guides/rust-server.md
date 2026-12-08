@@ -163,10 +163,10 @@ pkexec systemctl restart rust-server
 
 **What and why:** before each start, `rust-server-prepare` rewrites every `ownerid` line in `users.cfg` from that list, and Rust reads `users.cfg` when it starts. Bans and moderators in that file are kept. An owner added by hand with RCON (`ownerid …` then `server.writecfg`) is removed at the next start, so the Nix list is the one place owners come from. A wrong id (not 17 digits starting 7656) stops the rebuild with a message saying so.
 
-**Check:** in game press F1 and type `ownerid`, or:
+**Check:** in game press F1 and type `noclip`. If you start flying, you're owner; type `noclip` again to stop. (`ownerid` on its own doesn't list owners: it prints "this doesnt appear to be a 64 bit steam id : 0".) On the desktop, the owner lines the server read:
 
 ```sh
-pkexec rust-rcon 'ownerid'
+pkexec grep ownerid /var/lib/rust-server/server/server/rileys-10000x/cfg/users.cfg
 ```
 
 ### Step 4: Let a friend in
@@ -298,10 +298,10 @@ Confirmed on the desktop and in game, Dec 8 2026 (Riley):
 - A rock hit on a tree gives 50,000 wood (it was 5 before turning BetterLoot's gather overrides off).
 - Spawn Heli 3.2.2 and Backpacks 3.17.10 compile and load under Carbon (`rust-server-apply` log, 3:25 PM).
 - `/mymini` and `/backpack` work, and items in the backpack stay after dying.
+- Owner from the `owners` list (Step 3, PR 96): after the deploy, `noclip` in F1 works (Riley, 3:46 PM).
 
 Not yet run on the desktop:
 - The 500,000,000 stacks in game.
-- Owners from the `owners` list (Step 3): the script was run on a test `users.cfg` in the cloud (owner line written, bans and moderators kept) and a bad id stops evaluation; not yet run on the desktop.
 - Whether `LogFilterPatterns` also drops the game's own stdout lines (it should: journald filters every message from the unit). Check with `journalctl -u rust-server -b | grep -c rcon.password`, which should print 0.
 - Whether `server.eac` is still a real convar (hosting guides set it; a uMod post says it was removed). Joining works either way.
 - The other 10000x values in game (loot, scrap, smelting, crafting).
@@ -318,4 +318,5 @@ Not yet run on the desktop:
 | Dec 8 2026 | 88 | Easy Anti-Cheat off on the server; Linux launch option in Step 2 |
 | Dec 8 2026 | 94 | `/mymini`, 144-slot `/backpack`, 500,000,000 stacks, RCON fixed (password on the start line), `rust-server-apply` reloads after each start; barrels left vanilla |
 | Dec 8 2026 | 95 | New plugins download even within the hour; grants after reloads; BetterLoot's gather overrides off (gather now 10000x) |
-| Dec 8 2026 | this one | Owners set in Nix-forge (Step 3); guide brought up to date |
+| Dec 8 2026 | 96 | Owners set in Nix-forge (Step 3); guide brought up to date |
+| Dec 8 2026 | this one | Step 3's owner check fixed (`noclip`, not bare `ownerid`) |
