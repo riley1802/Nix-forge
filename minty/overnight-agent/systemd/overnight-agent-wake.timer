@@ -1,0 +1,13 @@
+# Overnight agent: wakes Minty at 2 AM, even from sleep (WakeSystem only
+# works in system timers). Installed to /etc/systemd/system by install.sh.
+[Unit]
+Description=Overnight agent: wake Minty at 2 AM
+
+[Timer]
+OnCalendar=*-*-* 02:00:00
+WakeSystem=true
+Persistent=false
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target
