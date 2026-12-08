@@ -30,6 +30,33 @@ install -m 0644 "$src/systemd/qwen-serve.service" "$HOME/.config/systemd/user/qw
 systemctl --user daemon-reload
 echo "OK   $lib, $conf, user unit qwen-serve.service"
 
+echo "== approval mode"
+# Your pick: Auto (Qwen4 checks risky commands itself). It goes in your shared
+# ~/.qwen/settings.json, so terminal Qwen Code uses it too. Only
+# tools.approvalMode changes; a copy of the old file is kept as .bak.
+qs="$HOME/.qwen/settings.json"
+if [[ -r "$qs" ]]; then
+  cp -p "$qs" "$qs.bak"
+  if python3 - "$qs" <<'PY'
+import json, sys
+p = sys.argv[1]
+with open(p) as f:
+    d = json.load(f)
+d.setdefault("tools", {})["approvalMode"] = "auto"
+with open(p, "w") as f:
+    json.dump(d, f, indent=2)
+    f.write("\n")
+PY
+  then
+    echo "OK   tools.approvalMode = auto in $qs (old copy: $qs.bak)"
+  else
+    cp -p "$qs.bak" "$qs"
+    echo "MISS couldn't edit $qs (not plain JSON?); left as it was. Set \"tools\": {\"approvalMode\": \"auto\"} by hand"
+  fi
+else
+  echo "MISS no $qs; set up Qwen Code first"
+fi
+
 echo "== certificate timer (asks for your password)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT

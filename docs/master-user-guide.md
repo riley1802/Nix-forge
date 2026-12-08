@@ -750,6 +750,7 @@ Qwen Code on Minty as an always-on web page, so you can tell it what to do from 
 - **Unit:** `qwen-serve.service` (user: use `systemctl --user`); `qwen-serve-cert.timer` (system, daily certificate check)
 - **Restart:** `systemctl --user restart qwen-serve`
 - **Health:** `systemctl --user status qwen-serve --no-pager`; logs `journalctl --user -u qwen-serve -n 50`
+- **Approval mode:** Auto (set in `~/.qwen/settings.json`, shared with terminal Qwen Code)
 - **Key file:** `~/.config/qwen-serve/token` (mode 600); phone link `~/.config/qwen-serve/phone-link`
 - **Install or resend the link:** `bash minty/qwen-serve/install.sh` (Fold on home Wi-Fi; sends the link over KDE Connect)
 - **Full guide:** [guides/qwen-serve.md](guides/qwen-serve.md)

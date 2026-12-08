@@ -13,6 +13,7 @@
 | HTTPS | Tailscale's own certificate (Let's Encrypt) for `rileys-minty.taile9f484.ts.net`, copied to `/var/lib/qwen-serve-cert/` |
 | Token | `~/.config/qwen-serve/token` (mode 600, 64 hex characters). Every API call needs it |
 | Workspace | your whole home folder (your pick). Qwen Code can read and change anything in it |
+| Approval mode | **Auto** (your pick): Qwen Code's model checks each risky command itself and blocks destructive ones; other steps go ahead. Set as `tools.approvalMode` in `~/.qwen/settings.json`, so terminal Qwen Code uses it too (old file kept as `settings.json.bak`) |
 | Model | whatever `~/.qwen/settings.json` says (Qwen4 on PolyStrata by default). The PolyStrata key is read from `~/.config/polystrata/api-key` |
 | Chats | saved (chat recording on); a chat isn't dropped while the phone is away (`--session-idle-timeout-ms 0`) |
 | Units | `qwen-serve.service` (user: use `systemctl --user`), `qwen-serve-cert.timer` and `.service` (system, daily) |
@@ -52,7 +53,7 @@ qwen serve --hostname <tailscale IP> --port 4170 --workspace "$HOME" \
    ```
    Check: `ls minty/qwen-serve` shows `install.sh`. (If your clone is somewhere else, `cd` there.)
 2. **Put the Fold on home Wi-Fi.** Why: the installer sends the phone link over KDE Connect, which only works on the home network.
-3. **Run the installer.** Why: it installs the service, makes the token, gets the certificate (asks your password once, through pkexec), starts it, checks it and sends the link.
+3. **Run the installer.** Why: it installs the service, sets Auto approval mode, makes the token, gets the certificate (asks your password once, through pkexec), starts it, checks it and sends the link.
    ```sh
    bash minty/qwen-serve/install.sh
    ```
@@ -69,7 +70,7 @@ kdeconnect-cli -d <id from the line above> --share "$(cat ~/.config/qwen-serve/p
 
 ## Use it
 - **From the Fold:** tap the home-screen icon, start or reopen a chat, type what you want done. Qwen Code works in your home folder on Minty, so name the folder ("in ~/Nix-forge, …").
-- **Permission prompts:** when Qwen Code asks before a command or an edit, the question shows on the page and waits for you (no time limit). Which approval mode phone chats use isn't decided yet (see Not decided yet).
+- **Permission prompts:** in Auto mode most steps go ahead; when Qwen Code still asks, the question shows on the page and waits for you (no time limit).
 - **After a restart or a certificate renewal:** reload the page; saved chats can be opened again.
 - **On Minty itself:** the same address works in Minty's browser (it's on the tailnet too), with the same link.
 
@@ -139,10 +140,10 @@ pkexec bash -c 'systemctl disable --now qwen-serve-cert.timer; rm -f /etc/system
 Then delete `~/.local/lib/qwen-serve` and `~/.config/qwen-serve`, and the home-screen icon on the Fold. Saved chats stay in Qwen Code's own folders.
 
 ## Not decided yet
-- Which approval mode phone chats use.
 - Whether Minty should stay awake for it.
 
 ## Tested
 - **Not run on Minty** (this was written from the cloud). Checked: the flags against your `qwen serve --help` from Qwen Code 0.29.6 on Minty (Dec 8); the docs for auth, `#token=` links, origins and saved chats (v0.29.0 docs); Tailscale's Serve source for why Serve can't be used.
 - **Stub test:** `install.sh` and `qwen-serve.sh` ran with fake `pkexec`, `systemctl`, `curl`, `tailscale`, `kdeconnect-cli` and `qwen`: files and modes (token and link 600), the filled-in certificate unit, the check lines, the KDE Connect send, and the exact `qwen serve` command above. shellcheck clean.
-- **Untested until you run it:** the real certificate fetch, qwen serve on the Tailscale address, `/health` and the `401` route, how KDE Connect shows the link on the Fold, the page on the phone, renewal restarts, a reboot.
+- **Approval-mode edit:** tested on a sample settings file (only `tools.approvalMode` changes) and on a file with comments (left as it was, `MISS` line).
+- **Untested until you run it:** the real certificate fetch, qwen serve on the Tailscale address, `/health` and the `401` route, how KDE Connect shows the link on the Fold, the page on the phone, Auto mode in phone chats (Qwen Code's docs say some modes need a trusted folder), renewal restarts, a reboot.
