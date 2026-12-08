@@ -10,7 +10,8 @@ A Rust dedicated server with the Carbon mod framework, running as a native syste
 | Join | In Rust press F1, type `client.connect 100.84.132.3:28015` |
 | Anti-cheat | Off. Easy Anti-Cheat doesn't run on Linux, so your Steam starts the game without it (Step 2) |
 | Ports | 28015/UDP game, 28017/UDP query, 28016/TCP WebRCON. All on `tailscale0` only. Nothing on the LAN or the internet |
-| Units | `rust-server.service` (the game), `rust-server-update.service` (runs before each start), `rust-server-rates.path` and `rust-server-rates.service`, `rust-server-wipe-restart.timer` (wipe day, 2 PM) |
+| Units | `rust-server.service` (the game), `rust-server-update.service` (runs before each start), `rust-server-apply.service` (runs after each start), `rust-server-rates.path` and `rust-server-rates.service`, `rust-server-wipe-restart.timer` (wipe day, 2 PM) |
+| In-game commands | `/mymini`, `/fmini`, `/nomini` (minicopter); `/backpack` (144-slot backpack) |
 | Files | `/var/lib/rust-server/` (game in `server/`, about 10 GB) |
 | World save | `/var/lib/rust-server/server/server/rileys-10000x/` |
 | Mod files | `/var/lib/rust-server/server/carbon/` (`plugins/`, `configs/`, `modules/`) |
@@ -26,7 +27,7 @@ Source: `modules/gaming/rust-server.nix`. Turned on in `hosts/nixos/default.nix`
 ### The three steps at every start
 
 1. **`rust-server-update`** (oneshot, as user `rust-server`):
-   - If it last succeeded under an hour ago, it skips everything below and logs `updated under an hour ago, skipping`. So a crash restart, or the one-time rates restart, doesn't redo a full SteamCMD verify. The mark is the file `/var/lib/rust-server/updated-at`, written only when SteamCMD succeeds.
+   - If it last succeeded under an hour ago, it skips everything below and logs `updated under an hour ago, skipping`. So a crash restart, or a quick redeploy, doesn't redo a full SteamCMD verify. The mark is the file `/var/lib/rust-server/updated-at`, written only when SteamCMD succeeds.
    - SteamCMD runs `+force_install_dir /var/lib/rust-server/server +login anonymous +app_update 258550 validate +quit`. App 258550 is the Rust dedicated server. No Steam account is needed.
    - Downloads Carbon's newest production build for Linux (`Carbon.Linux.Release.tar.gz` from Carbon's GitHub releases) and unpacks it over the game. Unpacking leaves `carbon/configs`, `carbon/plugins` and `carbon/data` alone.
    - Downloads any of the three plugins that are missing from `carbon/plugins/`: CraftingController, BetterLoot, QuickSmelt (from umod.org). A plugin that is already there is not replaced, so an update upstream does not change your server by surprise.
@@ -64,7 +65,7 @@ Riley's pick: "everything 10000x, absolutely everything", smelting included.
 | Picking up (hemp, stones on the ground) | Gather Manager, `Pickup`, every entry | 10000 |
 | Quarries | Gather Manager, `Quarry`, every entry | 10000 |
 | Excavator | Gather Manager, `Excavator`, every entry | 10000 |
-| Stack sizes | Carbon module Stack Manager, `GlobalMultiplier` | 10000 (wood 1,000 becomes 10,000,000) |
+| Stack sizes | Carbon module Stack Manager, `Items` (one line per item) and `GlobalMultiplier` 1 | 500,000,000 for every item that stacks in vanilla. Anything that stacks to 1 (guns, tools, clothes, armor) stays 1. Water stays on Carbon's blacklist |
 | Crafting | CraftingController, `Default crafting rate multiplier…` | 0 = instant. Faster than instant doesn't exist |
 | Loot amounts | BetterLoot, `Loot Multiplier` | 10000 |
 | Scrap in loot | BetterLoot, `Scrap Multipler` (their spelling) | 10000 |
@@ -75,9 +76,26 @@ Riley's pick: "everything 10000x, absolutely everything", smelting included.
 
 Fuel stays vanilla per item smelted. Quick Smelt's speed setting makes the furnace tick faster, and fuel drains once per tick, so fuel goes 10000x faster per second but buys the same amount of smelting. The two fuel settings are left at 1.
 
+**Which items get 500,000,000** (Riley's pick, Dec 8 2026): the first time Stack Manager runs, it writes every item's vanilla stack size to `carbon/modules/StackManager/data.json`. `rust-server-rates` gives every item listed there above 1 its own `Items` line at 500,000,000. Until that file exists, stacks stay at the old 10000x multiplier. A stack is a 32-bit number in Rust (max about 2.1 billion), so 500,000,000 fits.
+
+### The extras (added Dec 8 2026, each one Riley's pick)
+
+| What | Plugin | Setting |
+|---|---|---|
+| `/mymini` spawns a minicopter by you; `/fmini` brings yours to you; `/nomini` removes it | Spawn Heli (SpooksAU, uMod) | Every 10 seconds, 1000 low grade fuel in the tank, decays like any minicopter (`Default cooldown (seconds)` 10, `Default fuel amount` 1000) |
+| `/backpack` opens your backpack (also a button by your belt) | Backpacks (WhiteThunder, uMod) | 144 slots (3 pages of 48), kept when you die (`backpacks.size.144`, `backpacks.keepondeath`). Not cleared on wipe (the plugin's default) |
+| More barrels and crates | none | Skipped. No plugin was found that only adds barrels, and Rust's `spawn.*` density settings are undocumented and touch ores and trees too |
+
+Every player gets the permissions through Carbon's `default` group: `spawnheli.minicopter.spawn`, `.fetch`, `.despawn`, `backpacks.use`, `backpacks.gui`, `backpacks.size.144`, `backpacks.keepondeath`.
+
 Gather and stack changes force the server's Modded tag. That doesn't matter here, because a tailnet-only server is not on the public list.
 
-**How the values get there.** Carbon and each plugin write their own config file, with 1x values, the first time they load. `rust-server-rates` then edits only keys that already exist in those files, so a renamed key upstream is skipped instead of adding junk. On the very first start, `rust-server-rates.path` notices the new files, waits for the game's `Server startup complete` line from the current run (up to 40 minutes; every plugin that loads has written its file by then), puts in 10000x and restarts the server once. A plugin that fails to load doesn't hold it up; its rate just stays vanilla. After that, every start applies them again before the game loads. It never restarts the server more than once per 30 minutes.
+**How the values get there.** Carbon and each plugin write their own config file, with default values, the first time they load. `rust-server-rates` edits only keys that already exist in those files, so a renamed key upstream is skipped instead of adding junk. Carbon reads a file only when it loads that module or plugin, so an edit counts only after a reload:
+- **Before each start:** `rust-server-rates` edits the files.
+- **After each start:** `rust-server-apply` waits for the game's `Server startup complete` line (up to 40 minutes), edits the files again, then over RCON reloads both Carbon modules (`c.loadmodule`, then `c.setmodule … 1` to switch one on if it's off), reloads the five plugins (`c.reload`), grants the plugin permissions and logs the two modules' on/off state and hook fire counts.
+- **While it runs:** `rust-server-rates.path` notices a changed file (a plugin writing its first config, say), puts the values in and reloads only what changed. It never restarts the server.
+
+Before Dec 8 2026 the server restarted itself to load new values, and the RCON reloads didn't exist because RCON was off (see Troubleshooting). Gather stayed 1x in game (5 wood a rock hit) even though its file said 10000; the reload after each start is the fix being tried.
 
 ## Use
 
@@ -85,7 +103,7 @@ Gather and stack changes force the server's Modded tag. That doesn't matter here
 
 **Do:** nothing. Comin deploys the merge and the server starts on its own.
 
-**What and why:** the first start downloads about 10 GB, generates a 3000 map, then restarts once to load the 10000x rates. Expect 20 to 40 minutes before you can join.
+**What and why:** the first start downloads about 10 GB and generates a 3000 map, then `rust-server-apply` loads the rates without a restart. Expect 20 to 40 minutes before you can join.
 
 **Check:**
 
@@ -94,10 +112,10 @@ systemctl status rust-server-update rust-server --no-pager
 ```
 
 ```sh
-journalctl -u rust-server-update -u rust-server -u rust-server-rates -f
+journalctl -u rust-server-update -u rust-server -u rust-server-apply -f
 ```
 
-Done when the log shows `rust-server-rates: restarting the server to load the new rates`, then after the restart a line with `Server startup complete`.
+Done when the log shows `Server startup complete`, then `rust-server-apply` prints a module table with `GatherManager` and `StackManager` both `True`.
 
 ### Step 2: Join
 
@@ -219,7 +237,9 @@ pkexec systemctl start rust-server-wipe-restart
 |---|---|---|
 | Can't connect | `systemctl status rust-server`; is Tailscale on for your PC? | Wait for `Server startup complete`; `tailscale status` on both ends |
 | "Wrong version" after a Thursday | Facepunch updated after the 2 PM restart, or mid-month | `pkexec systemctl start rust-server-wipe-restart` |
-| Rates are 1x | `journalctl -u rust-server-rates -n 50` | Restart once; if a line says `could not read`, the file was mid-write |
+| Rates are 1x (5 wood a rock hit) | `journalctl -u rust-server-apply -n 40` | The module table should show `GatherManager` `True` with a fire count after you hit a tree. `False`: run `pkexec rust-rcon 'c.setmodule GatherManager 1'`. A line `could not read`: the file was mid-write, restart once |
+| `rust-rcon` says `Connection refused` | `journalctl -u rust-server -b \| grep -i 'rcon'` | `RCON password is very insecure, RCON is disabled` means the game got no password. It's passed on the start line (`+rcon.password`), because Rust sets up RCON before it reads `server.cfg`. The journal drops any line with `rcon.password` in it, so the password never lands in the log |
+| `/mymini` or `/backpack` says no permission | `pkexec rust-rcon 'c.show group default'` | `pkexec systemctl restart rust-server-apply` grants them again |
 | Rust won't open, or stops at Easy Anti-Cheat | Steam, Rust, **Properties**, **Launch Options** | Paste the launch option from Step 2 |
 | Kicked on join with an anti-cheat or authentication message | `journalctl -u rust-server \| grep -i -E 'secure\|encryption\|eac'` | The server must start with `server.secure 0` and `server.encryption 0`; check the start line in `systemctl cat rust-server` |
 | A plugin says `Failed compiling` | `journalctl -u rust-server \| grep -A3 'Failed compiling'` | Facepunch removed something it uses. Look for a newer version on uMod, or add a patch like the two in `rust-server-prepare` |
@@ -249,10 +269,19 @@ On the desktop, Dec 8 2026 (Riley's log after the first deploy):
 - The RCON password step used `tr < /dev/urandom | head`, which can fail under `pipefail`. It now uses `head -c 64 /dev/urandom | base64` and keeps the first 32 letters and digits (tested 8 times). The desktop's existing password is kept.
 - The first version of `rust-server-rates` waited for all 5 files, so the two missing plugin files stalled it for its full 40 minutes. It now waits for `Server startup complete` instead.
 
+- RCON was off on the desktop: the log said `RCON password is very insecure, RCON is disabled`, and `rust-rcon` got `Connection refused`. The password was in `server.cfg`, which Rust reads after it sets up RCON. It's now on the start line and `server.cfg` is no longer written.
+- Gather stayed 1x in game with `"Enabled": true` and every `"*"` at 10000 in its file (Riley's checks, Dec 8). Carbon's source (Dec 3 2026) shows it reads module files only at load, and its Gather Manager code multiplies correctly, so the cause wasn't found from the source.
+
+Checked in the cloud for the Dec 8 extras PR:
+- `rust-server-rates` builds (shellcheck passes). Run on sample files: before-start mode set gather to 10000, the minicopter to 10 s and 1000 fuel, and kept stacks at 10000x while `data.json` was missing; after-start mode granted the 7 permissions, reloaded both modules and the 5 plugins and printed the module lines; with a `data.json` of wood 1000, AK 1, hazmat 1, rifle ammo 128 and water 1000, live mode set wood, scrap and rifle ammo to 500,000,000, left the AK and hazmat out, skipped water (blacklisted) and reloaded only Stack Manager; a second live run changed and reloaded nothing; with the server stopped it only edited the files; with RCON failing it logged each failed command and still exited 0.
+- The Spawn Heli (3.2.2), Backpacks (3.17.10) and BetterLoot files on uMod were fetched and are plugin source. The setting keys and permission names come from Spawn Heli 3.1.1 (GitHub) and Backpacks 3.17.10 source.
+- The start line now ends with `+rcon.password "$(cat /var/lib/rust-server/rcon-password)"`; the unit has `LogFilterPatterns=~rcon\.password` (systemd 260 on NixOS 26.05).
+
 Not yet run on the desktop:
+- Whether the reload after each start fixes gather, and the 500,000,000 stacks, `/mymini` and `/backpack` in game.
+- Whether `LogFilterPatterns` also drops the game's own stdout lines (it should: journald filters every message from the unit). Check with `journalctl -u rust-server -b | grep -c rcon.password`, which should print 0.
 - Easy Anti-Cheat off: `server.secure 0`, `server.encryption 0`, `server.eac 0` added to the start line (Dec 8). Not yet seen on the desktop: whether a client started with the launch option can join, and whether `server.eac` is still a real convar (hosting guides set it; a uMod post says it was removed).
 - Joining the server, and the 10000x values in game.
 - Quick Smelt at 10000x speed (no cap in its code, but untested this high), and why CraftingController and QuickSmelt wrote no config.
-- `rust-rcon` against a running server.
 - The wipe-day timer was checked with `systemd-analyze calendar` (next: Thu Jan 7 2027, 2 PM CST), not run.
-- Stack sizes at 10000x: a stack is a 32-bit number in Rust, so any item whose normal stack is over 214,748 would overflow. No common item is that high, but this was not checked item by item.
+- The password is on the game's command line, so any local account can see it with `ps`. The desktop has one user, and RCON is open on the tailnet only.

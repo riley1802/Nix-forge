@@ -4,10 +4,16 @@
 # - Runs as a native systemd service, not a container.
 # - Rates: "everything 10000x, absolutely everything", smelting included.
 #   Gather, pickup, quarry and excavator 10000x (Carbon's Gather Manager),
-#   stacks 10000x (Carbon's Stack Manager), crafting instant
+#   crafting instant
 #   (CraftingController, 0 = instant), loot and scrap 10000x with the
 #   blueprint weight at its maximum, 1.0 (BetterLoot), smelting speed and
 #   output 10000x (Quick Smelt). Fuel use per smelted item stays vanilla.
+# - Added Dec 8 2026 while he played, each one his pick:
+#   - Stacks: 500,000,000 for every item that stacks in vanilla; guns,
+#     tools, clothes and armor (stack 1) stay 1 (Carbon's Stack Manager).
+#   - /mymini (Spawn Heli): a minicopter every 10 seconds, 1000 fuel in it.
+#   - /backpack (Backpacks): 144 slots, kept when you die.
+#   - Barrel and crate spawns: left at vanilla (no verified way found).
 # - Map: procedural, size 3000, random seed (a new one each forced wipe).
 # - 10 player slots.
 # - Wipes: Facepunch's monthly forced wipe only. No extra wipe timer.
@@ -39,10 +45,11 @@
 #   (mode 644 in the Dec 3 2026 build), and every update unpacks it again.
 # - A start that keeps failing stops after 5 tries in 15 minutes and the
 #   unit shows as failed, instead of looping.
-# - rust-server-rates: puts the 10000x values into the config files that
-#   Carbon and the plugins write on their first start, and restarts the
-#   server once when it changed something. A path unit starts it whenever a
-#   new config file appears.
+# - rust-server-rates: puts the values into the config files that Carbon
+#   and the plugins write themselves. Before each start it edits the files;
+#   rust-server-apply (after each start) reloads Carbon's two modules and
+#   the plugins over RCON and grants the plugin permissions; a path unit
+#   reloads whatever changes while the game runs. No restarts.
 #
 # Facepunch: 12 GB RAM and 15 GB disk recommended
 # (https://wiki.facepunch.com/rust/Creating-a-server).
@@ -60,6 +67,20 @@ let
   game = "${dir}/server";
   identity = "rileys-10000x";
   rate = 10000;
+  stack = 500000000; # stack size for every item that stacks in vanilla
+
+  # Plugin permissions for every player (Carbon's "default" group).
+  grants = [
+    # /mymini, /fmini (bring it to you), /nomini (remove it)
+    "spawnheli.minicopter.spawn"
+    "spawnheli.minicopter.fetch"
+    "spawnheli.minicopter.despawn"
+    # /backpack: 144 slots (3 pages of 48), kept when you die
+    "backpacks.use"
+    "backpacks.gui"
+    "backpacks.size.144"
+    "backpacks.keepondeath"
+  ];
 
   gamePort = 28015; # UDP, players
   rconPort = 28016; # TCP, WebRCON
@@ -70,6 +91,8 @@ let
     "CraftingController"
     "BetterLoot"
     "QuickSmelt"
+    "SpawnHeli" # /mymini (SpooksAU, uMod)
+    "Backpacks" # /backpack (WhiteThunder, uMod)
   ];
 
   update = pkgs.writeShellApplication {
@@ -85,7 +108,7 @@ let
       cd ${dir}
       mkdir -p ${game}
 
-      # Updated under an hour ago: a crash restart or a rates restart, not a
+      # Updated under an hour ago: a crash restart or a quick redeploy, not a
       # new day. Skip the SteamCMD verify, the Carbon download and plugins.
       if [ -n "$(find ${dir}/updated-at -mmin -60 2>/dev/null)" ]; then
         echo "rust-server-update: updated under an hour ago, skipping"
@@ -189,9 +212,11 @@ let
         (umask 077; printf '%s' "''${pw:0:32}" > rcon-password)
       fi
 
-      # Rust reads server/<identity>/cfg/server.cfg at start.
-      mkdir -p ${game}/server/${identity}/cfg
-      (umask 077; echo "rcon.password \"$(cat rcon-password)\"" > ${game}/server/${identity}/cfg/server.cfg)
+      # It goes on the command line (see start): Rust sets up RCON before it
+      # runs server.cfg, so a password there came too late and RCON stayed
+      # off ("RCON password is very insecure, RCON is disabled", desktop log
+      # Dec 8 2026). Clear the old copy so there's one place it lives.
+      rm -f ${game}/server/${identity}/cfg/server.cfg
     '';
   };
 
@@ -211,6 +236,7 @@ let
       +server.queryport ${toString queryPort} \
       +rcon.port ${toString rconPort} \
       +rcon.web 1 \
+      +rcon.password "$(cat ${dir}/rcon-password)" \
       +server.secure 0 \
       +server.encryption 0 \
       +server.eac 0
@@ -218,7 +244,14 @@ let
 
   # Edits only keys that already exist in files Carbon and the plugins wrote
   # themselves, so a renamed key is left alone (and logged) instead of
-  # adding junk. Prints CHANGED when it rewrote anything.
+  # adding junk. Three ways to run it:
+  # - no argument (before each start, as the game user): edit the files.
+  # - `live` (path unit, when a file changes while the game runs): edit the
+  #   files, then reload over RCON only what changed. No restart.
+  # - `start` (after each start): wait for the game, edit the files, reload
+  #   both Carbon modules, grant the plugin permissions, log module status.
+  # Carbon reads a module's config only when it loads it, and a plugin's
+  # only when it loads, so a reload is what makes a changed file count.
   rates = pkgs.writeShellApplication {
     name = "rust-server-rates";
     # The jq filters are single-quoted on purpose: jq, not bash, reads $k.
@@ -229,50 +262,82 @@ let
       findutils
       gnugrep
       systemd
+      rcon
     ];
     text = ''
-      if [ "''${1:-}" = restart ]; then
+      mode=''${1:-files}
+      started() { # the game logged "Server startup complete" in this run
+        local since
+        since=$(systemctl show -p ActiveEnterTimestamp --value rust-server.service)
+        [ -n "$since" ] && journalctl -u rust-server.service --since "$since" \
+          --no-pager -q -o cat | grep -q 'Server startup complete'
+      }
+      if [ "$mode" != files ] && ! systemctl -q is-active rust-server.service; then
+        mode=files # nothing to reload; the next start reads the files
+      fi
+      if [ "$mode" = live ] && ! started; then
+        mode=files # still starting; the after-start run reloads everything
+      fi
+      if [ "$mode" = start ]; then
         # Carbon and every plugin that loads have written their config files
-        # by the time the game logs "Server startup complete". Wait for that
-        # line from the current run (up to 40 minutes), so one restart covers
-        # everything and a plugin that failed to load cannot stall it.
+        # by then. Wait for it (up to 40 minutes).
         for _ in $(seq 240); do
-          since=$(systemctl show -p ActiveEnterTimestamp --value rust-server.service)
-          if [ -n "$since" ] && journalctl -u rust-server.service --since "$since" \
-            --no-pager -q -o cat | grep -q 'Server startup complete'; then
-            break
-          fi
+          if started; then break; fi
           sleep 10
         done
         sleep 30 # let the last file finish writing
       fi
-      changed=0
-      edit() { # $1 = file, $2 = jq filter (must only touch keys that exist)
-        local f=$1 tmp
+      rcon() { # a failed RCON call is logged, never fatal
+        rust-rcon "$1" || echo "rust-server-rates: RCON command failed: $1"
+      }
+
+      changed=() # names to reload: Carbon modules or plugins
+      edit() { # $1 = module or plugin name, $2 = file, $3 = jq filter, then jq args
+        local name=$1 f=$2 filter=$3 tmp
+        shift 3
         tmp=$(mktemp)
-        if ! jq "$2" "$f" > "$tmp" 2>/dev/null; then
+        if ! jq "$@" "$filter" "$f" > "$tmp" 2>/dev/null; then
           echo "rust-server-rates: could not read $f yet"; rm -f "$tmp"; return
         fi
         if [ "$(jq -S . "$f")" != "$(jq -S . "$tmp")" ]; then
           cat "$tmp" > "$f"   # keeps the file's owner
-          echo "rust-server-rates: set ${toString rate}x in $f"
-          changed=1
+          echo "rust-server-rates: updated $f"
+          changed+=("$name")
         fi
         rm -f "$tmp"
       }
       mods=${game}/carbon/modules
       confs=${game}/carbon/configs
 
-      # Carbon's own module files (seen on the desktop, Dec 8 2026): both
-      # start with "Enabled": false and every value at 1.0.
+      # Stacks (Riley's pick, Dec 8 2026): 500,000,000 for every item that
+      # stacks in vanilla Rust; anything that stacks to 1 (guns, tools,
+      # clothes, armor) stays 1. Carbon's Stack Manager records each item's
+      # vanilla stack size in data.json the first time it runs; that list
+      # decides which items get the big stack. Until it exists, the old
+      # 10000x multiplier stays. Water stays on Carbon's own blacklist.
       f=$mods/StackManager/config.json
-      [ -f "$f" ] && edit "$f" '
-        (if has("Enabled") then .Enabled = true else . end)
-        | (if (.Config? | type) == "object" and (.Config | has("GlobalMultiplier"))
-           then .Config.GlobalMultiplier = ${toString rate} else . end)'
+      d=$mods/StackManager/data.json
+      if [ -f "$f" ] && [ -s "$d" ] \
+        && items=$(jq -c --argjson n ${toString stack} \
+             '[(.Items // {}) | to_entries[] | select(.value > 1) | .value = $n] | from_entries' "$d") \
+        && [ "$items" != "{}" ]; then
+        edit StackManager "$f" '
+          (if has("Enabled") then .Enabled = true else . end)
+          | if (.Config? | type) == "object" then
+              .Config as $c
+              | .Config.GlobalMultiplier = 1
+              | .Config.Items = ($items | with_entries(
+                  select(.key as $k | ($c.Blacklist // []) | index($k) | not)))
+            else . end' --argjson items "$items"
+      elif [ -f "$f" ]; then
+        edit StackManager "$f" '
+          (if has("Enabled") then .Enabled = true else . end)
+          | (if (.Config? | type) == "object" and (.Config | has("GlobalMultiplier"))
+             then .Config.GlobalMultiplier = ${toString rate} else . end)'
+      fi
 
       f=$mods/GatherManager/config.json
-      [ -f "$f" ] && edit "$f" '
+      [ -f "$f" ] && edit GatherManager "$f" '
         (if has("Enabled") then .Enabled = true else . end)
         | if (.Config? | type) == "object" then
             # Every entry, not only "*": Carbon ships per-item lines (seeds,
@@ -283,12 +348,12 @@ let
           else . end'
 
       f=$confs/CraftingController.json
-      [ -f "$f" ] && edit "$f" '
+      [ -f "$f" ] && edit CraftingController "$f" '
         with_entries(if (.key | startswith("Default crafting rate multiplier"))
                      then .value = 0 else . end)'
 
       f=$confs/BetterLoot.json
-      [ -f "$f" ] && edit "$f" '
+      [ -f "$f" ] && edit BetterLoot "$f" '
         (if (."Loot Configuration"? | type) == "object" then
            ."Loot Configuration" |= with_entries(
              if .key == "Loot Multiplier" or .key == "Scrap Multipler"
@@ -300,24 +365,51 @@ let
            else . end)'
 
       f=$confs/QuickSmelt.json
-      [ -f "$f" ] && edit "$f" '
+      [ -f "$f" ] && edit QuickSmelt "$f" '
         (if has("Use Permission") then ."Use Permission" = false else . end)
         | (if (."Speed Multipliers"? | type) == "object"
            then ."Speed Multipliers".global = ${toString rate} else . end)
         | (if (."Output Multipliers"?.global? | type) == "object"
            then ."Output Multipliers".global.global = ${toString rate} else . end)'
 
-      if [ "$changed" = 1 ] && [ "''${1:-}" = restart ]; then
-        # At most one automatic restart per 30 minutes, so a value the game
-        # keeps rewriting cannot cause a restart loop.
-        stamp=${dir}/rates-restarted
-        if [ ! -e "$stamp" ] || [ -n "$(find "$stamp" -mmin +30)" ]; then
-          touch "$stamp"
-          echo "rust-server-rates: restarting the server to load the new rates"
-          systemctl restart --no-block rust-server.service
-        else
-          echo "rust-server-rates: changed again within 30 minutes, not restarting"
-        fi
+      # /mymini (Riley's pick, Dec 8 2026): a new minicopter every 10
+      # seconds with 1000 low grade fuel in it; it decays like any other.
+      f=$confs/SpawnHeli.json
+      [ -f "$f" ] && edit SpawnHeli "$f" '
+        if (.Minicopter? | type) == "object" then
+          (if (.Minicopter."Spawn cooldowns"? | type) == "object"
+           then .Minicopter."Spawn cooldowns"."Default cooldown (seconds)" = 10 else . end)
+          | (if (.Minicopter.Fuel? | type) == "object"
+             then .Minicopter.Fuel."Default fuel amount" = 1000 else . end)
+        else . end'
+
+      [ "$mode" = files ] && exit 0
+
+      if [ "$mode" = start ]; then
+        # Everything, so a value written while the game was starting counts.
+        changed+=(GatherManager StackManager ${lib.concatStringsSep " " plugins})
+        # Every player is in Carbon's "default" group. Granting again is
+        # harmless ("Already has that permission").
+        for perm in ${lib.escapeShellArgs grants}; do
+          rcon "c.grant group default $perm"
+        done
+      fi
+      # Each name once, in a stable order.
+      mapfile -t todo < <(printf '%s\n' "''${changed[@]}" | sort -u)
+      for name in "''${todo[@]}"; do
+        [ -n "$name" ] || continue
+        case $name in
+          GatherManager|StackManager)
+            # Re-read the file, then switch it on if it is off.
+            rcon "c.loadmodule $name"
+            rcon "c.setmodule $name 1"
+            ;;
+          *) rcon "c.reload $name" ;;
+        esac
+      done
+      if [ "$mode" = start ]; then
+        # On/off state and hook fire counts, for the journal.
+        { rust-rcon 'c.modules' || true; } | grep -E 'name|GatherManager|StackManager' || true
       fi
     '';
   };
@@ -427,6 +519,10 @@ in
             TimeoutStartSec = "2h"; # covers the update unit on a first install
             # Rust saves the world when it gets SIGINT, like Ctrl+C at the console.
             KillSignal = "SIGINT";
+            # The game prints its command line and each +convar at start,
+            # which would put the RCON password in the journal. journald
+            # drops any line of this unit that names it.
+            LogFilterPatterns = "~rcon\\.password";
             TimeoutStopSec = "3min";
           };
         };
@@ -446,11 +542,28 @@ in
 
         # First start: Carbon and the plugins write their config files with 1x
         # values. This puts 10000x into them and restarts the server once.
+        # A config file changed while the game runs (a plugin wrote its
+        # first config, or Carbon saved a module): put the values in and
+        # reload what changed over RCON. Never restarts the server.
         rust-server-rates = {
-          description = "Rust server: apply the 10000x rates to new config files";
+          description = "Rust server: apply the rates to changed config files";
           serviceConfig = {
             Type = "oneshot";
-            ExecStart = "${lib.getExe rates} restart";
+            ExecStart = "${lib.getExe rates} live";
+            TimeoutStartSec = "10min";
+          };
+        };
+
+        # After every start: wait for "Server startup complete", reload both
+        # Carbon modules from their files, grant the plugin permissions and
+        # log each module's on/off state and hook fire count.
+        rust-server-apply = {
+          description = "Rust server: reload modules and grant permissions after start";
+          wantedBy = [ "rust-server.service" ];
+          after = [ "rust-server.service" ];
+          serviceConfig = {
+            Type = "oneshot";
+            ExecStart = "${lib.getExe rates} start";
             TimeoutStartSec = "45min";
           };
         };
