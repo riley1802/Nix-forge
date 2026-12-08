@@ -255,12 +255,12 @@ Turn it off as above. tailscaled's state stays on disk, so turning it back on re
 
 Minty (`rileys-minty`, user `riley`) runs Tailscale 1.104.7 from the Tailscale apt package. Tailnet IP `100.117.150.108`, name `rileys-minty.taile9f484.ts.net`. Unit `tailscaled.service` (system), settings `/etc/default/tailscaled`, state `/var/lib/tailscale/tailscaled.state`.
 
-Serve routes on Minty (tailnet only, Funnel off):
+Serve routes on Minty:
 
 | Address | Goes to | Notes |
 |---|---|---|
-| `https://rileys-minty.taile9f484.ts.net:8090` | `127.0.0.1:8090` | [PolyStrata](polystrata.md) |
-| `https://rileys-minty.taile9f484.ts.net` (443) | `127.0.0.1:7860` | Stale: nothing listens on 7860 |
+| `https://rileys-minty.taile9f484.ts.net:8090` | `127.0.0.1:8090` | [PolyStrata](polystrata.md), tailnet only |
+| `https://rileys-minty.taile9f484.ts.net` (443) | `127.0.0.1:8096` | **Funnel (public):** the [Qwen connector](qwen-mcp.md) for Claude, behind a GitHub sign-in. Its installer replaced the stale route to `127.0.0.1:7860` (nothing listened there) |
 
 Not through Serve: [qwen serve](qwen-serve.md) listens on Minty's Tailscale address itself at `https://rileys-minty.taile9f484.ts.net:4170`, with a certificate from `tailscale cert`, because qwen serve refuses proxied requests on loopback.
 
@@ -278,13 +278,13 @@ tailscale serve status
 systemctl status tailscaled --no-pager
 ```
 
-To drop the stale 443 route (changes Minty; not run):
+To take the connector off the internet (it keeps running on loopback):
 
 ```sh
-sudo tailscale serve --https=443 off
+pkexec tailscale funnel --https=443 off
 ```
 
-Check: `tailscale serve status` no longer lists the 7860 line.
+Check: `tailscale funnel status` no longer lists port 443.
 
 ## Raspberry Pi
 

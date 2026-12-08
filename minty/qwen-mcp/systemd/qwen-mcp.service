@@ -2,7 +2,7 @@
 # ~/.config/systemd/user by install.sh.
 #   systemctl --user status qwen-mcp
 [Unit]
-Description=Qwen on Minty for Claude's connector (MCP, 127.0.0.1:8096, public through Funnel :8443)
+Description=Qwen on Minty for Claude's connector (MCP, 127.0.0.1:8096, public through Funnel :443)
 
 [Service]
 ExecStart=%h/.local/lib/qwen-mcp/qwen-mcp.sh

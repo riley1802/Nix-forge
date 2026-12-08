@@ -1,7 +1,7 @@
 """Qwen on Minty as an MCP server, for Claude's custom connector.
 
 Claude (claude.ai and Claude Duet) reaches it over Tailscale Funnel at
-https://rileys-minty.taile9f484.ts.net:8443/mcp. Every call needs a sign-in
+https://rileys-minty.taile9f484.ts.net/mcp. Every call needs a sign-in
 with GitHub, and only the GitHub account ids in QWEN_MCP_ALLOWED_GITHUB_IDS
 get past it (everyone else gets 401 on every call).
 
@@ -33,7 +33,7 @@ HOME = Path.home()
 CONF = Path(os.environ.get("QWEN_MCP_CONF", HOME / ".config/qwen-mcp"))
 
 PUBLIC_URL = os.environ.get(
-    "QWEN_MCP_PUBLIC_URL", "https://rileys-minty.taile9f484.ts.net:8443"
+    "QWEN_MCP_PUBLIC_URL", "https://rileys-minty.taile9f484.ts.net"
 ).rstrip("/")
 LISTEN_PORT = int(os.environ.get("QWEN_MCP_PORT", "8096"))
 POLYSTRATA_URL = os.environ.get("QWEN_MCP_POLYSTRATA_URL", "http://127.0.0.1:8090").rstrip("/")

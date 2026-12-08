@@ -759,7 +759,7 @@ PolyStrata is the one local model server on Minty: Qwen4 (coding), Qwen3.6 (pros
 ### Qwen connector for Claude (qwen-mcp)
 Lets Claude, cloud threads included, ask Qwen4 and Qwen3.6 on Minty or have read-only Qwen Code look through a folder, without a Claude Code session. Public through Tailscale Funnel, behind a GitHub sign-in that only lets your account in.
 
-- **Where:** Minty; https://rileys-minty.taile9f484.ts.net:8443/mcp (public, GitHub sign-in); the program listens on `127.0.0.1:8096`
+- **Where:** Minty; https://rileys-minty.taile9f484.ts.net/mcp (public, GitHub sign-in); the program listens on `127.0.0.1:8096`
 - **Unit:** `qwen-mcp.service` (user: use `systemctl --user`)
 - **Restart:** `systemctl --user restart qwen-mcp`
 - **Health:** `systemctl --user status qwen-mcp --no-pager`; a POST to the URL without sign-in gives `401`

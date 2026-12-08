@@ -32,9 +32,22 @@ set -a
 # shellcheck disable=SC1091
 . "$conf/qwen-mcp.env"
 set +a
+# claude.ai only connects to port 443 (Anthropic, claude-ai-mcp issue 1155),
+# so an address from the first install (:8443) moves to 443.
+if grep -q '^QWEN_MCP_PUBLIC_URL=.*:8443$' "$conf/qwen-mcp.env"; then
+  sed -i 's|^\(QWEN_MCP_PUBLIC_URL=.*\):8443$|\1|' "$conf/qwen-mcp.env"
+  echo "OK   address moved from port 8443 to 443 in $conf/qwen-mcp.env (Claude only connects to 443)"
+  set -a
+  # shellcheck disable=SC1091
+  . "$conf/qwen-mcp.env"
+  set +a
+fi
 port="${QWEN_MCP_PORT:-8096}"
-public="${QWEN_MCP_PUBLIC_URL:-https://rileys-minty.taile9f484.ts.net:8443}"
-fport="${public##*:}"
+public="${QWEN_MCP_PUBLIC_URL:-https://rileys-minty.taile9f484.ts.net}"
+public="${public%/}"
+hostport="${public#https://}"
+hostport="${hostport%%/*}"
+if [[ "$hostport" == *:* ]]; then fport="${hostport##*:}"; else fport=443; fi
 if [[ ! -s "$conf/jwt-signing-key" ]]; then
   (umask 077 && head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' >"$conf/jwt-signing-key")
   echo "OK   new sign-in signing key in $conf/jwt-signing-key"
@@ -89,28 +102,51 @@ else
 fi
 
 echo "== Funnel (asks for your password)"
-# Only this one port goes public. Refuse if something else already uses it.
+# Only this one port goes public. Refuse if something else uses it; the one
+# exception is the old 443 route to 127.0.0.1:7860, which nothing answers.
 status="$(tailscale serve status --json 2>/dev/null || echo '{}')"
-if python3 - "$status" "$fport" "$port" <<'PY'
+listen7860="$(ss -ltnH 'sport = :7860' 2>/dev/null | head -1)"
+plan="$(python3 - "$status" "$fport" "$port" "$listen7860" <<'PY'
 import json, sys
-st, fport, port = json.loads(sys.argv[1] or "{}"), sys.argv[2], sys.argv[3]
+st, fport, port, listen7860 = json.loads(sys.argv[1] or "{}"), sys.argv[2], sys.argv[3], sys.argv[4]
+ours = ("http://127.0.0.1:" + port, "http://localhost:" + port)
+state = "free"
 for hp, web in (st.get("Web") or {}).items():
-    if hp.endswith(":" + fport):
-        for h in (web.get("Handlers") or {}).values():
-            if h.get("Proxy", "").rstrip("/") not in ("http://127.0.0.1:" + port, "http://localhost:" + port):
-                print(f"port {fport} already serves {h.get('Proxy') or h}")
-                sys.exit(1)
+    p = hp.rsplit(":", 1)[-1]
+    for h in (web.get("Handlers") or {}).values():
+        target = h.get("Proxy", "").rstrip("/")
+        if target in ours and p != fport:
+            print("OLD " + p)  # an earlier Funnel port for the connector
+        elif p == fport and target not in ours:
+            if target == "http://127.0.0.1:7860" and not listen7860 and state == "free":
+                state = "stale"
+            else:
+                state = "taken " + (target or json.dumps(h))
+print("STATE " + state)
 PY
-then
+)"
+state="$(sed -n 's/^STATE //p' <<<"$plan")"
+old_ports="$(sed -n 's/^OLD //p' <<<"$plan" | tr '\n' ' ')"
+if [[ "$state" == taken* ]]; then
+  note "port $fport already serves ${state#taken }; nothing changed"
+else
+  cmds=""
+  for p in $old_ports; do
+    cmds+="tailscale funnel --https=$p off; "
+    echo "OK   turning off the connector's old Funnel port $p"
+  done
+  if [[ "$state" == stale ]]; then
+    cmds+="tailscale serve --https=$fport off; "
+    echo "OK   removing the old port $fport route to 127.0.0.1:7860 (nothing answers there)"
+  fi
+  cmds+="tailscale funnel --bg --https=$fport http://127.0.0.1:$port"
   # If Funnel isn't allowed for Minty yet, Tailscale prints a link here: open
   # it and allow Funnel, and this goes on by itself (2 minutes at most).
-  if timeout 120 pkexec tailscale funnel --bg --https="$fport" "http://127.0.0.1:$port"; then
+  if timeout 120 pkexec sh -c "$cmds"; then
     echo "OK   Funnel on $public"
   else
     note "Funnel isn't on. If a link was printed above, open it, allow Funnel for Minty, then run install.sh again"
   fi
-else
-  note "port $fport is taken; change QWEN_MCP_PUBLIC_URL's port to 443 or 10000 in $conf/qwen-mcp.env"
 fi
 tailscale funnel status 2>/dev/null | sed -n '1,8p' || true
 
