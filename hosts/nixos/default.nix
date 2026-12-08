@@ -20,6 +20,7 @@
   my.dev.shell.enable = true;
   my.dev.claude-remote.enable = true; # Always-on Claude Code Remote Control in ~/duet-work, so Claude chats can work on this machine
   my.dev.android-testing.enable = true; # Android app testing: SDK, emulator, Studio, Maestro + mobile-mcp for Claude Code, Cursor and agy
+  my.dev.qwen-code.enable = true; # Qwen Code on Qwen3.6 (PolyStrata on Minty), also drives the Android tests
   my.gaming.steam.enable = true;
   my.services.homelab-ask-bot.enable = true;
   my.services.nixctl-bridge.enable = true;
