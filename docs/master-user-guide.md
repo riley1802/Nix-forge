@@ -556,6 +556,16 @@ Sonarr runs the TV library: it tracks the shows Riley wants, asks Prowlarr for t
 - **Key file:** `secrets/llama-api-key.age` -> `/run/agenix/llama-api-key` (mode 0440, group `users`)
 - **Full guide:** [guides/spark.md](guides/spark.md)
 
+### Rust game server
+A Rust dedicated server with Carbon: everything 10000x, instant crafting, 3000 map, 10 slots, tailnet only.
+
+- **Where:** NixOS desktop (`nixos`); join in Rust with F1 then `client.connect 100.84.132.3:28015` (tailnet only)
+- **Unit:** `rust-server.service` (the game), `rust-server-update.service` (SteamCMD, Carbon and plugins, before each start), `rust-server-rates.path` (puts 10000x into new config files)
+- **Restart:** `pkexec systemctl restart rust-server` (also installs Rust and Carbon updates)
+- **Health:** `systemctl status rust-server --no-pager` and `journalctl -u rust-server -n 50 --no-pager`
+- **Key file:** `/var/lib/rust-server/rcon-password` (made on first start, never in the repo)
+- **Full guide:** [guides/rust-server.md](guides/rust-server.md)
+
 ### Steam
 Steam is installed from Nix.
 

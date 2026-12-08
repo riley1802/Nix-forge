@@ -106,13 +106,14 @@ Every service on any of Riley's devices (this desktop, Minty, the Pi) that is re
 - homelab-ask-bot is a Discord DM bridge to the n8n ask-homelab webhook on loopback. Secrets are in `~/.config/homelab-ask-bot/`, not git.
 - status-pages listens on loopback: node exporter `127.0.0.1:9100/metrics` and journal gateway `127.0.0.1:19531` for n8n workflows. Since Dec 7, 2026 Tailscale Serve publishes both, and Prometheus 9090 and Loki 3100, on the tailnet with no sign-in, for Homepage cards (Riley's pick). Keep the sockets on loopback.
 - RustDesk direct access is tailnet TCP 21118 only (`apps/rustdesk`).
+- The Rust game server (`gaming/rust-server`, unit `rust-server`) came back on Riley's ask (Dec 8, 2026), rebuilt from scratch: Carbon, native service, everything 10000x, 3000 map, 10 slots, monthly forced wipe only, tailnet only (28015/UDP, 28017/UDP, RCON 28016/TCP on `tailscale0`). SteamCMD, Carbon and the uMod plugins update on every start. Rates are written into the configs Carbon and the plugins make themselves (`rust-server-rates`). The RCON password is `/var/lib/rust-server/rcon-password`; never print it. Guide: `docs/guides/rust-server.md`.
 - Steam is `gaming/steam`. Games and Wallpaper Engine stay in `/games/steam-library` on the root disk; `~/.local/share/Steam/steamapps` points there. Do not put the library in the Nix store or on the NTFS drive at `/mnt/game-drive`. Remote Play ports stay closed.
 - lidarr-drive is enabled. The 3:00 AM copy timer is installed and uses
   `~/.config/rclone/rclone.conf` (destination `gdrive:Lidarr`); it does not
   use an age secret.
 ## Removed on purpose
 
-Do not bring these back unless Riley asks in this chat: GitLab, the Rust game server, Hermes, Ghostty, Goose, the Tauri Homeport app, Netdata, World Monitor, the Raspberry Pi host, and the Pi OS / USB-bootstrap scripts. Building an aarch64 Pi image on this desktop runs under qemu and pegs every core for hours. The Pi GNOME session also boot-looped on a Pi 4.
+Do not bring these back unless Riley asks in this chat: GitLab, Hermes, Ghostty, Goose, the Tauri Homeport app, Netdata, World Monitor, the Raspberry Pi host, and the Pi OS / USB-bootstrap scripts. Building an aarch64 Pi image on this desktop runs under qemu and pegs every core for hours. The Pi GNOME session also boot-looped on a Pi 4.
 
 Also removed, with their modules: Obsidian, Vault Pi (`apps/pi-vault`), Crawl4AI, Breeze TTS, the research data platform, EmbeddingGemma, Homarr, Homelable, Kokoro, the old llama.cpp servers (ports 8081, 8082, 8084, 8085, 8087, and 8088), Open Terminal, SearXNG, and Open WebUI. Spark on 8083 (`services/spark`) is the current llama.cpp server and replaced the old stack. Retired Serve ports are turned off by `modules/network/tailscale.nix`. Old files under `/var/lib` were left on disk. Their secret files were deleted from `secrets/` on 2026-12-04 (still in git history). `llama-api-key` stays wired to `services/spark`.
 
