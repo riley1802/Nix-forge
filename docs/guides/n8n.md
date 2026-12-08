@@ -141,4 +141,6 @@ All settings are the `environment` block in `modules/services/n8n.nix` (n8n's en
 4. To wipe it for good, delete n8n's folder under `/var/lib/private` by hand (root only). That loses every workflow and credential. The nightly copies in [n8n workflow export](n8n-export.md) keep the workflows (not the credentials) unless you delete those too.
 
 ## Tested
-Not test-run. Riley asked on Dec 6, 2026 to skip running each command, so the commands above come from the config and haven't been run on the desktop yet. The read-only ones (status, logs, health checks) are safe to try first.
+The Nod hookup (step 6 above) was tested on Dec 8, 2026: Nod listed all 6 workflows and added two nodes to the `test` workflow as a draft, unpublished and not run, checked in n8n. Details are in [Nod](nod.md), Tested.
+
+Otherwise not test-run. Riley asked on Dec 6, 2026 to skip running each command, so the commands above come from the config and haven't been run on the desktop yet. The read-only ones (status, logs, health checks) are safe to try first.

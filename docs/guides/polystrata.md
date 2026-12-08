@@ -33,7 +33,7 @@ PolyStrata is the one local model server on Minty. It serves Qwen4 (coding), Qwe
   | Base name | Extra names (context) |
   |---|---|
   | `qwen3.6-35b-a3b-ud-q3_k_m` | `-32k` (32,768), `-64k` (65,536), `-128k` (131,072, same as the base name) |
-  | `qwen4-35b-a3b-ista-iq3xxs-q8t` | `-64k` (65,536), `-128k` (131,072), `-256k` (262,144, same as the base name) |
+  | `qwen4-35b-a3b-ista-iq3xxs-q8t` | `-64k` (65,536), `-128k` (131,072), `-256k` (262,144, same as the base name), `-512k` (524,288, since Dec 8), `-1m` (1,048,576, since Dec 8) |
   | `flint-40b-a2.5b-ud-q3_k_xl` | `-64k` (65,536), `-128k` (131,072) |
 
   Example: `qwen4-35b-a3b-ista-iq3xxs-q8t-64k`. The Qwen3.6 ones read pictures too. Each counts as its own model, so going from one size to another reloads the model (same wait as a swap). See [Context-size names](#context-size-names) below.
@@ -177,8 +177,19 @@ PolyStrata has no per-name context setting (`aliases` only adds names), so each 
      systemctl --user restart polystrata
      ```
   4. Task: add it to opencode (see [opencode](opencode.md)).
+- **Qwen4 at 512K and 1M (added Dec 8, 2026):** `strata-qwen4-ista-iq3xxs-q8t-512k.json` and `strata-qwen4-ista-iq3xxs-q8t-1m.json`, made the same way (only the three fields changed from the 256K file; no YaRN or other setting added). They are not in opencode or Qwen Code. The overnight build agent is meant to use `-512k`. Measured on Minty, Dec 8:
+
+  | Size | Test | Result |
+  |---|---|---|
+  | 512K | ~480K-token prompt (479,896) with a code hidden in the middle | Found the code; reading the prompt took 2,003 s (about 33 min, about 240 tokens/s) |
+  | 512K | 300-word answer | 57.7 tokens/s |
+  | 512K | Peak memory | GPU 7,723 MiB, RAM 28,109 of 31,269 MiB, swap full (2,047 MiB) |
+  | 1M | Load + ~8K-token prompt (7,696) | Loads (`/v1/status` shows 1,048,576); read 904 tokens/s, wrote 64.0 tokens/s |
+  | 1M | Peak memory | GPU 7,679 MiB, RAM 27,424 MiB, swap full |
+
+  Not tested: a prompt longer than ~480K at 1M, so treat anything past 512K as unproven. Swap was already full before both tests (other apps), so close big apps before a long run.
 - **Remove one:** rename its file to end in `.off` (or delete it), then `systemctl --user restart polystrata`.
-- **Undo all of them:** rename the 8 `strata-*-{32k,64k,128k,256k}.json` files to `.off`, copy `~/polystrata/config-backup/opencode.json.pre-ctx-2026-12-07` over `~/.config/opencode/opencode.json`, then `systemctl --user restart polystrata` and `opencode reload`.
+- **Undo all of them:** rename the 10 `strata-*-{32k,64k,128k,256k,512k,1m}.json` files to `.off`, copy `~/polystrata/config-backup/opencode.json.pre-ctx-2026-12-07` over `~/.config/opencode/opencode.json`, then `systemctl --user restart polystrata` and `opencode reload`.
 - **Backups:** `~/polystrata/config-backup/*.pre-ctx-2026-12-07` (opencode.json, the three base configs and `start-polystrata.sh`; the last four weren't changed).
 
 ## Troubleshooting

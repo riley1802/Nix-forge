@@ -566,6 +566,16 @@ Sonarr runs the TV library: it tracks the shows Riley wants, asks Prowlarr for t
 - **Key file:** `secrets/llama-api-key.age` -> `/run/agenix/llama-api-key` (mode 0440, group `users`)
 - **Full guide:** [guides/spark.md](guides/spark.md)
 
+### Rust game server
+A Rust dedicated server with Carbon: everything 10000x, instant crafting, 3000 map, 10 slots, tailnet only.
+
+- **Where:** NixOS desktop (`nixos`); join in Rust with F1 then `client.connect 100.84.132.3:28015` (tailnet only)
+- **Unit:** `rust-server.service` (the game), `rust-server-update.service` (SteamCMD, Carbon and plugins, before each start), `rust-server-rates.path` (puts 10000x into new config files), `rust-server-wipe-restart.timer` (restart on wipe day, first Thursday 2 PM)
+- **Restart:** `pkexec systemctl restart rust-server` (also installs Rust and Carbon updates)
+- **Health:** `systemctl status rust-server --no-pager` and `journalctl -u rust-server -n 50 --no-pager`
+- **Key file:** `/var/lib/rust-server/rcon-password` (made on first start, never in the repo)
+- **Full guide:** [guides/rust-server.md](guides/rust-server.md)
+
 ### Steam
 Steam is installed from Nix.
 
@@ -688,7 +698,7 @@ PolyStrata is the one local model server on Minty: Qwen4 (coding), Qwen3.6 (pros
 - **Key file:** `~/.config/polystrata/api-key` (mode 600)
 - **Qwen4:** `qwen4-35b-a3b-ista-iq3xxs-q8t`, ISTA IQ3_XXS with Unsloth's Q8_0 table (since Dec 6); the old name still works; rollback steps in the full guide
 - **Qwen3.6 context:** 128K tokens (since Dec 6); a chat longer than that gets a clear error
-- **Context sizes (since Dec 7):** add `-32k`/`-64k`/`-128k` to the Qwen3.6 name, `-64k`/`-128k`/`-256k` to Qwen4's, `-64k`/`-128k` to Flint's, e.g. `qwen4-35b-a3b-ista-iq3xxs-q8t-64k`; same model, one config file per size; switching sizes reloads the model
+- **Context sizes (since Dec 7):** add `-32k`/`-64k`/`-128k` to the Qwen3.6 name, `-64k`/`-128k`/`-256k`/`-512k`/`-1m` to Qwen4's (512K and 1M since Dec 8; a 480K prompt takes about 33 min to read, and past 512K is untested), `-64k`/`-128k` to Flint's, e.g. `qwen4-35b-a3b-ista-iq3xxs-q8t-64k`; same model, one config file per size; switching sizes reloads the model
 - **Pictures:** Qwen3.6 only, sent as an OpenAI `image_url` part (base64); reader on the CPU, no GPU memory; picture limit 1024 tokens, so 9 px text reads, and a picture request takes about 20 to 25 s
 - **Full guide:** [guides/polystrata.md](guides/polystrata.md)
 

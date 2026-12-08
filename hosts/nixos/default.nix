@@ -22,6 +22,7 @@
   my.dev.android-testing.enable = true; # Android app testing: SDK, emulator, Studio, Maestro + mobile-mcp for Claude Code, Cursor and agy
   my.dev.qwen-code.enable = true; # Qwen Code on Qwen3.6 (PolyStrata on Minty), also drives the Android tests
   my.gaming.steam.enable = true;
+  my.gaming.rust-server.enable = true; # Rust server with Carbon, everything 10000x, tailnet only (Riley, Dec 8 2026)
   my.services.homelab-ask-bot.enable = true;
   my.services.nixctl-bridge.enable = true;
   # Off by Riley, Dec 1: it filled the 1660 Super. Nothing deleted.

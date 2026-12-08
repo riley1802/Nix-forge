@@ -89,6 +89,7 @@ let
     "download"
     "fire"
     "text-search"
+    "gamepad-variant"
   ];
   icon = name: "/icons/white/${name}.svg";
   package = pkgs.homepage-dashboard.overrideAttrs (old: {
@@ -345,6 +346,11 @@ in
             (card "RustDesk" {
               icon = icon "remote-desktop";
               description = "Desktop remote control, ${desktopIp} port 21118 in the RustDesk app";
+            })
+            # Not a web page: friends join from Rust's F1 console.
+            (card "Rust server" {
+              icon = icon "gamepad-variant";
+              description = "Rust 10000x: F1, client.connect ${desktopIp}:28015";
             })
             (card "Desktop metrics" {
               icon = icon "gauge";
