@@ -41,7 +41,7 @@ Source files: `modules/services/arr/av1-loop/av1-loop.nix`, `loop.sh` in the sam
    2. If ffmpeg reported any error while reading the original, the original is probably damaged. It is left alone and skipped, so Radarr can fetch a good copy.
    3. Checks the new file (next section).
    4. Makes sure Radarr did not replace the original during the encode (same size and modification time as when it started). If it did, the new file is dropped and the movie is looked at again on the next run.
-   5. Renames the new file over the original in one step. This is the moment the original is deleted. The file keeps the exact path Radarr knows and the original's modification date.
+   5. Renames the new file over the original in one step. This is the moment the original is deleted. The file keeps the exact path Radarr knows. Its date becomes the day it was converted: through the media view every file shows as rileyt's, and only a file's owner may set its date.
 5. Writes `done.tsv`, `status.txt` and `service.log` as it goes.
 
 **The checks before a swap.** All of them must pass:
@@ -58,7 +58,8 @@ Source files: `modules/services/arr/av1-loop/av1-loop.nix`, `loop.sh` in the sam
 
 - A normal stop (deploy, shutdown, `systemctl stop`) throws away the encode in progress. That movie starts over at the next run and does not count as a failure.
 - A deploy never stops a run that is under way. New settings apply from the next run.
-- A power loss or kernel crash during an encode counts as one try (`tries.tsv`). After 2 such tries the movie is skipped, so one movie that crashes the machine cannot loop forever.
+- An error in the loop itself stops the run and sends an alert that names the failing line. It does not count against the movie, which starts over at the next run.
+- A power loss or kernel crash during an encode counts as one try (`cutoffs.tsv`). After 2 such tries the movie is skipped, so one movie that crashes the machine cannot loop forever.
 - If the machine dies during the rename itself, `swap.journal` says which movie it was. The next run sees whether the rename happened and records it, or deletes the leftover new file. The original is never lost in between: the rename is a single step.
 - The timer catches up after a reboot (15 minutes after boot, then hourly).
 
@@ -155,7 +156,7 @@ awk -F'\t' '$4 != "?" {n++; o += $4; a += $5} END {printf "%d movies, %d MiB -> 
 |---|---|
 | `done.tsv` | Converted: date, file, old codec, old MiB, new MiB, minutes |
 | `skip.tsv` | Never tried again: date, file, size in bytes, reason |
-| `tries.tsv` | Encodes cut off by a crash: file, size, count |
+| `cutoffs.tsv` | Encodes cut off by a crash: file, size, count |
 | `candidates.tsv` | What is left, biggest first: file, codec, MiB |
 | `status.txt` | What it is doing now |
 | `progress.txt` | ffmpeg's progress for the current encode |
@@ -204,7 +205,7 @@ pkexec nano /var/lib/av1-loop/skip.tsv
 | A movie on the skip list with "not smaller" | AV1 at CRF 26 did not save 5%. Usually an already small file. Nothing to do. |
 | "the original has read errors" | The original is damaged. In Radarr, search for the movie again to replace it. |
 | "length differs" or "track counts differ" | The encode came out wrong. The original is untouched. Tell Claude the line from `skip.tsv`. |
-| ntfy alert "AV1 loop stopped with an error" | The body has the last log lines. `journalctl -u av1-loop.service -n 80 --no-pager` has more. The next hourly run tries again. |
+| ntfy alert "AV1 loop stopped with an error" | The body has the last log lines, including an `error: line N` line naming the command that failed. `journalctl -u av1-loop.service -n 80 --no-pager` has more. The next hourly run starts the movie over. The original is untouched unless the log says "original replaced". |
 | Radarr wants to download a converted movie again | A custom format or profile scores AV1 below the old file. See "Hook it up". |
 | Jellyfin stutters on a converted movie | The device may not decode AV1 itself and Jellyfin transcodes it. See the playback test in `modules/services/arr/av1-trial/PLAYBACK-TEST.md`. |
 
@@ -219,4 +220,5 @@ pkexec rm -r /var/lib/av1-loop /vault/media/.av1-loop
 ## Tested
 
 - 2026-12-08, in Claude's sandbox on small test clips (not on the desktop): MKV with 2 audio tracks and subtitles, and MP4 with mov_text subtitles, converted with every track kept. An already-AV1 file was left alone. A damaged file, a file that would not shrink, and a file with 2 crash tries were all skipped with the right reason and left unchanged. The 4 AM to 2 PM window, the limit, a stop during an encode (no try counted, original untouched) and both swap-recovery cases behaved as described.
-- Not yet tested on the desktop. The first 2 real movies are that test.
+- 2026-12-08, first run on the desktop: Avatar: Fire and Ash (43 GB) encoded and passed every check, then stopped with exit 1 at the swap, before the rename, so the original was untouched. Cause: copying the original's date onto the new file (`touch -r`) is refused through the bindfs view, because every file there shows as owned by rileyt. Reproduced in Claude's sandbox through a bindfs mount with the desktop's options, run as a media-group user: the old script stopped the same way, the fixed one converted the test file. A forced error at the swap was logged with its line, did not count as a try, and the next run cleaned up and converted the file.
+- The first 2 real movies after this fix are the desktop test.
