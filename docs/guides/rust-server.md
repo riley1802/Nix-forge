@@ -31,6 +31,7 @@ Source: `modules/gaming/rust-server.nix`. Turned on in `hosts/nixos/default.nix`
    - Downloads any of the three plugins that are missing from `carbon/plugins/`: CraftingController, BetterLoot, QuickSmelt (from umod.org). A plugin that is already there is not replaced, so an update upstream does not change your server by surprise.
    - If any download fails (no internet, a site down), it logs it and the game starts on what is already installed.
 2. **`rust-server-prepare`** (before the game, inside `rust-server.service`):
+   - Patches two uMod plugins that call Rust code Facepunch removed, so Carbon can compile them. CraftingController: drops `task.cancelled = true;` (the instant bulk craft already returns true). Quick Smelt: `cookable.CanBeCookedByAtTemperature(temperature)` becomes `temperature > cookable.lowTemp && temperature < cookable.highTemp`. Each edit only matches the broken code, so a fixed version from uMod is left alone.
    - Picks the map seed (see [Wipes and the map seed](#wipes-and-the-map-seed)).
    - Makes the RCON password once and writes it into `server/rileys-10000x/cfg/server.cfg`, which Rust reads at start.
    - Puts the 10000x values into the config files from the last run.
@@ -208,6 +209,7 @@ pkexec systemctl start rust-server-wipe-restart
 | Can't connect | `systemctl status rust-server`; is Tailscale on for your PC? | Wait for `Server startup complete`; `tailscale status` on both ends |
 | "Wrong version" after a Thursday | Facepunch updated after the 2 PM restart, or mid-month | `pkexec systemctl start rust-server-wipe-restart` |
 | Rates are 1x | `journalctl -u rust-server-rates -n 50` | Restart once; if a line says `could not read`, the file was mid-write |
+| A plugin says `Failed compiling` | `journalctl -u rust-server \| grep -A3 'Failed compiling'` | Facepunch removed something it uses. Look for a newer version on uMod, or add a patch like the two in `rust-server-prepare` |
 | A plugin is missing | `ls /var/lib/rust-server/server/carbon/plugins` | The download failed; `pkexec systemctl start rust-server-wipe-restart` tries again |
 | Carbon didn't load | `journalctl -u rust-server | grep -i carbon` | Carbon may lag a Rust update by hours; restart later |
 | Out of memory | `free -h` | Facepunch recommends 12 GB; a 3000 map uses less, but not much |
@@ -230,6 +232,8 @@ On the desktop, Dec 8 2026 (Riley's log after the first deploy):
 - SteamCMD under the service works: `Success! App '258550' fully installed.`
 - The first version failed every start with `carbon.sh: Permission denied` (exit 126) and looped about 976 times, redoing the SteamCMD verify each time. Carbon's tarball ships `carbon.sh` as mode 644 (checked in the Dec 3 2026 build), so the game now starts it with `bash`. In the cloud, the update script's one-hour skip was tested with a stand-in SteamCMD: a fresh run updates and writes the mark, a second run within the hour skips, a mark older than an hour updates again, and a failed SteamCMD writes no mark.
 - After that fix the game started (Carbon, BetterLoot, `Server startup complete`). Carbon wrote `carbon/modules/GatherManager/config.json` and `carbon/modules/StackManager/config.json` with the key names the rates script edits, both `"Enabled": false` at 1.0. CraftingController and QuickSmelt wrote no config file on that start.
+- CraftingController 3.3.7 and Quick Smelt failed to compile under Carbon: `'ItemCraftTask' does not contain a definition for 'cancelled'` and `'ItemModCookable' does not contain a definition for 'CanBeCookedByAtTemperature'`. The prepare step now patches both (tested in the cloud on those exact lines, twice, with the second run changing nothing). Whether `lowTemp` and `highTemp` still exist in Rust's code was not checked; if they don't, Quick Smelt fails to compile again and only smelting stays vanilla.
+- The RCON password step used `tr < /dev/urandom | head`, which can fail under `pipefail`. It now uses `head -c 64 /dev/urandom | base64` and keeps the first 32 letters and digits (tested 8 times). The desktop's existing password is kept.
 - The first version of `rust-server-rates` waited for all 5 files, so the two missing plugin files stalled it for its full 40 minutes. It now waits for `Server startup complete` instead.
 
 Not yet run on the desktop:

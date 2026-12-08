@@ -127,10 +127,29 @@ let
     runtimeInputs = with pkgs; [
       coreutils
       gnugrep
+      gnused
     ];
     text = ''
       cd ${dir}
       export TZ=America/Chicago
+
+      # Two uMod plugins call Rust APIs that Facepunch removed, so Carbon
+      # can't compile them (seen on the desktop, Dec 8 2026). Each edit only
+      # matches the broken code, so a fixed upstream file is left alone.
+      # - CraftingController 3.3.7: ItemCraftTask.cancelled is gone. The
+      #   instant bulk craft already returns true, which stops the task, so
+      #   the line is dropped (same as the MIT hotfix by MajikTom).
+      # - Quick Smelt 5.1.x: ItemModCookable.CanBeCookedByAtTemperature is
+      #   gone. It was lowTemp < temperature < highTemp, so that goes inline
+      #   (the fallback the QuickSmeltFix fork uses).
+      plugins=${game}/carbon/plugins
+      if [ -f "$plugins/CraftingController.cs" ]; then
+        sed -i '/^[[:space:]]*task\.cancelled = true;[[:space:]]*$/d' "$plugins/CraftingController.cs"
+      fi
+      if [ -f "$plugins/QuickSmelt.cs" ]; then
+        sed -i 's/cookable\.CanBeCookedByAtTemperature(temperature)/(temperature > cookable.lowTemp \&\& temperature < cookable.highTemp)/g' \
+          "$plugins/QuickSmelt.cs"
+      fi
 
       first_thursday() { # $1 = YYYY-MM
         for d in 1 2 3 4 5 6 7; do
@@ -157,7 +176,9 @@ let
 
       # RCON password: made once, kept in the state directory, never in git.
       if [ ! -s rcon-password ]; then
-        (umask 077; tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 32 > rcon-password)
+        # No `tr < /dev/urandom | head`: with pipefail, tr's SIGPIPE fails it.
+        pw=$(head -c 64 /dev/urandom | base64 -w0 | tr -dc 'A-Za-z0-9')
+        (umask 077; printf '%s' "''${pw:0:32}" > rcon-password)
       fi
 
       # Rust reads server/<identity>/cfg/server.cfg at start.
