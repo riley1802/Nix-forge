@@ -718,6 +718,17 @@ opencode is a terminal and web coding agent, hooked to your own models on PolySt
 - **Health:** `~/.opencode/bin/opencode models | grep polystrata` lists 11 models (3 base + 8 context sizes); logs `~/.local/share/opencode/log/opencode.log`
 - **Full guide:** [guides/opencode.md](guides/opencode.md)
 
+### Overnight agent
+The overnight agent works through your `overnight` GitHub issues, then Cassini's build plan, while you sleep: Qwen4 codes and opens a PR, Qwen3.6 posts a short report on it, and you merge or reply with changes.
+
+- **Where:** Minty; wakes at 2:00, starts after 30 idle minutes, stops starting work at 8:00, 2 h per task. Settings `~/.config/overnight-agent/agent.env`
+- **Unit:** `overnight-agent-wake.timer` and `.service` (system), `overnight-agent.service` (user: use `systemctl --user`)
+- **Use:** add an issue labeled `overnight`; comment on its PR to ask for changes; run now with `OVERNIGHT_SKIP_IDLE=1 ~/.local/lib/overnight-agent/overnight-agent.sh`
+- **Stop:** `systemctl --user stop overnight-agent`; timer off: `pkexec systemctl disable --now overnight-agent-wake.timer`
+- **Health:** `~/.local/lib/overnight-agent/overnight-agent.sh --check`; logs `~/overnight/logs/<date>/run.log`
+- **Alerts:** ntfy topic `overnight`, only when a task fails
+- **Full guide:** [guides/overnight-agent.md](guides/overnight-agent.md)
+
 ### PolyStrata
 PolyStrata is the one local model server on Minty: Qwen4 (coding), Qwen3.6 (prose, also reads pictures) and Flint, one loaded at a time.
 

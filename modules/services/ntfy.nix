@@ -27,6 +27,7 @@ in
     #   uptime  Uptime Kuma, when a monitor changes state
     #   deploy  the desktop's deploy report, only when a deploy fails
     #   backup  the nightly backup, only when a run fails
+    #   overnight  the overnight agent on Minty, only when a task fails
     #
     # Messages stay cached for 24 hours, so a phone that was offline overnight
     # still receives them. iOS cannot keep its own background connection, so

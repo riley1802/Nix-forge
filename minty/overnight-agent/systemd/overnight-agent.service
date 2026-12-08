@@ -1,0 +1,10 @@
+# The night's work, as Riley's user. Started by overnight-agent-wake.service,
+# or by hand: systemctl --user start overnight-agent
+# Installed to ~/.config/systemd/user by install.sh.
+[Unit]
+Description=Overnight agent: GitHub issues, then Cassini's plan
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/lib/overnight-agent/overnight-agent.sh
+TimeoutStartSec=6h15min
