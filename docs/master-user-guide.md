@@ -602,8 +602,10 @@ A Rust dedicated server with Carbon: everything 10000x, 500,000,000 stacks for a
 
 - **Where:** NixOS desktop (`nixos`); join in Rust with F1 then `client.connect 100.84.132.3:28015` (tailnet only). Easy Anti-Cheat is off on the server, because it doesn't run on Linux; on a Linux PC set Rust's Steam Launch Options to `bash -c 'exec "${@/Rust.exe/RustClient.exe}"' -- %command%` first
 - **Unit:** `rust-server.service` (the game), `rust-server-update.service` (SteamCMD, Carbon and plugins, before each start), `rust-server-apply.service` (after each start: reloads the Carbon modules and plugins over RCON, grants plugin permissions), `rust-server-rates.path` (applies changed config files live), `rust-server-wipe-restart.timer` (restart on wipe day, first Thursday 2 PM)
-- **Restart:** `pkexec systemctl restart rust-server` (installs updates too, unless it updated under an hour ago); `pkexec systemctl start rust-server-wipe-restart` restarts with a forced update
-- **Health:** `systemctl status rust-server --no-pager` and `journalctl -u rust-server -n 50 --no-pager`; `journalctl -u rust-server-apply -n 40` shows whether Gather and Stack Manager are on
+- **Owner (admin):** SteamID64s in the `owners` list in `modules/gaming/rust-server.nix`, written into `users.cfg` before each start (guide Step 3)
+- **Use in game:** `/mymini` (minicopter, every 10 s, 1000 fuel), `/fmini` (bring it to you), `/nomini` (remove it), `/backpack` (144 slots, kept on death)
+- **Restart:** `pkexec systemctl restart rust-server` (installs Rust and Carbon updates too, unless it updated under an hour ago; missing plugins download either way); `pkexec systemctl start rust-server-wipe-restart` restarts with a forced update
+- **Health:** `systemctl status rust-server --no-pager` and `journalctl -u rust-server -n 50 --no-pager`; `pkexec journalctl -u rust-server-apply -n 80 --no-pager` ends with a table showing Gather and Stack Manager `True`. Gather at 1x means BetterLoot's gather overrides are back on (guide, "Why gather was 1x")
 - **Key file:** `/var/lib/rust-server/rcon-password` (made on first start, never in the repo)
 - **Full guide:** [guides/rust-server.md](guides/rust-server.md)
 

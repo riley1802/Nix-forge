@@ -82,6 +82,12 @@ let
     "backpacks.keepondeath"
   ];
 
+  # Server owners (full admin: F1 console admin commands). Riley asked for
+  # it on Dec 8 2026. id is the SteamID64: 17 digits starting 7656.
+  owners = [
+    # { id = "7656XXXXXXXXXXXXX"; name = "Riley"; }
+  ];
+
   gamePort = 28015; # UDP, players
   rconPort = 28016; # TCP, WebRCON
   queryPort = 28017; # UDP, server browser query
@@ -219,6 +225,19 @@ let
       # off ("RCON password is very insecure, RCON is disabled", desktop log
       # Dec 8 2026). Clear the old copy so there's one place it lives.
       rm -f ${game}/server/${identity}/cfg/server.cfg
+
+      # Owners come from the owners list above and nowhere else: every
+      # ownerid line in users.cfg is rewritten from it, so one added with
+      # RCON is gone at the next start. Bans and moderators there are kept.
+      # Rust reads users.cfg when it starts.
+      users=${game}/server/${identity}/cfg/users.cfg
+      mkdir -p "$(dirname "$users")"
+      touch "$users"
+      { grep -v '^ownerid ' "$users" || true; } > "$users.new"
+      ${lib.concatMapStrings (o: ''
+        printf 'ownerid %s "%s" "set in Nix-forge"\n' ${lib.escapeShellArg o.id} ${lib.escapeShellArg o.name} >> "$users.new"
+      '') owners}
+      mv "$users.new" "$users"
     '';
   };
 
@@ -467,7 +486,11 @@ in
         assertion = config.my.network.tailscale.enable;
         message = "gaming/rust-server is tailnet only and needs network/tailscale";
       }
-    ];
+    ]
+    ++ map (o: {
+      assertion = builtins.match "7656[0-9]{13}" o.id != null;
+      message = "gaming/rust-server: owner ${o.name}'s id must be a SteamID64 (17 digits starting 7656)";
+    }) owners;
 
     environment.systemPackages = [ rcon ];
 
