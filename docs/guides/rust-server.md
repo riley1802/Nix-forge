@@ -8,6 +8,7 @@ A Rust dedicated server with the Carbon mod framework, running as a native syste
 | | |
 |---|---|
 | Join | In Rust press F1, type `client.connect 100.84.132.3:28015` |
+| Anti-cheat | Off. Easy Anti-Cheat doesn't run on Linux, so your Steam starts the game without it (Step 2) |
 | Ports | 28015/UDP game, 28017/UDP query, 28016/TCP WebRCON. All on `tailscale0` only. Nothing on the LAN or the internet |
 | Units | `rust-server.service` (the game), `rust-server-update.service` (runs before each start), `rust-server-rates.path` and `rust-server-rates.service`, `rust-server-wipe-restart.timer` (wipe day, 2 PM) |
 | Files | `/var/lib/rust-server/` (game in `server/`, about 10 GB) |
@@ -100,7 +101,17 @@ Done when the log shows `rust-server-rates: restarting the server to load the ne
 
 ### Step 2: Join
 
-**Do:** start Rust, press F1, type:
+**Do, once per computer you play on:** in Steam, right-click Rust, choose **Properties**, and paste this into **Launch Options**:
+
+```text
+bash -c 'exec "${@/Rust.exe/RustClient.exe}"' -- %command%
+```
+
+**What and why:** Rust's normal launcher (`Rust.exe`) starts Easy Anti-Cheat first, and Facepunch doesn't allow EAC on Linux, so the game never opens. This option swaps in `RustClient.exe`, the game itself, so EAC never loads. A client without EAC can only join a server that has EAC off, so the server starts with `+server.secure 0 +server.encryption 0 +server.eac 0`. Official and most community servers will still reject you on Linux. Source: [Deadlock Rust's Linux page](https://rust.deadlock.com/) for the launch option, [HostHavoc](https://hosthavoc.com/wiki/game-servers/rust/disable-eac) for the server settings.
+
+**Check:** Rust opens to the main menu instead of failing at the anti-cheat step.
+
+**Do:** press F1, type:
 
 ```text
 client.connect 100.84.132.3:28015
@@ -138,7 +149,7 @@ pkexec rust-rcon 'moderatorid' ; pkexec rust-rcon 'ownerid'
 
 **What and why:** sharing gives them this one machine, not your whole tailnet, and doesn't add them as a user. To limit them to the game port, add a grant to the tailnet policy for `autogroup:shared` with only `udp:28015` and `udp:28017`.
 
-**Check:** they run `client.connect 100.84.132.3:28015` and join.
+**Check:** they run `client.connect 100.84.132.3:28015` and join. A friend on Windows can join with the normal launcher; a friend on Linux needs the launch option from Step 2.
 
 ## Day to day
 
@@ -209,6 +220,8 @@ pkexec systemctl start rust-server-wipe-restart
 | Can't connect | `systemctl status rust-server`; is Tailscale on for your PC? | Wait for `Server startup complete`; `tailscale status` on both ends |
 | "Wrong version" after a Thursday | Facepunch updated after the 2 PM restart, or mid-month | `pkexec systemctl start rust-server-wipe-restart` |
 | Rates are 1x | `journalctl -u rust-server-rates -n 50` | Restart once; if a line says `could not read`, the file was mid-write |
+| Rust won't open, or stops at Easy Anti-Cheat | Steam, Rust, **Properties**, **Launch Options** | Paste the launch option from Step 2 |
+| Kicked on join with an anti-cheat or authentication message | `journalctl -u rust-server \| grep -i -E 'secure\|encryption\|eac'` | The server must start with `server.secure 0` and `server.encryption 0`; check the start line in `systemctl cat rust-server` |
 | A plugin says `Failed compiling` | `journalctl -u rust-server \| grep -A3 'Failed compiling'` | Facepunch removed something it uses. Look for a newer version on uMod, or add a patch like the two in `rust-server-prepare` |
 | A plugin is missing | `ls /var/lib/rust-server/server/carbon/plugins` | The download failed; `pkexec systemctl start rust-server-wipe-restart` tries again |
 | Carbon didn't load | `journalctl -u rust-server | grep -i carbon` | Carbon may lag a Rust update by hours; restart later |
@@ -237,6 +250,7 @@ On the desktop, Dec 8 2026 (Riley's log after the first deploy):
 - The first version of `rust-server-rates` waited for all 5 files, so the two missing plugin files stalled it for its full 40 minutes. It now waits for `Server startup complete` instead.
 
 Not yet run on the desktop:
+- Easy Anti-Cheat off: `server.secure 0`, `server.encryption 0`, `server.eac 0` added to the start line (Dec 8). Not yet seen on the desktop: whether a client started with the launch option can join, and whether `server.eac` is still a real convar (hosting guides set it; a uMod post says it was removed).
 - Joining the server, and the 10000x values in game.
 - Quick Smelt at 10000x speed (no cap in its code, but untested this high), and why CraftingController and QuickSmelt wrote no config.
 - `rust-rcon` against a running server.

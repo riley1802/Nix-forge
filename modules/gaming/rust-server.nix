@@ -16,6 +16,14 @@
 #   Central (Riley's pick, Dec 8 2026). Facepunch ships around 1 PM.
 # - Reach: tailnet only. Game, query and RCON ports open on tailscale0 only.
 #   No port forward, no LAN.
+# - Easy Anti-Cheat off (Riley's ask, Dec 8 2026). Facepunch's launcher
+#   starts EAC, which doesn't run on Linux, so his Steam starts
+#   RustClient.exe directly and the client has no EAC. Such a client can
+#   join only a server with server.secure 0 and server.encryption 0.
+#   server.eac 0 is set too: three hosting guides list it, a uMod forum
+#   post says it was removed years ago; an unknown convar is ignored.
+#   With EAC off the server leaves the in-game server list, which a
+#   tailnet-only server isn't in anyway.
 #
 # How it runs:
 # - rust-server-update (oneshot, before every start): SteamCMD installs or
@@ -202,7 +210,10 @@ let
       +server.port ${toString gamePort} \
       +server.queryport ${toString queryPort} \
       +rcon.port ${toString rconPort} \
-      +rcon.web 1
+      +rcon.web 1 \
+      +server.secure 0 \
+      +server.encryption 0 \
+      +server.eac 0
   '';
 
   # Edits only keys that already exist in files Carbon and the plugins wrote
