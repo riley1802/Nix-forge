@@ -25,6 +25,7 @@ Source: `modules/gaming/rust-server.nix`. Turned on in `hosts/nixos/default.nix`
 ### The three steps at every start
 
 1. **`rust-server-update`** (oneshot, as user `rust-server`):
+   - If it last succeeded under an hour ago, it skips everything below and logs `updated under an hour ago, skipping`. So a crash restart, or the one-time rates restart, doesn't redo a full SteamCMD verify. The mark is the file `/var/lib/rust-server/updated-at`, written only when SteamCMD succeeds.
    - SteamCMD runs `+force_install_dir /var/lib/rust-server/server +login anonymous +app_update 258550 validate +quit`. App 258550 is the Rust dedicated server. No Steam account is needed.
    - Downloads Carbon's newest production build for Linux (`Carbon.Linux.Release.tar.gz` from Carbon's GitHub releases) and unpacks it over the game. Unpacking leaves `carbon/configs`, `carbon/plugins` and `carbon/data` alone.
    - Downloads any of the three plugins that are missing from `carbon/plugins/`: CraftingController, BetterLoot, QuickSmelt (from umod.org). A plugin that is already there is not replaced, so an update upstream does not change your server by surprise.
@@ -33,7 +34,7 @@ Source: `modules/gaming/rust-server.nix`. Turned on in `hosts/nixos/default.nix`
    - Picks the map seed (see [Wipes and the map seed](#wipes-and-the-map-seed)).
    - Makes the RCON password once and writes it into `server/rileys-10000x/cfg/server.cfg`, which Rust reads at start.
    - Puts the 10000x values into the config files from the last run.
-3. **The game**: `steam-run carbon.sh` with the settings below. `carbon.sh` is Carbon's own launcher: it sets `LD_PRELOAD` to Unity Doorstop (`libdoorstop.so`) so Carbon loads into the game, then starts `RustDedicated`. `steam-run` gives the game the normal Linux library paths it expects, which NixOS does not have.
+3. **The game**: `steam-run bash carbon.sh` with the settings below. `bash` runs it because Carbon's tarball ships `carbon.sh` without the execute bit, and every update unpacks it again. `carbon.sh` is Carbon's own launcher: it sets `LD_PRELOAD` to Unity Doorstop (`libdoorstop.so`) so Carbon loads into the game, then starts `RustDedicated`. `steam-run` gives the game the normal Linux library paths it expects, which NixOS does not have.
 
 ### Server settings
 
@@ -145,7 +146,8 @@ pkexec rust-rcon 'moderatorid' ; pkexec rust-rcon 'ownerid'
 | Who's on | `pkexec rust-rcon 'status'` |
 | Say something in chat | `pkexec rust-rcon 'say Server restarts in 5 minutes'` |
 | Save now | `pkexec rust-rcon 'server.save'` |
-| Restart (also installs updates) | `pkexec systemctl restart rust-server` |
+| Restart | `pkexec systemctl restart rust-server` (installs updates too, unless it updated under an hour ago) |
+| Restart and force an update | `pkexec systemctl start rust-server-wipe-restart` (same as wipe day; does nothing if the server is stopped) |
 | Stop | `pkexec systemctl stop rust-server` |
 | Keep it off at boot | set `my.gaming.rust-server.enable = false;` (files stay) |
 | List plugins | `pkexec rust-rcon 'c.plugins'` |
@@ -165,12 +167,12 @@ pkexec cat /var/lib/rust-server/rcon-password
 Riley's pick: Facepunch's monthly forced wipe only. There is no extra wipe timer.
 
 - Facepunch's forced wipe is the first Thursday of each month, around 1 PM Central. The update changes the save format, so the old map and blueprints stop loading.
-- The server only picks up an update when it restarts. So `rust-server-wipe-restart.timer` restarts it on wipe day, the first Thursday of the month at 2 PM Central (Riley's pick, Dec 8 2026). The restart runs `rust-server-update` first, which installs the new Rust build and Carbon's matching one. If the server is stopped at that time, it stays stopped.
+- The server only picks up an update when it restarts. So `rust-server-wipe-restart.timer` restarts it on wipe day, the first Thursday of the month at 2 PM Central (Riley's pick, Dec 8 2026). The restart clears the one-hour mark and runs `rust-server-update` first, which installs the new Rust build and Carbon's matching one. If the server is stopped at that time, it stays stopped.
 - Next wipe-day restarts: Jan 7, Feb 4, Mar 4 and Apr 1, 2027, all at 2 PM.
-- If Facepunch ships late (after 2 PM) and friends get a version error, restart it by hand:
+- If Facepunch ships late (after 2 PM) and friends get a version error, run the wipe-day restart again by hand:
 
 ```sh
-pkexec systemctl restart rust-server
+pkexec systemctl start rust-server-wipe-restart
 ```
 
 - Check the timer:
@@ -186,14 +188,14 @@ systemctl list-timers rust-server-wipe-restart --no-pager
 
 - **A rate:** change the value in `modules/gaming/rust-server.nix` (the `rate` line covers all of them; the jq filters in `rust-server-rates` show each key), merge, then restart. Editing the JSON on disk by hand works until the next start, which puts the module's value back.
 - **A setting from the table above:** change the `start` script in the module.
-- **Update one plugin:** delete it, then restart:
+- **Update one plugin:** delete it, then restart with a forced update:
 
 ```sh
 pkexec rm /var/lib/rust-server/server/carbon/plugins/QuickSmelt.cs
 ```
 
 ```sh
-pkexec systemctl restart rust-server
+pkexec systemctl start rust-server-wipe-restart
 ```
 
 - **Add a plugin:** add its uMod name to the `plugins` list in the module. Carbon runs most Oxide/uMod plugins.
@@ -204,12 +206,13 @@ pkexec systemctl restart rust-server
 | Symptom | Check | Fix |
 |---|---|---|
 | Can't connect | `systemctl status rust-server`; is Tailscale on for your PC? | Wait for `Server startup complete`; `tailscale status` on both ends |
-| "Wrong version" after a Thursday | Facepunch updated after the 2 PM restart, or mid-month | `pkexec systemctl restart rust-server` |
+| "Wrong version" after a Thursday | Facepunch updated after the 2 PM restart, or mid-month | `pkexec systemctl start rust-server-wipe-restart` |
 | Rates are 1x | `journalctl -u rust-server-rates -n 50` | Restart once; if a line says `could not read`, the file was mid-write |
-| A plugin is missing | `ls /var/lib/rust-server/server/carbon/plugins` | The download failed; restart to try again |
+| A plugin is missing | `ls /var/lib/rust-server/server/carbon/plugins` | The download failed; `pkexec systemctl start rust-server-wipe-restart` tries again |
 | Carbon didn't load | `journalctl -u rust-server | grep -i carbon` | Carbon may lag a Rust update by hours; restart later |
 | Out of memory | `free -h` | Facepunch recommends 12 GB; a 3000 map uses less, but not much |
 | Update unit fails | `journalctl -u rust-server-update -n 80` | SteamCMD retries next start; the game still starts on the old build |
+| `rust-server` shows `failed` and `start-limit-hit` | `journalctl -u rust-server -n 80` | The game failed to start 5 times in 15 minutes, so systemd stopped trying. Fix the cause in the log, then `pkexec systemctl reset-failed rust-server` and `pkexec systemctl start rust-server` |
 
 ## Remove
 
@@ -223,8 +226,12 @@ Checked in the cloud before the PR, not on the desktop:
 - `rust-server-rates`, `rust-server-prepare` and `rust-rcon` build (shellcheck passes). The rates script, run twice on sample config files shaped like the plugins' real keys, set every value above on the first run and changed nothing on the second. The seed script kept the seed on a restart and on a mid-month patch, and made a new one only for a new wipe month with a new build.
 - Carbon's Linux tarball (Dec 3, 2026 build) was downloaded and read: `carbon.sh` sources `carbon/tools/environment.sh`, which sets Doorstop's `LD_PRELOAD` and starts `RustDedicated`.
 
+On the desktop, Dec 8 2026 (Riley's log after the first deploy):
+- SteamCMD under the service works: `Success! App '258550' fully installed.`
+- The first version failed every start with `carbon.sh: Permission denied` (exit 126) and looped about 976 times, redoing the SteamCMD verify each time. Carbon's tarball ships `carbon.sh` as mode 644 (checked in the Dec 3 2026 build), so the game now starts it with `bash`. In the cloud, the update script's one-hour skip was tested with a stand-in SteamCMD: a fresh run updates and writes the mark, a second run within the hour skips, a mark older than an hour updates again, and a failed SteamCMD writes no mark.
+
 Not yet run on the desktop:
-- SteamCMD and the game under `steam-run` as a system service.
+- The game under `steam-run` as a system service, past the launcher.
 - Carbon's module file paths and key names (Gather Manager, Stack Manager): taken from Carbon's DLL and earlier research, not its docs.
 - Quick Smelt at 10000x speed (no cap in its code, but untested this high), and whether all three plugins load under Carbon.
 - `rust-rcon` against a running server.
