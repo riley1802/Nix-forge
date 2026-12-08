@@ -31,6 +31,7 @@ Source: `modules/gaming/rust-server.nix`. Turned on in `hosts/nixos/default.nix`
    - Downloads any of the three plugins that are missing from `carbon/plugins/`: CraftingController, BetterLoot, QuickSmelt (from umod.org). A plugin that is already there is not replaced, so an update upstream does not change your server by surprise.
    - If any download fails (no internet, a site down), it logs it and the game starts on what is already installed.
 2. **`rust-server-prepare`** (before the game, inside `rust-server.service`):
+   - Patches two uMod plugins that call Rust code Facepunch removed, so Carbon can compile them. CraftingController: drops `task.cancelled = true;` (the instant bulk craft already returns true). Quick Smelt: `cookable.CanBeCookedByAtTemperature(temperature)` becomes `temperature > cookable.lowTemp && temperature < cookable.highTemp`. Each edit only matches the broken code, so a fixed version from uMod is left alone.
    - Picks the map seed (see [Wipes and the map seed](#wipes-and-the-map-seed)).
    - Makes the RCON password once and writes it into `server/rileys-10000x/cfg/server.cfg`, which Rust reads at start.
    - Puts the 10000x values into the config files from the last run.
@@ -58,10 +59,10 @@ Riley's pick: "everything 10000x, absolutely everything", smelting included.
 
 | What | Where it's set | Value |
 |---|---|---|
-| Gathering (trees, nodes, animals) | Carbon module Gather Manager, `Gather` `"*"` | 10000 |
-| Picking up (hemp, stones on the ground) | Gather Manager, `Pickup` `"*"` | 10000 |
-| Quarries | Gather Manager, `Quarry` `"*"` | 10000 |
-| Excavator | Gather Manager, `Excavator` `"*"` | 10000 |
+| Gathering (trees, nodes, animals) | Carbon module Gather Manager, `Gather`, every entry | 10000 |
+| Picking up (hemp, stones on the ground) | Gather Manager, `Pickup`, every entry | 10000 |
+| Quarries | Gather Manager, `Quarry`, every entry | 10000 |
+| Excavator | Gather Manager, `Excavator`, every entry | 10000 |
 | Stack sizes | Carbon module Stack Manager, `GlobalMultiplier` | 10000 (wood 1,000 becomes 10,000,000) |
 | Crafting | CraftingController, `Default crafting rate multiplier…` | 0 = instant. Faster than instant doesn't exist |
 | Loot amounts | BetterLoot, `Loot Multiplier` | 10000 |
@@ -75,7 +76,7 @@ Fuel stays vanilla per item smelted. Quick Smelt's speed setting makes the furna
 
 Gather and stack changes force the server's Modded tag. That doesn't matter here, because a tailnet-only server is not on the public list.
 
-**How the values get there.** Carbon and each plugin write their own config file, with 1x values, the first time they load. `rust-server-rates` then edits only keys that already exist in those files, so a renamed key upstream is skipped instead of adding junk. On the very first start, `rust-server-rates.path` notices the new files, waits until all five exist (up to 40 minutes), puts in 10000x and restarts the server once. After that, every start applies them again before the game loads. It never restarts the server more than once per 30 minutes.
+**How the values get there.** Carbon and each plugin write their own config file, with 1x values, the first time they load. `rust-server-rates` then edits only keys that already exist in those files, so a renamed key upstream is skipped instead of adding junk. On the very first start, `rust-server-rates.path` notices the new files, waits for the game's `Server startup complete` line from the current run (up to 40 minutes; every plugin that loads has written its file by then), puts in 10000x and restarts the server once. A plugin that fails to load doesn't hold it up; its rate just stays vanilla. After that, every start applies them again before the game loads. It never restarts the server more than once per 30 minutes.
 
 ## Use
 
@@ -208,6 +209,7 @@ pkexec systemctl start rust-server-wipe-restart
 | Can't connect | `systemctl status rust-server`; is Tailscale on for your PC? | Wait for `Server startup complete`; `tailscale status` on both ends |
 | "Wrong version" after a Thursday | Facepunch updated after the 2 PM restart, or mid-month | `pkexec systemctl start rust-server-wipe-restart` |
 | Rates are 1x | `journalctl -u rust-server-rates -n 50` | Restart once; if a line says `could not read`, the file was mid-write |
+| A plugin says `Failed compiling` | `journalctl -u rust-server \| grep -A3 'Failed compiling'` | Facepunch removed something it uses. Look for a newer version on uMod, or add a patch like the two in `rust-server-prepare` |
 | A plugin is missing | `ls /var/lib/rust-server/server/carbon/plugins` | The download failed; `pkexec systemctl start rust-server-wipe-restart` tries again |
 | Carbon didn't load | `journalctl -u rust-server | grep -i carbon` | Carbon may lag a Rust update by hours; restart later |
 | Out of memory | `free -h` | Facepunch recommends 12 GB; a 3000 map uses less, but not much |
@@ -229,11 +231,14 @@ Checked in the cloud before the PR, not on the desktop:
 On the desktop, Dec 8 2026 (Riley's log after the first deploy):
 - SteamCMD under the service works: `Success! App '258550' fully installed.`
 - The first version failed every start with `carbon.sh: Permission denied` (exit 126) and looped about 976 times, redoing the SteamCMD verify each time. Carbon's tarball ships `carbon.sh` as mode 644 (checked in the Dec 3 2026 build), so the game now starts it with `bash`. In the cloud, the update script's one-hour skip was tested with a stand-in SteamCMD: a fresh run updates and writes the mark, a second run within the hour skips, a mark older than an hour updates again, and a failed SteamCMD writes no mark.
+- After that fix the game started (Carbon, BetterLoot, `Server startup complete`). Carbon wrote `carbon/modules/GatherManager/config.json` and `carbon/modules/StackManager/config.json` with the key names the rates script edits, both `"Enabled": false` at 1.0. CraftingController and QuickSmelt wrote no config file on that start.
+- CraftingController 3.3.7 and Quick Smelt failed to compile under Carbon: `'ItemCraftTask' does not contain a definition for 'cancelled'` and `'ItemModCookable' does not contain a definition for 'CanBeCookedByAtTemperature'`. The prepare step now patches both (tested in the cloud on those exact lines, twice, with the second run changing nothing). Whether `lowTemp` and `highTemp` still exist in Rust's code was not checked; if they don't, Quick Smelt fails to compile again and only smelting stays vanilla.
+- The RCON password step used `tr < /dev/urandom | head`, which can fail under `pipefail`. It now uses `head -c 64 /dev/urandom | base64` and keeps the first 32 letters and digits (tested 8 times). The desktop's existing password is kept.
+- The first version of `rust-server-rates` waited for all 5 files, so the two missing plugin files stalled it for its full 40 minutes. It now waits for `Server startup complete` instead.
 
 Not yet run on the desktop:
-- The game under `steam-run` as a system service, past the launcher.
-- Carbon's module file paths and key names (Gather Manager, Stack Manager): taken from Carbon's DLL and earlier research, not its docs.
-- Quick Smelt at 10000x speed (no cap in its code, but untested this high), and whether all three plugins load under Carbon.
+- Joining the server, and the 10000x values in game.
+- Quick Smelt at 10000x speed (no cap in its code, but untested this high), and why CraftingController and QuickSmelt wrote no config.
 - `rust-rcon` against a running server.
 - The wipe-day timer was checked with `systemd-analyze calendar` (next: Thu Jan 7 2027, 2 PM CST), not run.
 - Stack sizes at 10000x: a stack is a 32-bit number in Rust, so any item whose normal stack is over 214,748 would overflow. No common item is that high, but this was not checked item by item.
