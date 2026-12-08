@@ -9,12 +9,12 @@ Riley never wants auto-merge. You open PRs; he says "merge"; then you merge ever
 
 ## Repos
 
-- `riley1802/Nix-forge`: the NixOS desktop. PRs target `staging`. CI on the self-hosted runner `nixos` runs lint, build, then promote. Green promote fast-forwards `main`. Comin polls `main` every 60 seconds and switches the desktop.
+- `riley1802/Nix-forge`: the NixOS desktop. PRs target `staging`, never `main`. The repo's default branch is `main`, so always set the base to `staging` yourself (`--base staging`, or `-f base=staging` with `gh api`). A PR into staging runs lint and build. Merging it pushes `staging`; CI on the self-hosted runner `nixos` then runs lint, build and promote. A green promote fast-forwards `main`. Comin polls `main` every 60 seconds and switches the desktop. A PR aimed at `main` gets a red X from `pr-base.yml`: change its base to `staging`.
 - Other repos: PRs target the default branch unless the repo's README or AGENTS.md says otherwise.
 
 ## Steps
 
-1. Branch from the latest target branch: `git fetch origin && git switch -c agent/<short-topic> origin/<target>`.
+1. Branch from the latest target branch: `git fetch origin && git switch -c agent/<short-topic> origin/<target>`. In Nix-forge, first check that `git rev-list --count origin/staging..origin/main` prints 0. If it doesn't, `staging` is behind `main`: say so in your report and don't open your PR until a sync PR (below) is merged.
 2. Commit each change with a short message. One PR per topic.
 3. Before you open the PR, list the other open PRs. If one edits the same file, say so in your report: whichever merges second will conflict.
 4. Pushing a work branch and opening a PR is part of any build task he asked for; it is how he reviews your work. Push your branch only (`git push -u origin agent/<short-topic>`). Never push `staging` or `main` directly. Where `nix-agent.md` says to commit and push `staging`, this skill is newer and wins.
@@ -30,7 +30,11 @@ Riley never wants auto-merge. You open PRs; he says "merge"; then you merge ever
 
 - Merge every PR you opened that is green and mergeable, with the repo's default merge method. Leave red or conflicting PRs open and say why.
 - Merging is the only step his "merge" covers. A PR that changed since he last saw it, or one he hasn't seen, waits for him.
-- Nix-forge: after merging, watch the promote run and the deploy. Report "Deployed, no failed units" only after you've seen it, or the failing step and its error line.
+- Nix-forge: after merging, watch the check run on `staging`: lint, build, promote, then the watchdog. Report "Deployed, no failed units" only after you've seen it, or the failing step and its error line.
+
+## Nix-forge: staging behind main
+
+If the promote fails with "staging is behind main", something reached `main` without going through `staging`. Fix it with a sync PR: a branch from `origin/staging`, `git merge origin/main`, PR into `staging`, he says merge. The promote then fast-forwards `main` again. Never force-push either branch.
 
 ## Rollback
 

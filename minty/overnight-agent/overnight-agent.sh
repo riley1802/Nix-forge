@@ -35,6 +35,7 @@ conf="${OVERNIGHT_CONF:-$HOME/.config/overnight-agent/agent.env}"
 : "${STOP_AT:=08:00}"
 : "${IDLE_MINUTES:=30}"
 : "${TASK_MAX_SECONDS:=7200}"
+: "${RESULT_GRACE_SECONDS:=180}"
 : "${CODE_MODEL:=qwen4-35b-a3b-ista-iq3xxs-q8t-512k}"
 : "${REPORT_MODEL:=qwen3.6-35b-a3b-ud-q3_k_m}"
 : "${POLYSTRATA_URL:=http://127.0.0.1:8090}"
@@ -227,23 +228,52 @@ run_task() {
   log "$name: Qwen Code in $repo_dir on $branch, up to $((budget / 60)) min"
 
   # Headless auto mode leaves the shell and write_file out unless they are
-  # named here (Qwen Code 0.29 docs, "Run headless queries"; checked Dec 8
-  # 2026 with 0.29.6). Naming them only makes them available: each command
-  # still goes through Auto mode's check unless an allow rule covers it.
-  local start rc
-  start="$(now)"
-  (cd "$repo_dir" &&
-    timeout --kill-after=60 $((budget + 180)) \
-      env QWEN_HOME="$QWEN_HOME_DIR" \
-      qwen -p "$prompt" -m "$CODE_MODEL" --approval-mode auto \
-      --allowed-tools run_shell_command,write_file \
-      --max-wall-time "${budget}s" -o json \
-      </dev/null >"$out.qwen.json" 2>"$out.qwen.err")
-  rc=$?
-  local minutes=$((($(now) - start) / 60))
-  log "$name: Qwen Code exit $rc after $minutes min"
-
+  # named in --allowed-tools (Qwen Code 0.29 docs, "Run headless queries";
+  # checked Dec 8 2026 with 0.29.6). Naming them only makes them available:
+  # each command still goes through Auto mode's check unless an allow rule
+  # covers it.
+  local start rc qpid seen=0 stopped=0 i
   local result="$repo_dir/.overnight/result.md"
+  start="$(now)"
+  # Its own process group (setsid), so a stop also ends the tools it started.
+  setsid bash -c 'cd "$1" && shift && exec "$@"' _ "$repo_dir" \
+    timeout --kill-after=60 $((budget + 180)) \
+    env QWEN_HOME="$QWEN_HOME_DIR" \
+    qwen -p "$prompt" -m "$CODE_MODEL" --approval-mode auto \
+    --allowed-tools run_shell_command,write_file \
+    --max-wall-time "${budget}s" -o json \
+    </dev/null >"$out.qwen.json" 2>"$out.qwen.err" &
+  qpid=$!
+  # Writing result.md is the prompt's last step. Qwen Code sometimes keeps
+  # running after it has answered, so give it RESULT_GRACE_SECONDS to exit
+  # once the result has a status line, then stop it and count it finished.
+  while kill -0 "$qpid" 2>/dev/null; do
+    if ((seen == 0)) && grep -qs '^status:' "$result"; then
+      seen="$(now)"
+    fi
+    if ((seen > 0 && $(now) - seen >= RESULT_GRACE_SECONDS)); then
+      log "$name: still running $((RESULT_GRACE_SECONDS / 60)) min after writing its result; stopping it"
+      kill -TERM -- "-$qpid" 2>/dev/null
+      for ((i = 0; i < 30; i++)); do
+        kill -0 "$qpid" 2>/dev/null || break
+        sleep 1
+      done
+      kill -KILL -- "-$qpid" 2>/dev/null
+      stopped=1
+      break
+    fi
+    sleep 10
+  done
+  wait "$qpid"
+  rc=$?
+  ((stopped)) && rc=0
+  local minutes=$((($(now) - start) / 60))
+  if ((stopped)); then
+    log "$name: Qwen Code stopped after $minutes min, counted as finished"
+  else
+    log "$name: Qwen Code exit $rc after $minutes min"
+  fi
+
   cp "$result" "$out.result.md" 2>/dev/null
 
   # The PR, as GitHub sees it (not as the model says).
@@ -265,6 +295,7 @@ run_task() {
     124 | 137) why="was stopped by the backstop timer" ;;
     *) why="stopped with an error (exit $rc)" ;;
   esac
+  ((stopped)) && why="wrote its result but didn't exit by itself, so it was stopped"
 
   # Inputs for the report writer.
   local facts
