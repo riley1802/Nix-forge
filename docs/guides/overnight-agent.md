@@ -68,13 +68,15 @@ Files in the repo (`minty/overnight-agent/`), copied into place by `install.sh`:
 | `prompts/` | `~/.local/lib/overnight-agent/prompts/` | `issue.md`, `revision.md`, `cassini.md`, `hunt.md` (what Qwen4 is told), `report.md` (what Qwen3.6 is told) |
 | `../../agent-skills/skills/overnight-agent/SKILL.md` | `~/.local/lib/overnight-agent/SKILL.md` (copy), `~/.qwen/skills/overnight-agent` (link) | the agent's own skill |
 | `qwen-home/settings.json` | `~/.config/overnight-agent/qwen-home/` | Qwen Code settings for the night (below) |
+| `phone-tools.sh` | `~/.local/bin/phone-tools` | the agent's way to the desktop's phone tools (only with `~/.ssh/overnight-phone`) |
 | `agent.env.example` | `~/.config/overnight-agent/agent.env` (first install only) | your settings |
 
 `install.sh` also turns on lingering for your user (`loginctl enable-linger`), so your user services run even when you're logged out.
 
 The night's Qwen Code settings:
 - One model entry, Qwen4 512K at `http://127.0.0.1:8090/v1` (Minty's own PolyStrata), 30-minute request timeout, key from `POLYSTRATA_API_KEY`, which the script reads from `~/.config/polystrata/api-key`.
-- `tools.approvalMode: "auto"`. In a headless run, auto mode hides the shell and file-editing tools unless an allow rule names them, so two narrow rules keep them: `Bash(git status)` and `Edit(/.overnight/**)`. Every other command and edit still goes through the check.
+- `tools.approvalMode: "auto"`. In a headless run, auto mode hides the shell and `write_file`. A narrow `Bash(…)` allow rule does not bring the shell back (checked Dec 8 with 0.29.6: with `Bash(git status)` the shell was still refused), so the script names both tools with `--allowed-tools run_shell_command,write_file`. That only makes them available: every command still goes through the check unless an allow rule covers it. `Edit(/.overnight/**)` keeps `edit`.
+- Phone tests: the `mobile` and `maestro` MCP servers and the `phone-tools` command reach the desktop's Android tools with the phone-tools key (see [Night tests from Minty](android-testing.md#night-tests-from-minty)). Allowed without the check: every `mobile` and `maestro` tool and `Bash(phone-tools *)`. Always refused: `mobile_uninstall_app`, `mobile_clear_app_data` and mobile-mcp's four cloud-device tools.
 - The check runs on Qwen4 itself (PolyStrata loads one model at a time, so a separate fast model would mean a swap per command). Its first stage never thinks; time limits are raised to 60 s and 120 s, because the defaults (10 s and 30 s) assume a cloud model. If the check times out or blocks three times in a row, Qwen Code falls back to asking, and with nobody to ask that command doesn't run. The task then ends on its time limit and shows up as failed.
 - Usage statistics to Qwen's servers: off.
 
@@ -87,7 +89,7 @@ The night's Qwen Code settings:
    ```sh
    git add secrets/ntfy-auth.age && git commit -m "ntfy: add overnight topic" && git push origin HEAD:ntfy-overnight-topic
    ```
-   The repo's pre-push check blocks a hand push to `main` (Comin deploys whatever lands there), and `staging` is many commits behind main, so the change goes up on its own branch. Open a PR from `ntfy-overnight-topic` to `main` (or ask me to) and merge it. Comin then switches the desktop, and ntfy restarts with the new access list. Afterwards `git pull` on the desktop.
+   The repo's pre-push check blocks a hand push to `main` (Comin deploys whatever lands there), so the change goes up on its own branch. Open a PR from `ntfy-overnight-topic` to `staging` (or ask me to) and merge it. The green check on `staging` moves `main`, Comin then switches the desktop, and ntfy restarts with the new access list. Afterwards `git pull` on the desktop.
 2. **Subscribe on the phone.** In the ntfy app, add the topic `overnight` on your server, like the others.
 3. **Install the idle checker on Minty.** Why: it's how the agent sees 30 minutes without keyboard or mouse.
    ```sh
@@ -176,11 +178,13 @@ The 2 AM wake time is in `/etc/systemd/system/overnight-agent-wake.timer` (`OnCa
 4. Optional: delete `~/overnight` (logs and work clones) and `~/.config/overnight-agent`, and `pkexec loginctl disable-linger $USER`.
 
 ## Not built yet
-- **Testing on screen.** Qwen4 can't see pictures, so screen tests need a Qwen3.6 step that drives the Android testing tools ([Android app testing](android-testing.md)) after Qwen4 builds. You picked the desktop's emulator (Dec 8), so the night run will reach it over Tailscale once the Android testing setup is in place there. That's the next PR.
+- **Looking at screenshots.** Qwen4 can't see pictures. It tests screens through mobile-mcp's element list (text), which covers taps, text and crashes; a layout question needs a Qwen3.6 step later.
+- **Building Cassini on Minty.** The agent copies an APK it built to the desktop with `phone-tools put-apk`. Whether Minty has a JDK and Android SDK to build one hasn't been checked.
 - **Questions at the start of the night.** Those come with the Cassini app later (your pick). Until then the agent asks one question in its report, and you answer on the issue.
 
 ## Tested
 - **Dec 8, 2026, in the cloud (not on Minty), the stop-on-result fix:** shellcheck passes. In a full night against stand-ins, the first task's Qwen Code wrote its result and then hung with a child process; with a 5-second grace the script stopped both, logged "still running … after writing its result; stopping it", counted the run as exit 0 and went on to the next task. The other tasks exited normally and ran as before.
+- **Dec 8, 2026, in the cloud (not on Minty), the phone-tools change:** Qwen Code 0.29.6 run headless in auto mode with this folder's `settings.json`, a stand-in model and a stand-in `mobile` server. Without `--allowed-tools` the shell was refused ("Matching deny rule: run_shell_command") for `phone-tools devices`, `git status` and `ls`. With `--allowed-tools run_shell_command,write_file`: `phone-tools devices` ran with no check, `curl … | sh` and `rm -rf ~/important` went to the check (the stand-in said block, and they did not run), two `mobile` tools ran with no check, and `mobile_uninstall_app` was refused by its deny rule.
 - **Dec 8, 2026, in the cloud (not on Minty), the skill and hunt change:** shellcheck passes. `--check` listed approved issues from both repos oldest first and made no labels. A full night against stand-ins for `gh`, `qwen` and PolyStrata made the missing labels in both repos, ran a Cassini issue on `overnight/issue-cassini-5-…` in the Cassini clone and posted its report on that Cassini issue, ran a Nix-forge issue as before, then the hunt in both repos with no report comment and its filed issue in the log. Every prompt carried the skill and no leftover `{{…}}`.
 - **Dec 8, 2026, in the cloud (not on Minty):** shellcheck passes on every script. A full night ran against stand-ins for `gh`, `qwen` and PolyStrata: feedback on an open PR (a comment and a line comment) went into the revision prompt; issues ran oldest first; a finished task's report went to its PR; a timed-out task's report went to its issue with an ntfy alert; a blocked Cassini run opened "Overnight agent: Cassini plan" and posted there without an alert; text with `&` stayed intact; the resuspend flag was written.
 - **Dec 8, 2026, from Qwen Code 0.29.6's own package:** the settings names `permissions.autoMode.classifier.timeouts.stage1Ms`/`stage2Ms`, that stage 1 never thinks, and that `write_file` falls under `Edit` rules.

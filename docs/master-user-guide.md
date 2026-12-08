@@ -82,7 +82,8 @@ A full Android testing kit on the desktop: one Android SDK, a test emulator (`ca
 - **Unit:** none (commands you run: `android-emu`, `android-agents-setup`)
 - **Restart:** `android-emu start`
 - **Health:** `android-emu status`
-- **Key file:** none
+- **Night tests:** the overnight agent on Minty uses these tools with its phone-tools key (`~/.ssh/overnight-phone`), which can only start the phone tools: `phone-tools devices`, `phone-tools emu start|stop`
+- **Key file:** none (the phone-tools key's public half is in `hosts/nixos/default.nix`)
 - **Full guide:** [guides/android-testing.md](guides/android-testing.md)
 
 ### AV1 loop
@@ -727,6 +728,7 @@ The overnight agent works through your `overnight` GitHub issues, then Cassini's
 - **Stop:** `systemctl --user stop overnight-agent`; timer off: `pkexec systemctl disable --now overnight-agent-wake.timer`
 - **Health:** `~/.local/lib/overnight-agent/overnight-agent.sh --check`; logs `~/overnight/logs/<date>/run.log`
 - **Alerts:** ntfy topic `overnight`, only when a task fails (a run that hangs after answering is stopped 3 min after its result and isn't a failure)
+- **Phone tests:** the desktop's emulator (and the Fold, only when plugged in) through `phone-tools`; it stops the emulator when the night ends
 - **Full guide:** [guides/overnight-agent.md](guides/overnight-agent.md)
 
 ### PolyStrata

@@ -18,8 +18,40 @@
   "model": { "name": "qwen4-35b-a3b-ista-iq3xxs-q8t-512k" },
   "privacy": { "usageStatisticsEnabled": false },
   "tools": { "approvalMode": "auto" },
+  "mcpServers": {
+    "mobile": {
+      "command": "ssh",
+      "args": [
+        "-i", "~/.ssh/overnight-phone", "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
+        "-o", "StrictHostKeyChecking=accept-new", "-o", "ConnectTimeout=15",
+        "-o", "ServerAliveInterval=30", "rileyt@nixos.taile9f484.ts.net", "mobile"
+      ]
+    },
+    "maestro": {
+      "command": "ssh",
+      "args": [
+        "-i", "~/.ssh/overnight-phone", "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
+        "-o", "StrictHostKeyChecking=accept-new", "-o", "ConnectTimeout=15",
+        "-o", "ServerAliveInterval=30", "rileyt@nixos.taile9f484.ts.net", "maestro"
+      ]
+    }
+  },
   "permissions": {
-    "allow": ["Bash(git status)", "Edit(/.overnight/**)"],
+    "allow": [
+      "Bash(git status)",
+      "Edit(/.overnight/**)",
+      "mcp__mobile",
+      "mcp__maestro",
+      "Bash(phone-tools *)"
+    ],
+    "deny": [
+      "mcp__mobile__mobile_uninstall_app",
+      "mcp__mobile__mobile_clear_app_data",
+      "mcp__mobile__mobile_login_to_cloud_provider",
+      "mcp__mobile__mobile_allocate_remote_device",
+      "mcp__mobile__mobile_list_remote_devices",
+      "mcp__mobile__mobile_release_remote_device"
+    ],
     "autoMode": {
       "classifier": {
         "timeouts": { "stage1Ms": 60000, "stage2Ms": 120000 }
