@@ -42,10 +42,17 @@ Every Serve route (one list in `tailscale.nix`, so serve, serve-off and the stat
 | https://nixos.taile9f484.ts.net:9443 | 127.0.0.1:9000 | [Portainer](portainer-and-podman.md) | yes |
 | https://nixos.taile9f484.ts.net:8443 | 127.0.0.1:8093 | [Cassini hub](jarvis-hub.md) | yes |
 | https://nixos.taile9f484.ts.net:4310 | 127.0.0.1:4310 | [Nod](nod.md) | yes |
+| https://nixos.taile9f484.ts.net:3010 | 127.0.0.1:3010 | [Homepage](homepage.md) | yes |
+| https://nixos.taile9f484.ts.net:9090 | 127.0.0.1:9090 | [Prometheus](prometheus.md) (no sign-in) | yes, since Dec 7 |
+| https://nixos.taile9f484.ts.net:3100 | 127.0.0.1:3100 | [Loki](loki.md) API (no sign-in) | yes, since Dec 7 |
+| https://nixos.taile9f484.ts.net:9100 | 127.0.0.1:9100 | Node exporter, `/metrics` ([Prometheus](prometheus.md)) | yes, since Dec 7 |
+| https://nixos.taile9f484.ts.net:19531 | 127.0.0.1:19531 | [Journal gateway](journal-gateway-desktop.md), `/browse` (no sign-in) | yes, since Dec 7 |
+| https://nixos.taile9f484.ts.net:8888 | 127.0.0.1:8888 | [SearXNG](searxng.md) (no sign-in) | yes, since Dec 8 |
+| https://nixos.taile9f484.ts.net:11235 | 127.0.0.1:11235 | [Crawl4AI](crawl4ai.md) (token on every call but `/health`) | yes, since Dec 8 |
 
 A route is "on" when its module's `enable` line is `true`; when a module is turned off, its port moves to the retired list and `serve off` removes it.
 
-Retired ports that are switched off at every boot: 3010 (Homepage), 19999 (Netdata), 7575 (homarr), 8081, 8082 (llama.cpp), 8084, 8085 (breeze-tts), 8087 (kokoro), 8088 (open-webui).
+Retired ports that are switched off at every boot: 19999 (Netdata), 7575 (homarr), 8081, 8082 (llama.cpp), 8084, 8085 (breeze-tts), 8087 (kokoro), 8088 (open-webui).
 
 The one public address (Funnel):
 
@@ -254,6 +261,8 @@ Serve routes on Minty (tailnet only, Funnel off):
 |---|---|---|
 | `https://rileys-minty.taile9f484.ts.net:8090` | `127.0.0.1:8090` | [PolyStrata](polystrata.md) |
 | `https://rileys-minty.taile9f484.ts.net` (443) | `127.0.0.1:7860` | Stale: nothing listens on 7860 |
+
+Not through Serve: [qwen serve](qwen-serve.md) listens on Minty's Tailscale address itself at `https://rileys-minty.taile9f484.ts.net:4170`, with a certificate from `tailscale cert`, because qwen serve refuses proxied requests on loopback.
 
 Check it (all ran read-only on Dec 6, 2026):
 

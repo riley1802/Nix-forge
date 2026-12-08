@@ -1,0 +1,15 @@
+# Started by overnight-agent-wake.timer. Holds a sleep lock, runs the user
+# service overnight-agent.service for @USER@, then puts Minty back to sleep if
+# the timer woke it and nobody used it since. Installed by install.sh, which
+# fills in @USER@.
+[Unit]
+Description=Overnight agent: keep Minty awake and run the night's work
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Environment=OVERNIGHT_USER=@USER@
+ExecStart=/usr/local/lib/overnight-agent/overnight-agent-wake.sh
+# 2 AM to 8 AM plus a margin for the last report.
+TimeoutStartSec=6h20min

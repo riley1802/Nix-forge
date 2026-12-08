@@ -7,7 +7,7 @@
 ## At a glance
 | | |
 |---|---|
-| Address | none on the tailnet (loopback only) |
+| Address | https://nixos.taile9f484.ts.net:19531/browse (tailnet only, through Tailscale Serve, **no sign-in**; since Dec 7, 2026) |
 | Local port | 127.0.0.1:19531 |
 | Unit | `systemd-journal-gatewayd.socket` (starts `systemd-journal-gatewayd.service` on the first request) |
 | Config | `modules/services/status-pages.nix` |
@@ -19,13 +19,13 @@ Source files: `modules/services/status-pages.nix`, `hosts/nixos/default.nix`, `R
 
 - On/off line: `my.services.status-pages.enable = true;` in `hosts/nixos/default.nix`. The same module also runs the node exporter on `127.0.0.1:9100` (see [Prometheus](prometheus.md)).
 - `services.journald.gateway` on port `19531`.
-- The NixOS module would listen on every address; this config forces the socket to `127.0.0.1:19531` only, so only programs on this computer (n8n) can read it. Nothing is opened on the LAN or the tailnet.
+- The NixOS module would listen on every address; this config forces the socket to `127.0.0.1:19531`. n8n reads it there. Since Dec 7, 2026 (your pick, for its Homepage card) Tailscale Serve also publishes it at https://nixos.taile9f484.ts.net:19531 (`modules/network/tailscale.nix`). Nothing is opened on the LAN, and the firewall stays closed.
 - Socket-activated: systemd holds the port open and starts the gateway when something connects.
-- No sign-in. Anything running on the desktop can read every log line through it.
+- No sign-in. Anything on the desktop, and any device on the tailnet, can read every log line through it. Minty's gateway is the same.
 
 ## Hook it up
 - **[n8n](n8n.md):** an HTTP Request node pointed at `http://127.0.0.1:19531/entries?...` (n8n runs on the same machine). The exact workflows that use it live in n8n's own database, not in this repo.
-- **Your browser on the desktop:** http://127.0.0.1:19531/browse shows a simple log browser (gatewayd's built-in page).
+- **Your browser:** https://nixos.taile9f484.ts.net:19531/browse from any tailnet device (or http://127.0.0.1:19531/browse on the desktop) shows a simple log browser (gatewayd's built-in page). It's the **Desktop journal** card on [Homepage](homepage.md).
 - From other devices it is not reachable on purpose. To search logs from anywhere, use [Grafana](grafana.md) with [Loki](loki.md).
 
 ## Use it
@@ -78,7 +78,7 @@ Commit and push `staging` ([GitOps and deploys](gitops-and-deploys.md)). To drop
 
 ## Change its settings
 - **Port:** `port = 19531;` and the `"127.0.0.1:19531"` line in `modules/services/status-pages.nix` must change together. Update the n8n workflows that call it.
-- Keep it on loopback. Putting it on the tailnet would hand every log line to anyone on the tailnet with no sign-in.
+- Keep the socket on loopback; the tailnet gets it only through Serve. To take it off the tailnet, remove the 19531 entry from `routes` in `modules/network/tailscale.nix` (the next boot runs `serve off` for it) and its Homepage card.
 
 ## Troubleshooting
 | Symptom | Cause | Check | Fix |

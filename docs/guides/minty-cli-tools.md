@@ -32,7 +32,7 @@ for c in claude cursor-agent agy zed uv llama; do printf '%s: ' $c; $c --version
 - `agy` and `llama`: reinstall the way you installed them; how wasn't recorded.
 
 ## Point an agent at local models
-PolyStrata speaks the OpenAI API at `http://127.0.0.1:8090/v1` with the key in `~/.config/polystrata/api-key`. Any tool with an "OpenAI-compatible" provider setting can use it. Claude Code on Qwen4 isn't set up.
+PolyStrata speaks the OpenAI API at `http://127.0.0.1:8090/v1` with the key in `~/.config/polystrata/api-key`. Any tool with an "OpenAI-compatible" provider setting can use it. Qwen3.6 (`qwen3.6-35b-a3b-ud-q3_k_m`) has a 128K context and also reads pictures sent as an `image_url` part; see [PolyStrata](polystrata.md). Qwen4 is `qwen4-35b-a3b-ista-iq3xxs-q8t` (old name `qwen4-35b-a3b-ud-q3_k_xl` also works). Claude Code on Qwen4 isn't set up.
 
 ## Remove one
 Delete its folder or binary from the path above.

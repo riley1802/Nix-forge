@@ -4,6 +4,8 @@ One short section for everything running on Riley's devices: what it is, where i
 
 **Rule:** anything added to any device gets a section here and a full guide, written with the change.
 
+**Homepage rule:** anything on any device that is reachable on Tailscale also gets a card on [Homepage](guides/homepage.md), in the same change.
+
 **Commands:** written from the config and the devices on Dec 6, 2026. Desktop commands haven't been test-run. Minty and Pi commands marked as run in each guide's Tested section ran read-only. Read-only checks (status, logs, health) are safe to try first.
 
 ## Devices
@@ -74,7 +76,7 @@ Tailscale is the private network (the "tailnet", `taile9f484.ts.net`) that joins
 ## Desktop
 
 ### Android app testing
-A full Android testing kit on the desktop: one Android SDK, a test emulator (`cassini-test`), Android Studio, Maestro, mobile-mcp and scrcpy.
+A full Android testing kit on the desktop: one Android SDK, a test emulator (`cassini-test`), Android Studio, Maestro, mobile-mcp and scrcpy, for Claude Code, Cursor, agy and Qwen Code.
 
 - **Where:** NixOS desktop (`nixos`)
 - **Unit:** none (commands you run: `android-emu`, `android-agents-setup`)
@@ -142,6 +144,16 @@ Cleanuparr watches the download queues of Sonarr, Radarr, Lidarr and qBittorrent
 - **Health:** `systemctl status cleanuparr.service --no-pager`
 - **Key file:** none in the repo; its login and the API keys it stores are in `/var/lib/cleanuparr`
 - **Full guide:** [guides/cleanuparr.md](guides/cleanuparr.md)
+
+### Crawl4AI
+Crawl4AI opens a web page in a headless browser and hands it back as clean Markdown, so agents can read pages. It's the reading half of the local research tools; [SearXNG](#searxng) is the search half.
+
+- **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:11235 (tailnet only, token needed on every call except `/health`); playground at `/playground`
+- **Unit:** `podman-crawl4ai.service` (a Podman container)
+- **Restart:** `pkexec systemctl restart podman-crawl4ai.service`
+- **Health:** `curl -s http://127.0.0.1:11235/health`
+- **Key file:** `/var/lib/crawl4ai/env` (root only, made on first start, not in git): the API token
+- **Full guide:** [guides/crawl4ai.md](guides/crawl4ai.md)
 
 ### Disks and mounts
 This module mounts the desktop's three extra disks: the vault SSD at `/vault`, the Samsung NVMe at `/data`, and the 4 TB USB game drive at `/mnt/game-drive`.
@@ -214,11 +226,11 @@ Three self-hosted GitHub Actions runners live on the desktop.
 - **Full guide:** [guides/github-runners.md](guides/github-runners.md)
 
 ### GitOps and deploys
-This is how a change to the config reaches the desktop: you push to the `staging` branch, a check builds it on the desktop's own runner, a green check moves `main`, and Comin on the desktop switches to `main` within about a minute.
+This is how a change to the config reaches the desktop: you push to the `staging` branch (or merge a pull request into `staging`), a check builds it on the desktop's own runner, a green check moves `main`, and Comin on the desktop switches to `main` within about a minute. Pull requests always go into `staging`; one aimed at `main` gets a red X.
 
 - **Where:** NixOS desktop (`nixos`); https://github.com/riley1802/Nix-forge (Actions tab and commit statuses)
 - **Unit:** `comin.service`, `deploy-report@<commit>.service`, `github-runner-nix-forge.service`
-- **Restart:** `sudo systemctl stop comin.service`
+- **Restart:** `pkexec systemctl stop comin.service`
 - **Health:** `systemctl status comin.service --no-pager`
 - **Key file:** `secrets/github-deploy-status.age` (decrypted to `/run/agenix/github-deploy-status`, root-only); `/run/agenix/ntfy-passwords` for the failure push
 - **Full guide:** [guides/gitops-and-deploys.md](guides/gitops-and-deploys.md)
@@ -242,6 +254,16 @@ A small Discord bot that lets you DM questions to your homelab.
 - **Health:** `systemctl status homelab-ask-bot.service --no-pager`
 - **Key file:** `~/.config/homelab-ask-bot/discord-token`, `~/.config/homelab-ask-bot/allowed-user-id`, `~/.config/homelab-ask-bot/ask-key` (not in git, mode 600)
 - **Full guide:** [guides/homelab-ask-bot.md](guides/homelab-ask-bot.md)
+
+### Homepage
+Homepage is your start page: every service on the tailnet in one place, with a status dot on each card (hover it for the response time), storage and CPU temperature on top, and live Jellyfin, Immich and qBittorrent numbers.
+
+- **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:3010 (tailnet only); Chrome on the desktop opens it at startup
+- **Unit:** `homepage-dashboard.service`
+- **Restart:** `pkexec systemctl restart homepage-dashboard`
+- **Health:** `systemctl status homepage-dashboard --no-pager`
+- **Keys:** `pkexec homepage-keys` saves the Immich and Jellyfin API keys (root-only file, not in git)
+- **Full guide:** [guides/homepage.md](guides/homepage.md)
 
 ### Immich
 Immich is the self-hosted photo and video backup and gallery.
@@ -286,9 +308,9 @@ Jellyfin is the home media server: it plays the TV shows, movies and music that 
 ### Journal gateway (desktop)
 `systemd-journal-gatewayd` is a small read-only web page that hands out the desktop's log lines (the systemd journal) over HTTP.
 
-- **Where:** NixOS desktop (`nixos`)
+- **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:19531/browse (tailnet only, **no sign-in**)
 - **Unit:** `systemd-journal-gatewayd.socket` (starts `systemd-journal-gatewayd.service` on the first request)
-- **Restart:** `sudo systemctl restart systemd-journal-gatewayd.socket`
+- **Restart:** `pkexec systemctl restart systemd-journal-gatewayd.socket`
 - **Health:** `systemctl status systemd-journal-gatewayd.socket --no-pager`
 - **Key file:** none
 - **Full guide:** [guides/journal-gateway-desktop.md](guides/journal-gateway-desktop.md)
@@ -316,9 +338,9 @@ Lidarr runs the music library: add an artist, and it finds albums through Prowla
 ### Loki
 Loki stores every log line the desktop writes, for one year, so you can search them in [Grafana](guides/grafana.md).
 
-- **Where:** NixOS desktop (`nixos`)
+- **Where:** NixOS desktop (`nixos`); API at https://nixos.taile9f484.ts.net:3100 (tailnet only, no sign-in, no web page; read logs in Grafana)
 - **Unit:** `loki.service`
-- **Restart:** `sudo systemctl restart loki.service`
+- **Restart:** `pkexec systemctl restart loki.service`
 - **Health:** `curl -s http://127.0.0.1:3100/ready`
 - **Key file:** none
 - **Full guide:** [guides/loki.md](guides/loki.md)
@@ -348,10 +370,20 @@ n8n is the workflow automation editor: you build workflows out of boxes ("nodes"
 
 - **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:5678 (tailnet only)
 - **Unit:** `n8n.service`
-- **Restart:** `sudo systemctl restart n8n.service`
+- **Restart:** `pkexec systemctl restart n8n.service`
 - **Health:** `systemctl status n8n.service --no-pager`
 - **Key file:** none in this repo. Credentials you save inside n8n live in n8n's own data
 - **Full guide:** [guides/n8n.md](guides/n8n.md)
+
+### n8n workflow export
+Every night at 4 AM, a JSON copy of every n8n workflow, 30 nights kept: the safety net for letting Nod edit workflows.
+
+- **Where:** NixOS desktop (`nixos`); saved in `/var/lib/private/n8n-export/` (root only)
+- **Unit:** `n8n-export.service` + `n8n-export.timer`; `n8n-export-alert.service` posts a failed run to ntfy `backup`
+- **Restart:** one-shot; run it now with `pkexec systemctl start n8n-export.service`
+- **Health:** `systemctl status n8n-export.service --no-pager`
+- **Key file:** none. Credentials are not in the export. Read a night with `n8n-export-copy`
+- **Full guide:** [guides/n8n-export.md](guides/n8n-export.md)
 
 ### Nemotron Speech (live speech-to-text)
 Nemotron Speech Streaming EN 0.6B turns speech into text, live or from a file.
@@ -397,10 +429,11 @@ A small local command gate for the Discord operator.
 Nod is n8n Labs' open-source personal agent (a research preview), self-hosted here as a trial.
 
 - **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:4310 (tailnet only)
-- **Unit:** `nod-server.service` (runs the whole container stack)
-- **Restart:** `sudo systemctl restart nod-server.service`
+- **Unit:** `nod-server.service` (runs the whole container stack); `nod-n8n-bridge.socket` (bridge to n8n, port 5690, Podman bridges only)
+- **Restart:** `pkexec systemctl restart nod-server.service`
 - **Health:** `systemctl status nod-server.service --no-pager`
-- **Key file:** `/var/lib/nod-server/secrets.env` (root only; sign-in token, vault key, Postgres password). Optional model key file: `my.services.nod.model.keyFile` (not set)
+- **Key file:** `/var/lib/nod-server/secrets.env` (root only; sign-in token, vault key, Postgres password). Optional model key file: `my.services.nod.model.keyFile` (not set). The n8n access token lives in Nod's own app settings, not in this repo
+- **n8n hookup:** Nod's n8n app at `http://host.containers.internal:5690` with n8n's MCP access token, every workflow switched on, ask-first rule for publish, unpublish, archive and run; safety net is the [n8n workflow export](guides/n8n-export.md)
 - **Full guide:** [guides/nod.md](guides/nod.md)
 
 ### ntfy
@@ -476,9 +509,9 @@ One PostgreSQL server holds the databases of Immich, FreshRSS and the Cassini hu
 ### Prometheus and the node exporter
 Prometheus stores the desktop's machine stats (CPU, memory, disks, network, failed services) for one year.
 
-- **Where:** NixOS desktop (`nixos`)
+- **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:9090 and node exporter https://nixos.taile9f484.ts.net:9100/metrics (tailnet only, no sign-in)
 - **Unit:** `prometheus.service`, `prometheus-node-exporter.service`
-- **Restart:** `sudo systemctl restart prometheus.service`
+- **Restart:** `pkexec systemctl restart prometheus.service`
 - **Health:** `curl -s http://127.0.0.1:9090/-/ready`
 - **Key file:** none
 - **Full guide:** [guides/prometheus.md](guides/prometheus.md)
@@ -498,10 +531,20 @@ qBittorrent is the torrent client.
 
 - **Where:** NixOS desktop (`nixos`); http://nixos.taile9f484.ts.net:8080 (tailnet only, asks for the WebUI login)
 - **Unit:** `qbittorrent.service`; `qbittorrent-prefer-video.service` + `.timer` (queue helper, every minute)
-- **Restart:** `sudo systemctl restart qbittorrent.service`
+- **Restart:** `pkexec systemctl restart qbittorrent.service`
 - **Health:** `systemctl status qbittorrent.service --no-pager`
 - **Key file:** WebUI user and password hash saved in `/var/lib/qBittorrent/qBittorrent/config/webui-username-line` and `webui-password-line` (never in Git)
 - **Full guide:** [guides/qbittorrent.md](guides/qbittorrent.md)
+
+### Qwen Code
+Qwen's terminal coding agent, using Qwen3.6 on Minty through PolyStrata. It has the same Android test tools as Claude Code, so Qwen3.6 can test apps on the emulator and the Fold.
+
+- **Where:** NixOS desktop (`nixos`); the model runs on Minty
+- **Unit:** none (commands you run: `qwen`, `qwen-code-setup`)
+- **Restart:** quit and run `qwen` again
+- **Health:** `qwen mcp list` (phone tools) and `qwen-code-setup` (key and PolyStrata reachable)
+- **Key file:** `~/.config/polystrata/api-key` on the desktop, a copy of Minty's
+- **Full guide:** [guides/qwen-code.md](guides/qwen-code.md)
 
 ### Radarr
 Radarr runs the movie library: it tracks the movies Riley wants, asks Prowlarr for torrents, sends them to qBittorrent, and moves finished movies into the movie library for Jellyfin.
@@ -512,6 +555,16 @@ Radarr runs the movie library: it tracks the movies Riley wants, asks Prowlarr f
 - **Health:** `systemctl status radarr.service --no-pager`
 - **Key file:** none in the repo; Radarr's API key is in its `config.xml`
 - **Full guide:** [guides/radarr.md](guides/radarr.md)
+
+### SearXNG
+SearXNG is a private search page and search API: it asks many search engines at once and keeps no account or history. Agents call it for JSON results; you can use it in the browser too.
+
+- **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:8888 (tailnet only, no sign-in)
+- **Unit:** `searx.service`; helpers `searx-init.service` (writes the settings at start), `searxng-secret.service` (makes the secret key once)
+- **Restart:** `pkexec systemctl restart searx.service`
+- **Health:** `curl -s http://127.0.0.1:8888/healthz`
+- **Key file:** `/var/lib/searxng-secret/env` (made once, not in git): the secret key. Nothing to paste
+- **Full guide:** [guides/searxng.md](guides/searxng.md)
 
 ### Seerr
 Seerr (formerly Jellyseerr) is the request page: pick a show or movie, and it hands the request to Sonarr or Radarr.
@@ -542,6 +595,16 @@ Sonarr runs the TV library: it tracks the shows Riley wants, asks Prowlarr for t
 - **Health:** `systemctl is-active llama-cpp-spark.service`
 - **Key file:** `secrets/llama-api-key.age` -> `/run/agenix/llama-api-key` (mode 0440, group `users`)
 - **Full guide:** [guides/spark.md](guides/spark.md)
+
+### Rust game server
+A Rust dedicated server with Carbon: everything 10000x, instant crafting, 3000 map, 10 slots, tailnet only.
+
+- **Where:** NixOS desktop (`nixos`); join in Rust with F1 then `client.connect 100.84.132.3:28015` (tailnet only)
+- **Unit:** `rust-server.service` (the game), `rust-server-update.service` (SteamCMD, Carbon and plugins, before each start), `rust-server-rates.path` (puts 10000x into new config files), `rust-server-wipe-restart.timer` (restart on wipe day, first Thursday 2 PM)
+- **Restart:** `pkexec systemctl restart rust-server` (installs updates too, unless it updated under an hour ago); `pkexec systemctl start rust-server-wipe-restart` restarts with a forced update
+- **Health:** `systemctl status rust-server --no-pager` and `journalctl -u rust-server -n 50 --no-pager`
+- **Key file:** `/var/lib/rust-server/rcon-password` (made on first start, never in the repo)
+- **Full guide:** [guides/rust-server.md](guides/rust-server.md)
 
 ### Steam
 Steam is installed from Nix.
@@ -575,6 +638,15 @@ Vaultwarden is a Bitwarden-compatible password server.
 
 
 ## Minty
+
+### GitHub keys on Minty
+SSH keys that let Minty pull and push your GitHub repos, for you and for local agents (opencode, Qwen4).
+
+- **Where:** Minty; account key `~/.ssh/github_minty` (push + pull, all repos), read-only deploy key `~/.ssh/nixforge_deploy` (Nix-forge only); `~/.ssh/config` picks them
+- **Use:** `git -C ~/Nix-forge pull`; push only work branches, then open a PR
+- **Health:** `ssh -T git@github.com` says "successfully authenticated"; `git -C ~/Nix-forge push --dry-run origin HEAD` shows no "Permission denied"
+- **Commits:** set `git config --global user.name` and `user.email` once (empty for now)
+- **Full guide:** [guides/minty-github-keys.md](guides/minty-github-keys.md)
 
 ### Hermes agent
 Hermes is an AI agent you text through a chat app (you picked Discord) that runs tasks on Minty's terminal.
@@ -637,23 +709,52 @@ Open WebUI is a ChatGPT-style web page for local models.
 - **Full guide:** [guides/open-webui.md](guides/open-webui.md)
 
 ### opencode
-opencode is a terminal and web coding agent, hooked to your own models on PolyStrata (Qwen4 by default, Flint on request).
+opencode is a terminal and web coding agent, hooked to your own models on PolyStrata (Qwen4 by default; Qwen3.6 for prose and Flint on request).
 
 - **Where:** Minty; run `opencode` in a project folder (`~/.opencode/bin/opencode` in scripts). Config `~/.config/opencode/opencode.json`; background server `opencode serve --service` on http://127.0.0.1:49374, **no systemd unit**
-- **Use:** `opencode` opens on Qwen4; `/models` (or Ctrl+X, M) switches to Flint; one-shot: `opencode run "prompt"`
+- **Use:** `opencode` opens on Qwen4; `/models` (or Ctrl+X, M) switches to Qwen3.6 (prose, 128K context) or Flint, or to a set context size (e.g. "Qwen3.6 (prose) 64K"); one-shot: `opencode run "prompt"`
 - **Restart:** after config edits `opencode reload`; server: `pgrep -af 'opencode serve'`
-- **Health:** `~/.opencode/bin/opencode models | grep polystrata` lists 2 models; logs `~/.local/share/opencode/log/opencode.log`
+- **Skills:** your agent-skills (profile + 4 skills) load from `~/.config/opencode/skills/` and `AGENTS.md`, symlinked to the Nix-forge clone; `git pull` there updates them. See the guide's "Your skills" section
+- **Health:** `~/.opencode/bin/opencode models | grep polystrata` lists 11 models (3 base + 8 context sizes); logs `~/.local/share/opencode/log/opencode.log`
 - **Full guide:** [guides/opencode.md](guides/opencode.md)
 
+### Overnight agent
+The overnight agent works through your `overnight` GitHub issues, then Cassini's build plan, while you sleep: Qwen4 codes and opens a PR, Qwen3.6 posts a short report on it, and you merge or reply with changes. Problems it finds become `overnight-found` issues that wait for your OK.
+
+- **Where:** Minty; wakes at 2:00, starts after 30 idle minutes, stops starting work at 8:00, 2 h per task. Settings `~/.config/overnight-agent/agent.env`
+- **Unit:** `overnight-agent-wake.timer` and `.service` (system), `overnight-agent.service` (user: use `systemctl --user`)
+- **Use:** add an issue labeled `overnight` (Nix-forge or Cassini); approve one of its finds by adding `overnight` to an `overnight-found` issue, or close it to say no; comment on its PR to ask for changes; run now with `OVERNIGHT_SKIP_IDLE=1 ~/.local/lib/overnight-agent/overnight-agent.sh`
+- **Stop:** `systemctl --user stop overnight-agent`; timer off: `pkexec systemctl disable --now overnight-agent-wake.timer`
+- **Health:** `~/.local/lib/overnight-agent/overnight-agent.sh --check`; logs `~/overnight/logs/<date>/run.log`
+- **Alerts:** ntfy topic `overnight`, only when a task fails (a run that hangs after answering is stopped 3 min after its result and isn't a failure)
+- **Full guide:** [guides/overnight-agent.md](guides/overnight-agent.md)
+
 ### PolyStrata
-PolyStrata is the one local model server on Minty.
+PolyStrata is the one local model server on Minty: Qwen4 (coding), Qwen3.6 (prose, also reads pictures) and Flint, one loaded at a time.
 
 - **Where:** Minty (`rileys-minty`, user `riley`); https://rileys-minty.taile9f484.ts.net:8090 (tailnet only, through Tailscale Serve)
 - **Unit:** `polystrata.service` (user unit: use `systemctl --user`)
 - **Restart:** `systemctl --user restart polystrata`
 - **Health:** `systemctl --user status polystrata --no-pager`
 - **Key file:** `~/.config/polystrata/api-key` (mode 600)
+- **Qwen4:** `qwen4-35b-a3b-ista-iq3xxs-q8t`, ISTA IQ3_XXS with Unsloth's Q8_0 table (since Dec 6); the old name still works; rollback steps in the full guide
+- **Qwen3.6 context:** 128K tokens (since Dec 6); a chat longer than that gets a clear error
+- **Context sizes (since Dec 7):** add `-32k`/`-64k`/`-128k` to the Qwen3.6 name, `-64k`/`-128k`/`-256k`/`-512k`/`-1m` to Qwen4's (512K and 1M since Dec 8; a 480K prompt takes about 33 min to read, and past 512K is untested), `-64k`/`-128k` to Flint's, e.g. `qwen4-35b-a3b-ista-iq3xxs-q8t-64k`; same model, one config file per size; switching sizes reloads the model
+- **Pictures:** Qwen3.6 only, sent as an OpenAI `image_url` part (base64); reader on the CPU, no GPU memory; picture limit 1024 tokens, so 9 px text reads, and a picture request takes about 20 to 25 s
 - **Full guide:** [guides/polystrata.md](guides/polystrata.md)
+
+### Qwen Code from the phone (qwen serve)
+Qwen Code on Minty as an always-on web page, so you can tell it what to do from the Fold over Tailscale. Same settings, rules and skills as Minty's terminal Qwen Code; chats are saved.
+
+- **Where:** Minty; https://rileys-minty.taile9f484.ts.net:4170 (tailnet only, HTTPS with Tailscale's certificate). Open it with your phone link, which holds the token
+- **Unit:** `qwen-serve.service` (user: use `systemctl --user`); `qwen-serve-cert.timer` (system, daily certificate check)
+- **Restart:** `systemctl --user restart qwen-serve`
+- **Health:** `systemctl --user status qwen-serve --no-pager`; logs `journalctl --user -u qwen-serve -n 50`
+- **Approval mode:** Auto (set in `~/.qwen/settings.json`, shared with terminal Qwen Code)
+- **Key file:** `~/.config/qwen-serve/token` (mode 600); phone link `~/.config/qwen-serve/phone-link`
+- **Install:** `pkexec apt install qrencode`, then `bash minty/qwen-serve/install.sh`
+- **Phone QR codes:** `bash minty/qwen-serve/phone-qr.sh` (code 1 opens the page signed in; code 2 is the token for the page's token box). Bookmark the page in Chrome right after scanning code 1; the bookmark gets you back in after closing the tab (tested Dec 8). The token itself never changes on its own
+- **Full guide:** [guides/qwen-serve.md](guides/qwen-serve.md)
 
 ### Strata Terminal
 Strata Terminal is the desktop app from the Strata project, separate from [PolyStrata](guides/polystrata.md) (the server you use).

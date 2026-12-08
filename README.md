@@ -93,11 +93,11 @@ by `nixos-generate-config` and should not be edited by hand.
 - Netdata was removed. `modules/network/tailscale.nix` still turns off a
   leftover Serve route on port 19999. PIA's port-forward API also uses
   outbound HTTPS to port 19999. That is not a local listener. The same
-  unit turns off retired Serve ports: 3010 (Homepage), 19999 (Netdata),
+  unit turns off retired Serve ports: 19999 (Netdata),
   7575 (homarr), 8081, 8082, 8084, 8085, 8087, and 8088.
   Port 8083 is Spark-X2.6-4B when `my.services.spark.enable` is true.
   Active Serve ports are 2283 Immich, 5678 n8n, 2586 ntfy, 3001 Uptime
-  Kuma, 8083 Spark, 11011 Cleanuparr, and 3000 Grafana.
+  Kuma, 8083 Spark, 11011 Cleanuparr, 3000 Grafana, and 3010 Homepage.
 - Jellyfin, lidarr-drive, and the other arr apps live in
   `modules/services/arr/`. With `lidarr-drive` enabled, the nightly copy
   timer is installed and uses the desktop user's rclone config at
@@ -219,7 +219,10 @@ The NixOS firewall stays enabled.
   source. The first sign-in is admin/admin; change it at once. The secret key
   is `secrets/grafana-secret-key.age`. The Node Exporter Full dashboard is a
   pinned, read-only file in `modules/infra/grafana-dashboards/`.
-- Loki listens on `127.0.0.1:3100` only and keeps one year of logs under
+- Prometheus (`127.0.0.1:9090`) and Loki (`127.0.0.1:3100`) are also on
+  Tailscale Serve since Dec 7, 2026 (`nixos.taile9f484.ts.net:9090` and
+  `:3100`, no sign-in), for their Homepage cards.
+- Loki listens on `127.0.0.1:3100` and keeps one year of logs under
   `/var/lib/loki`. Fluent Bit reads the systemd journal, Podman containers
   included, and sends it there. Grafana has Loki as a data source: Explore,
   then Loki, then a query such as `{unit="grafana.service"}`. Labels are
@@ -561,6 +564,10 @@ RustDesk is the remote desktop host for Android on the tailnet. Direct
 access is TCP port 21118 on `tailscale0` only. The client is
 `rustdesk-flutter` from nixpkgs-unstable, the Wayland Flutter client.
 
+## Rust game server
+
+`modules/gaming/rust-server.nix` runs a Rust dedicated server with the Carbon mod framework as a native systemd service, tailnet only (game 28015/UDP, query 28017/UDP, RCON 28016/TCP on `tailscale0`). Everything is 10000x, crafting is instant, the map is 3000 with a new random seed each forced wipe, 10 slots. It restarts itself on wipe day (first Thursday, 2 PM) to install Facepunch's update. Game files live in `/var/lib/rust-server`. Guide: `docs/guides/rust-server.md`.
+
 ## Steam
 
 Steam is `modules/gaming/steam.nix`. The client comes from Nix. Games, workshop files, and Wallpaper Engine stay in `/games/steam-library` on the root disk (`~/.local/share/Steam/steamapps` points there). That directory is not in the Nix store, so a reboot or rebuild does not delete it. Install Wallpaper Engine from inside Steam after logging in. Do not put the library on the NTFS drive at `/mnt/game-drive`.
@@ -585,7 +592,9 @@ It connects outbound to Discord only (no listener port). Credentials live in
 `modules/services/status-pages.nix` exposes read-only loopback endpoints for
 n8n homelab workflows: Prometheus node exporter metrics at
 `http://127.0.0.1:9100/metrics` and the systemd journal gateway at
-`http://127.0.0.1:19531`. Nothing is opened on the LAN or tailnet.
+`http://127.0.0.1:19531`. Nothing is opened on the LAN. Since Dec 7, 2026
+Tailscale Serve also publishes both on the tailnet, with no sign-in
+(`nixos.taile9f484.ts.net:9100` and `:19531`), for their Homepage cards.
 
 ## Backups
 
@@ -740,7 +749,9 @@ Turn it off with `nixctl disable dev/claude-remote`.
 The repo is `riley1802/Nix-forge`. Day-to-day changes deploy through GitOps,
 not by pushing straight to `main`.
 
-1. Edit and commit on branch `staging`, then push `staging`.
+1. Edit and commit on branch `staging`, then push `staging`. Pull requests
+   go into `staging` too (set the base by hand: the repo's default branch is
+   `main`).
 2. `.github/workflows/check.yml` runs on the self-hosted runner `nixos` (label
    `nix-forge`): `lint` (`nixfmt`, `statix`, `deadnix`), `build`
    (`nix flake check --show-trace` and `nix build`), then `promote`.
@@ -758,6 +769,11 @@ would skip the check and still deploy. `.githooks/pre-push` refuses pushes to
 ```sh
 git config core.hooksPath .githooks
 ```
+
+The same gap covers pull requests: `.github/workflows/pr-base.yml` puts a red
+X on any PR aimed at `main`. If something lands on `main` anyway, the next
+promote fails with "staging is behind main"; fix it with a PR into `staging`
+that merges `origin/main`.
 
 Local `nixctl` tools still exist for map, status, logs, and one-off applies on
 the machine. GitOps is how committed changes reach the running system after

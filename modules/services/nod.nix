@@ -32,9 +32,16 @@
 # model.keyFile at each start; with none, Nod starts and shows the model
 # connection as needing attention.
 #
-# n8n: connected in Nod's own page (Apps, n8n), with the token from n8n's
-# Settings, Instance-level MCP. Inside Nod's container, localhost is the
-# container, so the address to enter is the tailnet one.
+# n8n: connected in Nod's own page (Apps, n8n), with the access token from
+# n8n's Settings, Instance-level MCP. Inside Nod's container, localhost is
+# the container, and the tailnet address timed out on Dec 8 (the firewall
+# opens n8n's 5678 on tailscale0 only, and Nod's traffic comes in on a
+# Podman bridge). So, when n8n is on too, a small bridge (systemd's
+# socket proxy) listens on port 5690 and passes each connection to n8n on
+# 127.0.0.1:5678, and the firewall opens 5690 on Podman's bridges only.
+# The address to enter in Nod is http://host.containers.internal:5690.
+# Any container on a Podman bridge can reach n8n there, not only Nod; n8n
+# still asks for its login or a token.
 #
 # Remove: set my.services.nod.enable = false. The stack stops and its
 # containers go; the data stays in Podman volumes nod_* and in
@@ -76,6 +83,11 @@ let
           - /tmp:size=512m
           - /home/node:mode=700,size=256m,U
   '';
+
+  # The bridge to n8n (see the header). n8n itself listens on 127.0.0.1:5678
+  # (services/n8n.nix); 5679 is n8n's task-runner broker.
+  bridgePort = 5690;
+  n8nLocal = "127.0.0.1:5678";
 
   stateDir = "/var/lib/nod-server";
   secretsFile = "${stateDir}/secrets.env";
@@ -145,68 +157,115 @@ in
     };
   };
 
-  config = lib.mkIf cfg.enable {
-    assertions = [
+  config = lib.mkIf cfg.enable (
+    lib.mkMerge [
       {
-        assertion = config.my.services.podman.enable;
-        message = "services/nod needs services/podman (its Docker-compatible socket)";
-      }
-      {
-        assertion = config.my.network.tailscale.enable;
-        message = "services/nod needs network/tailscale (it is reached through Tailscale Serve)";
-      }
-    ];
-
-    environment.systemPackages = [ nodToken ];
-
-    systemd.services.nod-server = {
-      description = "Nod (n8n Labs agent) on 127.0.0.1:${toString cfg.port}";
-      wantedBy = [ "multi-user.target" ];
-      requires = [ "podman.socket" ];
-      after = [
-        "podman.socket"
-        "network-online.target"
-      ];
-      wants = [ "network-online.target" ];
-      environment = {
-        DOCKER_HOST = "unix:///run/docker.sock";
-        # The server container's env_file.
-        NOD_ENV_FILE = envFile;
-        # Podman's compat API builds with the classic build endpoint.
-        DOCKER_BUILDKIT = "0";
-        COMPOSE_BAKE = "false";
-      };
-      preStart = ''
-        set -eu
-        umask 077
-        if [ ! -s ${secretsFile} ]; then
+        assertions = [
           {
-            printf 'NOD_AUTH_TOKEN=%s\n' "$(${pkgs.openssl}/bin/openssl rand -hex 32)"
-            printf 'NOD_VAULT_KEY=%s\n' "$(${pkgs.openssl}/bin/openssl rand -base64 32)"
-            printf 'NOD_POSTGRES_PASSWORD=%s\n' "$(${pkgs.openssl}/bin/openssl rand -hex 32)"
-          } > ${secretsFile}.new
-          mv ${secretsFile}.new ${secretsFile}
-        fi
-        {
-          cat ${settingsFile} ${secretsFile}
-          ${lib.optionalString (cfg.model.keyFile != null) ''
-            printf 'OPENAI_COMPATIBLE_API_KEY=%s\n' "$(tr -d '\n' < ${cfg.model.keyFile})"
-          ''}
-        } > ${envFile}.new
-        mv ${envFile}.new ${envFile}
-      '';
-      # Attached `up`: the unit is active at once (a deploy does not wait for
-      # the first image build) and container logs go to the journal.
-      script = "exec ${compose} up --build --remove-orphans";
-      # Removes the containers and networks; the volumes (Nod's data) stay.
-      postStop = "${compose} down || true";
-      serviceConfig = {
-        StateDirectory = "nod-server";
-        StateDirectoryMode = "0700";
-        Restart = "on-failure";
-        RestartSec = 60;
-        TimeoutStopSec = 180;
-      };
-    };
-  };
+            assertion = config.my.services.podman.enable;
+            message = "services/nod needs services/podman (its Docker-compatible socket)";
+          }
+          {
+            assertion = config.my.network.tailscale.enable;
+            message = "services/nod needs network/tailscale (it is reached through Tailscale Serve)";
+          }
+        ];
+
+        environment.systemPackages = [ nodToken ];
+
+        systemd.services.nod-server = {
+          description = "Nod (n8n Labs agent) on 127.0.0.1:${toString cfg.port}";
+          wantedBy = [ "multi-user.target" ];
+          requires = [ "podman.socket" ];
+          after = [
+            "podman.socket"
+            "network-online.target"
+          ];
+          wants = [ "network-online.target" ];
+          environment = {
+            DOCKER_HOST = "unix:///run/docker.sock";
+            # The server container's env_file.
+            NOD_ENV_FILE = envFile;
+            # Podman's compat API builds with the classic build endpoint.
+            DOCKER_BUILDKIT = "0";
+            COMPOSE_BAKE = "false";
+          };
+          preStart = ''
+            set -eu
+            umask 077
+            if [ ! -s ${secretsFile} ]; then
+              {
+                printf 'NOD_AUTH_TOKEN=%s\n' "$(${pkgs.openssl}/bin/openssl rand -hex 32)"
+                printf 'NOD_VAULT_KEY=%s\n' "$(${pkgs.openssl}/bin/openssl rand -base64 32)"
+                printf 'NOD_POSTGRES_PASSWORD=%s\n' "$(${pkgs.openssl}/bin/openssl rand -hex 32)"
+              } > ${secretsFile}.new
+              mv ${secretsFile}.new ${secretsFile}
+            fi
+            {
+              cat ${settingsFile} ${secretsFile}
+              ${lib.optionalString (cfg.model.keyFile != null) ''
+                printf 'OPENAI_COMPATIBLE_API_KEY=%s\n' "$(tr -d '\n' < ${cfg.model.keyFile})"
+              ''}
+            } > ${envFile}.new
+            mv ${envFile}.new ${envFile}
+          '';
+          # Attached `up`: the unit is active at once (a deploy does not wait for
+          # the first image build) and container logs go to the journal.
+          script = "exec ${compose} up --build --remove-orphans";
+          # Removes the containers and networks; the volumes (Nod's data) stay.
+          postStop = "${compose} down || true";
+          serviceConfig = {
+            StateDirectory = "nod-server";
+            StateDirectoryMode = "0700";
+            Restart = "on-failure";
+            RestartSec = 60;
+            TimeoutStopSec = 180;
+          };
+        };
+      }
+
+      (lib.mkIf config.my.services.n8n.enable {
+        assertions = [
+          {
+            # "podman+" is iptables' wildcard; nftables spells it "podman*".
+            assertion = !config.networking.nftables.enable;
+            message = "services/nod: the n8n bridge's firewall rule is written for the iptables firewall";
+          }
+        ];
+
+        systemd.sockets.nod-n8n-bridge = {
+          description = "Bridge from Nod's containers to n8n (port ${toString bridgePort})";
+          wantedBy = [ "sockets.target" ];
+          listenStreams = [ "0.0.0.0:${toString bridgePort}" ];
+        };
+
+        systemd.services.nod-n8n-bridge = {
+          description = "Bridge from Nod's containers to n8n on ${n8nLocal}";
+          requires = [ "nod-n8n-bridge.socket" ];
+          after = [
+            "nod-n8n-bridge.socket"
+            "n8n.service"
+          ];
+          serviceConfig = {
+            ExecStart = "${pkgs.systemd}/lib/systemd/systemd-socket-proxyd --exit-idle-time=10min ${n8nLocal}";
+            DynamicUser = true;
+            PrivateTmp = true;
+            PrivateDevices = true;
+            ProtectSystem = "strict";
+            ProtectHome = true;
+            ProtectKernelTunables = true;
+            ProtectKernelModules = true;
+            ProtectControlGroups = true;
+            NoNewPrivileges = true;
+            RestrictAddressFamilies = "AF_UNIX AF_INET AF_INET6";
+            CapabilityBoundingSet = "";
+          };
+        };
+
+        # Nod's containers come in on Podman bridges (podman1, podman2, ...), not
+        # on tailscale0, so only those get the bridge port.
+        networking.firewall.interfaces."podman+".allowedTCPPorts = [ bridgePort ];
+      })
+    ]
+  );
 }

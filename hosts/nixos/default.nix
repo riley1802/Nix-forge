@@ -20,7 +20,9 @@
   my.dev.shell.enable = true;
   my.dev.claude-remote.enable = true; # Always-on Claude Code Remote Control in ~/duet-work, so Claude chats can work on this machine
   my.dev.android-testing.enable = true; # Android app testing: SDK, emulator, Studio, Maestro + mobile-mcp for Claude Code, Cursor and agy
+  my.dev.qwen-code.enable = true; # Qwen Code on Qwen3.6 (PolyStrata on Minty), also drives the Android tests
   my.gaming.steam.enable = true;
+  my.gaming.rust-server.enable = true; # Rust server with Carbon, everything 10000x, tailnet only (Riley, Dec 8 2026)
   my.services.homelab-ask-bot.enable = true;
   my.services.nixctl-bridge.enable = true;
   # Off by Riley, Dec 1: it filled the 1660 Super. Nothing deleted.
@@ -67,6 +69,7 @@
   my.services.podman.enable = true; # Podman: container engine, with a Docker-compatible socket
   my.services.immich.enable = true; # Immich: self-hosted photo/video backup and gallery
   my.services.n8n.enable = true; # n8n: workflow automation editor on port 5678
+  my.services.n8n.export.enable = true; # n8n export: nightly 4 AM JSON copy of every workflow, 30 nights kept; a failed run posts to ntfy "backup"
   my.services.nod.enable = true; # Nod: n8n Labs' personal agent, HTTPS on :4310 through Tailscale Serve, analytics off
   # Nod's model: Qwen4 on Minty, set here (url, name, keyFile) once the Qwen4 test picks its server.
   my.services.message-router.enable = true; # Message router: SetFit classifier on the CPU that sends each message to the phone's model or Flint; retrains nightly
@@ -88,6 +91,9 @@
   my.services.freshrss.enable = true; # FreshRSS: feed reader, HTTPS on :8095 through Tailscale Serve, data in the shared Postgres
   my.services.vaultwarden.enable = true; # Vaultwarden: password server, HTTPS on :8222 through Tailscale Serve
   my.services.uptime-kuma.enable = true; # Uptime Kuma: uptime monitoring and status pages
+  my.services.homepage.enable = true; # Homepage: start page for every tailnet service, HTTPS on :3010 through Tailscale Serve
+  my.services.searxng.enable = true; # SearXNG: private search for agents, HTTPS on :8888 through Tailscale Serve, JSON on
+  my.services.crawl4ai.enable = true; # Crawl4AI: web pages to Markdown for agents, Podman, HTTPS on :11235 through Tailscale Serve, token sign-in
 
   # Set once at install. Never change it.
   system.stateVersion = "26.05";

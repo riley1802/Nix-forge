@@ -1,5 +1,7 @@
 # Prometheus: stores the desktop's machine stats for Grafana. Web page and API
-# on 127.0.0.1:9090 only; Grafana reads it from there.
+# on 127.0.0.1:9090; Grafana reads it from there. Since Dec 7 2026 Tailscale
+# Serve also publishes it on https://nixos.taile9f484.ts.net:9090 (tailnet
+# only, no sign-in) for its Homepage card (network/tailscale.nix).
 # https://github.com/NixOS/nixpkgs/blob/nixos-26.05/nixos/modules/services/monitoring/prometheus/default.nix
 # https://prometheus.io/docs/prometheus/latest/storage/
 { config, lib, ... }:
@@ -21,8 +23,8 @@ in
 
     services.prometheus = {
       enable = true;
-      # Loopback only: the sheet puts no HTTPS name in front of Prometheus, and
-      # Grafana on this machine is the way to look at the data.
+      # Loopback; the tailnet reaches it only through Tailscale Serve. Grafana
+      # on this machine is still the way to look at the data.
       listenAddress = "127.0.0.1";
       port = 9090;
       # Riley's pick, Dec 2: keep one year. Data lives under /var/lib/prometheus2

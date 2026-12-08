@@ -11,7 +11,7 @@ let
   # check cannot drift. A route with `on = false` is one this machine
   # used to publish. tailscaled keeps it until `serve off`. `target` is the
   # local port when it differs from the tailnet port.
-  # Retired serve ports: 3010 Homepage, 19999 Netdata, 7575 homarr, 8081–8082 llama.cpp,
+  # Retired serve ports: 19999 Netdata, 7575 homarr, 8081–8082 llama.cpp,
   # 8084–8085 breeze-tts, 8087 kokoro, 8088 open-webui — modules removed.
   routes = [
     {
@@ -69,6 +69,41 @@ let
       port = 4310;
       on = config.my.services.nod.enable;
     }
+    # Homepage: tailnet only, no sign-in (services/homepage.nix).
+    {
+      port = 3010;
+      on = config.my.services.homepage.enable;
+    }
+    # Prometheus and Loki: tailnet only, no sign-in, for Homepage links
+    # (Riley's pick, Dec 7 2026). Grafana stays the way to read the data.
+    {
+      port = 9090;
+      on = config.my.infra.prometheus.enable;
+    }
+    {
+      port = 3100;
+      on = config.my.infra.loki.enable;
+    }
+    # SearXNG: tailnet only, no sign-in (services/searxng.nix).
+    {
+      port = 8888;
+      on = config.my.services.searxng.enable;
+    }
+    # Crawl4AI: tailnet only, token sign-in (services/crawl4ai.nix).
+    {
+      port = 11235;
+      on = config.my.services.crawl4ai.enable;
+    }
+    # Desktop node exporter and journal gateway: tailnet only, no sign-in,
+    # read-only (services/status-pages.nix); Homepage cards, like Minty's.
+    {
+      port = 9100;
+      on = config.my.services.status-pages.enable;
+    }
+    {
+      port = 19531;
+      on = config.my.services.status-pages.enable;
+    }
   ];
   # The one public route: Funnel on 443 serves only Cassini's passkey file
   # (assetlinks.py on 127.0.0.1, port hub.passkey.filePort), and only once
@@ -82,7 +117,6 @@ let
   funnelTarget = hub.passkey.filePort;
   active = builtins.filter (route: route.on) routes;
   retiredPortsExplicit = [
-    3010
     19999
     7575
     8081

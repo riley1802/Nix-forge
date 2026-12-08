@@ -8,7 +8,7 @@ qBittorrent is the torrent client. Sonarr, Radarr and Lidarr send it torrents; i
 | | |
 |---|---|
 | Address | http://nixos.taile9f484.ts.net:8080 (tailnet only, asks for the WebUI login) |
-| Local port | 127.0.0.1:8080 (no login from this computer) |
+| Local port | 127.0.0.1:8080 (no login from this computer, which is how Homepage's qBittorrent card reads live stats with no key) |
 | Units | `qbittorrent.service`; `qbittorrent-prefer-video.service` + `.timer` (queue helper, every minute) |
 | Config | `/var/lib/qBittorrent/qBittorrent/config/qBittorrent.conf` (rewritten on every start) |
 | Data | `/var/lib/qBittorrent`; downloads in `/vault/media/downloads` (unfinished in `/vault/media/downloads/incomplete`) |

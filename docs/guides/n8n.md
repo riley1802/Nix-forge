@@ -48,7 +48,7 @@ Sources: `modules/services/n8n.nix`, `modules/network/tailscale.nix`, `README.md
    Why: the FreshRSS module keeps its API on so n8n can pull items. See [FreshRSS](freshrss.md) for the API password.
 6. **Nod.**
    Why: Nod builds and fixes workflows through n8n's instance-level MCP server.
-   In n8n open Settings, then Instance-level MCP, and copy the token. In Nod's page, Apps, n8n, paste it with the address `https://nixos.taile9f484.ts.net:5678` (inside Nod's container, `localhost` is the container, not this PC). See [Nod](nod.md).
+   Riley's picks (Dec 8, 2026): access token, every workflow switched on for MCP, Nod asks before it publishes, unpublishes, archives or runs a workflow, and a nightly export as the safety net. The steps are in [Nod](nod.md), Hook it up, steps 4 to 7. The export is in [n8n workflow export](n8n-export.md). Nod reaches n8n through a bridge on port 5690 (`http://host.containers.internal:5690`, Podman bridges only) that the Nod module adds, because n8n's own 5678 is open on the tailnet only and Nod's container comes in on a Podman bridge.
 
 ## Use it
 1. **Build a workflow.** Open the editor, press the button to create a workflow, add a trigger node (webhook, schedule, manual), add more nodes, then save.
@@ -138,7 +138,9 @@ All settings are the `environment` block in `modules/services/n8n.nix` (n8n's en
 1. Turn it off as above (`my.services.n8n.enable = false`). The service, its firewall port and its Tailscale route go away.
 2. What stays: n8n's data folder under `/var/lib/private` (workflows, credentials, run history). Nothing deletes it.
 3. To get it back: set the line to `true` again. n8n starts with the same data.
-4. To wipe it for good, delete n8n's folder under `/var/lib/private` by hand (root only). That loses every workflow and credential, so export workflows first (each workflow's menu has a download option).
+4. To wipe it for good, delete n8n's folder under `/var/lib/private` by hand (root only). That loses every workflow and credential. The nightly copies in [n8n workflow export](n8n-export.md) keep the workflows (not the credentials) unless you delete those too.
 
 ## Tested
-Not test-run. Riley asked on Dec 6, 2026 to skip running each command, so the commands above come from the config and haven't been run on the desktop yet. The read-only ones (status, logs, health checks) are safe to try first.
+The Nod hookup (step 6 above) was tested on Dec 8, 2026: Nod listed all 6 workflows and added two nodes to the `test` workflow as a draft, unpublished and not run, checked in n8n. Details are in [Nod](nod.md), Tested.
+
+Otherwise not test-run. Riley asked on Dec 6, 2026 to skip running each command, so the commands above come from the config and haven't been run on the desktop yet. The read-only ones (status, logs, health checks) are safe to try first.
