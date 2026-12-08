@@ -35,7 +35,7 @@ Sources: `modules/services/ntfy.nix`, `modules/network/tailscale.nix`, `README.m
 | `music` | Lidarr | a release is imported |
 | `uptime` | Uptime Kuma | a monitor changes state |
 | `deploy` | the deploy report (`modules/core/deploy-report.nix`), and [Portainer](portainer-and-podman.md)'s first-admin setup code | only when a deploy fails; the Portainer code only while no admin exists |
-| `backup` | the nightly backup | only when a run fails (the backup is off today) |
+| `backup` | the nightly backup and the nightly n8n workflow export | only when a run fails (the backup is off today; the n8n export is on) |
 
 - Messages stay cached 24 hours (`cache-duration`), across a reboot, so a phone that was off overnight still gets them.
 - iOS: it cannot keep its own background connection, so each message also sends a wake-up through `ntfy.sh` (`upstream-base-url`). The wake-up says only "New message" plus the message id; the phone then fetches the real title and body from this PC over the tailnet. Android does not use the wake-up; it keeps its own connection, so the phone must be on the tailnet.

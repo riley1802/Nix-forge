@@ -1,6 +1,6 @@
 # Nod
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/nod.nix` · **Last checked:** 2026-12-06
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/nod.nix` · **Last checked:** 2026-12-08
 
 Nod is n8n Labs' open-source personal agent (a research preview), self-hosted here as a trial. Its draw is that it builds, tests and fixes n8n workflows in place, and it can run on a local model when Claude usage runs out.
 
@@ -25,7 +25,9 @@ Sources: `modules/services/nod.nix`, `modules/network/tailscale.nix`, `modules/s
 - Riley's picks: usage analytics off (`NOD_ANALYTICS_ENABLED=false`), feedback collector off, onboarding email signup off. Nothing goes to n8n's PostHog.
 - Safety check ("trust check"): `NOD_TRUST_MODEL=selected`, so it uses whatever model is selected in Nod. Nothing goes to a cloud checker.
 - Memory limits: server 2g, browser 3g, workspace 2g.
-- **Model: not wired yet.** The module comment records the plan to use Qwen4 on Minty, but `my.services.nod.model.url`, `.name` and `.keyFile` are not set in `hosts/nixos/default.nix`, so they stay at their defaults (empty, empty, none). Nod starts with no model and shows the model connection as needing attention; a model can be added in Nod's own page.
+- **Model: not set in the config.** `my.services.nod.model.url`, `.name` and `.keyFile` are not set in `hosts/nixos/default.nix`, so they stay at their defaults (empty, empty, none). The model is added in Nod's own page instead (the plan in the module comment is Qwen4 on Minty).
+- **n8n hookup (Riley's picks, Dec 8, 2026):** Nod's built-in n8n app, signed in with n8n's instance-level MCP access token (full tool access); every existing workflow switched on for MCP (workflows Nod creates are on by itself); a rule in Nod to ask first before it publishes, unpublishes, archives or runs a workflow; and a nightly export of every workflow, kept 30 nights ([n8n workflow export](n8n-export.md)). Nothing for this is in the Nix config except the export; the token and the rule live in n8n's and Nod's own data.
+- **What Nod can and can't do in n8n:** read, create and edit workflows; edits stay a draft until published, so the published version keeps running. Publish, unpublish, archive and run are possible with this token, which is why the ask-first rule exists. n8n's MCP has no permanent delete (archive is undoable in n8n). Saved credentials can be listed, not read.
 - Secrets: the first start makes the sign-in token, the vault key and the Postgres password (the same way Nod's `setup.sh` would) in `/var/lib/nod-server/secrets.env`, mode root only, and never changes them. The vault key encrypts the sign-ins Nod stores; losing that file loses them.
 - Each start rebuilds `/var/lib/nod-server/nod.env` from the settings above plus `secrets.env` (plus the model key when `keyFile` is set).
 - Needs `services/podman` and `network/tailscale` on.
@@ -46,11 +48,26 @@ Sources: `modules/services/nod.nix`, `modules/network/tailscale.nix`, `modules/s
    Why: with no model set in the config, Nod can't do anything until one is added.
    Either add an OpenAI-compatible server in Nod's own page (its model settings), or wire it in the config (see Change its settings). The address must be reachable from inside Nod's container, so use a tailnet name, not `localhost`.
    Check: the model connection no longer shows as needing attention.
-4. **Connect n8n.**
-   Why: this is how Nod builds and fixes workflows.
-   In n8n: Settings, Instance-level MCP, copy the token. In Nod: Apps, n8n, paste the token and enter `https://nixos.taile9f484.ts.net:5678`. Inside Nod's container `localhost` is the container itself, so the tailnet address is the one that works.
-   Check: Nod lists your n8n workflows. See [n8n](n8n.md).
-5. **Import who you are (optional).**
+4. **Turn on n8n's MCP and copy its token.** (Secret: copy it straight into Nod in step 5.)
+   Why: this is the key Nod uses to reach n8n.
+   In n8n (https://nixos.taile9f484.ts.net:5678): Settings, Instance level MCP, Enable MCP access. Under Connection details pick the Access token tab and copy the token. n8n shows it once; the rotate button next to it makes a new one and revokes the old.
+   Check: the page shows MCP status as Enabled.
+5. **Paste it into Nod.**
+   Why: this connects Nod's built-in n8n app.
+   In Nod: Apps, n8n. Address `https://nixos.taile9f484.ts.net:5678`, token from step 4. Inside Nod's container `localhost` is the container itself, so the tailnet address is the one that works.
+   Check: Nod's n8n app shows as connected.
+6. **Switch every workflow on for MCP.**
+   Why: n8n hides each workflow from MCP until it's switched on; Riley picked all of them.
+   In n8n: Settings, Instance level MCP, Workflows exposed, Enable workflows. Pick every workflow in the list, then Enable. (The dialog's note says only published workflows with a webhook, form, schedule or chat trigger can be enabled; n8n 2.34.6's server lists every non-archived workflow you can edit, so the list may show more than that note says.)
+   Check: Workflows exposed shows the same count as your workflow list, and Nod lists your workflows when asked.
+7. **Give Nod the ask-first rule.**
+   Why: the token lets Nod publish, unpublish, archive and run; this rule makes it ask you first.
+   In a Nod chat, send:
+   ```
+   Rule for n8n: always ask me first, and wait for my yes, before you publish, unpublish, archive or run any workflow. Editing drafts and creating new workflows is fine without asking.
+   ```
+   Check: Nod confirms the rule (it keeps rules under its own rules list).
+8. **Import who you are (optional).**
    In Nod: Settings, Memory, Import, and paste the contents of `agent-skills/nod-memory-import.md`.
 
 ## Use it
@@ -61,13 +78,13 @@ Sources: `modules/services/nod.nix`, `modules/network/tailscale.nix`, `modules/s
 ## Start, stop, restart
 Each asks for your password.
 ```sh
-sudo systemctl restart nod-server.service
+pkexec systemctl restart nod-server.service
 ```
 ```sh
-sudo systemctl stop nod-server.service
+pkexec systemctl stop nod-server.service
 ```
 ```sh
-sudo systemctl start nod-server.service
+pkexec systemctl start nod-server.service
 ```
 Stopping runs `docker-compose down`: the containers and networks go, the volumes (Nod's data) stay. Stopping can take up to 3 minutes (`TimeoutStopSec=180`).
 Check:
@@ -133,16 +150,19 @@ Updating Nod: change `rev` (and its `hash`) in the module. A new commit gets new
 |---|---|---|---|
 | Page doesn't answer right after enabling or an update | Images still building | `journalctl -u nod-server.service -b -n 80 --no-pager` | Wait for the build to finish |
 | Unit keeps restarting | A container fails under Podman | `nixctl logs nod-server` | Read the first error; Podman-specific option errors (like `unknown mount option`) need a change in the compose override in the module |
-| `nod-server` won't start at all | Podman socket down | `systemctl is-active podman.socket` | `sudo systemctl start podman.socket`; see [Portainer and Podman](portainer-and-podman.md) |
+| `nod-server` won't start at all | Podman socket down | `systemctl is-active podman.socket` | `pkexec systemctl start podman.socket`; see [Portainer and Podman](portainer-and-podman.md) |
 | Token rejected | Wrong or old token copied | `nod-token` | Paste the token it prints now |
 | Model shows "needs attention" | No model set, or the server unreachable from the container | `grep -n model /etc/nixos/hosts/nixos/default.nix` | Add the model in Nod's page or set `my.services.nod.model.url` |
-| n8n app can't connect | Used `localhost` or the n8n token expired | none | Use `https://nixos.taile9f484.ts.net:5678` and a fresh token from n8n's Instance-level MCP page |
+| n8n app can't connect | Used `localhost`, or the token was rotated | none | Use `https://nixos.taile9f484.ts.net:5678` and a fresh token from n8n's Instance level MCP page |
+| Nod can't see a workflow | That workflow isn't switched on for MCP | n8n: Settings, Instance level MCP, Workflows exposed | Enable workflows, pick it |
+| Nod broke a workflow | A bad edit | n8n's version history (last 24 hours) | Restore there, or from the nightly export: [n8n workflow export](n8n-export.md) |
+| Nod published or ran something without asking | The ask-first rule is missing | Nod's rules list | Send the rule in step 7 again |
 
 ## Remove it
 1. Set `my.services.nod.enable = false` and deploy. The stack stops, containers and networks go, the Tailscale route on 4310 goes.
 2. What stays: the Podman volumes `nod_*` (Nod's Postgres and other data), the built images, and `/var/lib/nod-server` (including `secrets.env`). Nothing deletes them.
 3. To get it back: set it to `true` again. It reuses the same volumes and secrets.
-4. To wipe it for good (root, cannot be undone): remove the `nod_*` volumes with Podman (`sudo podman volume ls`, then `sudo podman volume rm NAME`) and delete `/var/lib/nod-server`. Losing `secrets.env` loses every sign-in Nod stored.
+4. To wipe it for good (root, cannot be undone): remove the `nod_*` volumes with Podman (`pkexec podman volume ls`, then `pkexec podman volume rm NAME`) and delete `/var/lib/nod-server`. Losing `secrets.env` loses every sign-in Nod stored.
 
 ## Tested
 Not test-run. Riley asked on Dec 6, 2026 to skip running each command, so the commands above come from the config and haven't been run on the desktop yet. The read-only ones (status, logs, health checks) are safe to try first.

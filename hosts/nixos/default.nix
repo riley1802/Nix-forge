@@ -65,6 +65,7 @@
   my.services.podman.enable = true; # Podman: container engine, with a Docker-compatible socket
   my.services.immich.enable = true; # Immich: self-hosted photo/video backup and gallery
   my.services.n8n.enable = true; # n8n: workflow automation editor on port 5678
+  my.services.n8n.export.enable = true; # n8n export: nightly 4 AM JSON copy of every workflow, 30 nights kept; a failed run posts to ntfy "backup"
   my.services.nod.enable = true; # Nod: n8n Labs' personal agent, HTTPS on :4310 through Tailscale Serve, analytics off
   # Nod's model: Qwen4 on Minty, set here (url, name, keyFile) once the Qwen4 test picks its server.
   my.services.message-router.enable = true; # Message router: SetFit classifier on the CPU that sends each message to the phone's model or Flint; retrains nightly

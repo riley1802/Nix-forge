@@ -350,10 +350,20 @@ n8n is the workflow automation editor: you build workflows out of boxes ("nodes"
 
 - **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:5678 (tailnet only)
 - **Unit:** `n8n.service`
-- **Restart:** `sudo systemctl restart n8n.service`
+- **Restart:** `pkexec systemctl restart n8n.service`
 - **Health:** `systemctl status n8n.service --no-pager`
 - **Key file:** none in this repo. Credentials you save inside n8n live in n8n's own data
 - **Full guide:** [guides/n8n.md](guides/n8n.md)
+
+### n8n workflow export
+Every night at 4 AM, a JSON copy of every n8n workflow, 30 nights kept: the safety net for letting Nod edit workflows.
+
+- **Where:** NixOS desktop (`nixos`); saved in `/var/lib/private/n8n-export/` (root only)
+- **Unit:** `n8n-export.service` + `n8n-export.timer`; `n8n-export-alert.service` posts a failed run to ntfy `backup`
+- **Restart:** one-shot; run it now with `pkexec systemctl start n8n-export.service`
+- **Health:** `systemctl status n8n-export.service --no-pager`
+- **Key file:** none. Credentials are not in the export. Read a night with `n8n-export-copy`
+- **Full guide:** [guides/n8n-export.md](guides/n8n-export.md)
 
 ### Nemotron Speech (live speech-to-text)
 Nemotron Speech Streaming EN 0.6B turns speech into text, live or from a file.
@@ -400,9 +410,10 @@ Nod is n8n Labs' open-source personal agent (a research preview), self-hosted he
 
 - **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:4310 (tailnet only)
 - **Unit:** `nod-server.service` (runs the whole container stack)
-- **Restart:** `sudo systemctl restart nod-server.service`
+- **Restart:** `pkexec systemctl restart nod-server.service`
 - **Health:** `systemctl status nod-server.service --no-pager`
-- **Key file:** `/var/lib/nod-server/secrets.env` (root only; sign-in token, vault key, Postgres password). Optional model key file: `my.services.nod.model.keyFile` (not set)
+- **Key file:** `/var/lib/nod-server/secrets.env` (root only; sign-in token, vault key, Postgres password). Optional model key file: `my.services.nod.model.keyFile` (not set). The n8n access token lives in Nod's own app settings, not in this repo
+- **n8n hookup:** Nod's n8n app with n8n's MCP access token, every workflow switched on, ask-first rule for publish, unpublish, archive and run; safety net is the [n8n workflow export](guides/n8n-export.md)
 - **Full guide:** [guides/nod.md](guides/nod.md)
 
 ### ntfy
