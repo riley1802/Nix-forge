@@ -9,7 +9,8 @@
         "generationConfig": {
           "timeout": 1800000,
           "maxRetries": 2,
-          "contextWindowSize": 262144
+          "contextWindowSize": 262144,
+          "samplingParams": { "repetition_penalty": 1.05, "penalty_last_n": 64 }
         }
       }
     ]
