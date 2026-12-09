@@ -2,22 +2,22 @@
   "modelProviders": {
     "openai": [
       {
-        "id": "qwen4-35b-a3b-ista-iq3xxs-q8t-512k",
-        "name": "Qwen4 512K on Minty (PolyStrata), overnight",
+        "id": "qwen4-35b-a3b-ista-iq3xxs-q8t-256k",
+        "name": "Qwen4 256K on Minty (PolyStrata), overnight",
         "envKey": "POLYSTRATA_API_KEY",
         "baseUrl": "http://127.0.0.1:8090/v1",
         "generationConfig": {
           "timeout": 1800000,
           "maxRetries": 2,
-          "contextWindowSize": 524288
+          "contextWindowSize": 262144
         }
       }
     ]
   },
   "security": { "auth": { "selectedType": "openai" } },
-  "model": { "name": "qwen4-35b-a3b-ista-iq3xxs-q8t-512k" },
+  "model": { "name": "qwen4-35b-a3b-ista-iq3xxs-q8t-256k" },
   "privacy": { "usageStatisticsEnabled": false },
-  "tools": { "approvalMode": "auto" },
+  "tools": { "approvalMode": "yolo" },
   "mcpServers": {
     "mobile": {
       "command": "ssh",
@@ -50,21 +50,44 @@
       "mcp__mobile__mobile_login_to_cloud_provider",
       "mcp__mobile__mobile_allocate_remote_device",
       "mcp__mobile__mobile_list_remote_devices",
-      "mcp__mobile__mobile_release_remote_device"
-    ],
-    "autoMode": {
-      "hints": {
-        "allow": [
-          "Loading any skill with the skill tool. Skills are Riley's own instruction files in ~/.qwen/skills; loading one only reads text into the conversation and runs nothing."
-        ]
-      },
-      "classifier": {
-        "timeouts": { "stage1Ms": 60000, "stage2Ms": 120000 }
-      },
-      "environment": [
-        "Unattended overnight run on Riley's own laptop (Minty, Linux Mint). Nobody is watching or able to answer.",
-        "The agent works in a fresh clone of one of Riley's private GitHub repositories, on its own branch, and ends by opening a pull request for Riley to review."
-      ]
-    }
+      "mcp__mobile__mobile_release_remote_device",
+      "Bash(sudo *)",
+      "Bash(pkexec *)",
+      "Bash(su *)",
+      "Bash(ssh *)",
+      "Bash(scp *)",
+      "Bash(sftp *)",
+      "Bash(rsync *)",
+      "Bash(git push *main*)",
+      "Bash(git push *staging*)",
+      "Bash(git push *--force*)",
+      "Bash(git push *--delete*)",
+      "Bash(git push -f *)",
+      "Bash(git push * -f)",
+      "Bash(git push * -f *)",
+      "Bash(git push * +*)",
+      "Bash(gh pr merge *)",
+      "Bash(gh pr review *)",
+      "Bash(gh pr close *)",
+      "Bash(gh repo *)",
+      "Bash(gh secret *)",
+      "Bash(gh variable *)",
+      "Bash(gh ruleset *)",
+      "Bash(gh auth *)",
+      "Bash(gh release *)",
+      "Bash(gh workflow *)",
+      "Bash(gh run *)",
+      "Bash(gh api *)",
+      "Bash(systemctl *)",
+      "Bash(crontab *)",
+      "Edit(~/.ssh/**)",
+      "Edit(~/.config/**)",
+      "Edit(~/.local/**)",
+      "Edit(~/.qwen/**)",
+      "Edit(~/.bashrc)",
+      "Edit(~/.profile)",
+      "Edit(~/Nix-forge/**)",
+      "Edit(~/polystrata/**)"
+    ]
   }
 }

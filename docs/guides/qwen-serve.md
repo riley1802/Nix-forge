@@ -125,7 +125,7 @@ Check: new QR codes print. The Fold's saved token and any bookmark now get `401`
 
 ## Things to know
 - **Minty asleep = page down.** Nothing here keeps Minty awake (your pick, Dec 8: leave sleep alone), and the Fold can't wake it. The overnight agent's 2 AM timer can wake it, and puts it back to sleep afterwards if it woke it.
-- **One model at a time.** PolyStrata loads one model at once. If you chat from the phone while the overnight agent runs (2 to 8 AM), requests take turns and may swap models (about 7 to 14 s a swap), and the overnight agent uses Qwen4 512K.
+- **One model at a time.** PolyStrata loads one model at once. If you chat from the phone while the overnight agent runs (2 to 8 AM), requests take turns and may swap models (about 7 to 14 s a swap), and the overnight agent uses Qwen4 256K.
 - **Whole home folder.** Qwen Code can read and change anything under `/home/riley`, including keys and configs. It can't use pkexec without your password.
 - **Experimental.** `qwen serve` is marked "Stage 1 experimental" in Qwen Code 0.29.6's help.
 

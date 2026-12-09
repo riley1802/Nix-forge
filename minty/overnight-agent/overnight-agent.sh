@@ -7,7 +7,7 @@
 #   4. then Cassini's build plan with the time left,
 #   5. then, with any time still left, hunt: run each repo's checks and tests
 #      and file an issue labeled "overnight-found" for each new problem,
-# each task in Qwen Code with Qwen4 512K, at most 2 hours, never past 8 AM.
+# each task in Qwen Code with Qwen4 256K, at most 2 hours, never past 8 AM.
 # Issues the agent files itself (label "overnight-found") wait until Riley
 # adds the "overnight" label; then a later night works on them.
 # After each task Qwen3.6 writes a short report, posted as a comment on the
@@ -36,7 +36,7 @@ conf="${OVERNIGHT_CONF:-$HOME/.config/overnight-agent/agent.env}"
 : "${IDLE_MINUTES:=30}"
 : "${TASK_MAX_SECONDS:=7200}"
 : "${RESULT_GRACE_SECONDS:=180}"
-: "${CODE_MODEL:=qwen4-35b-a3b-ista-iq3xxs-q8t-512k}"
+: "${CODE_MODEL:=qwen4-35b-a3b-ista-iq3xxs-q8t-256k}"
 : "${REPORT_MODEL:=qwen3.6-35b-a3b-ud-q3_k_m}"
 : "${POLYSTRATA_URL:=http://127.0.0.1:8090}"
 : "${POLYSTRATA_KEY_FILE:=$HOME/.config/polystrata/api-key}"
@@ -227,11 +227,12 @@ run_task() {
   printf '%s\n' "$prompt" >"$out.prompt.md"
   log "$name: Qwen Code in $repo_dir on $branch, up to $((budget / 60)) min"
 
-  # Headless auto mode leaves the shell and write_file out unless they are
-  # named in --allowed-tools (Qwen Code 0.29 docs, "Run headless queries";
-  # checked Dec 8 2026 with 0.29.6). Naming them only makes them available:
-  # each command still goes through Auto mode's check unless an allow rule
-  # covers it.
+  # YOLO mode (Riley's pick, Dec 9 2026): no per-command check by the model.
+  # Auto mode's check was a ~6K-token side request to Qwen4 before most shell
+  # commands. PolyStrata serves one conversation at a time, and the turn after
+  # one often re-read the whole conversation (up to 200K tokens, minutes). The deny
+  # rules in qwen-home/settings.json still apply in YOLO mode.
+  # --allowed-tools stays so the shell and write_file are offered headless.
   local start rc qpid seen=0 stopped=0 i
   local result="$repo_dir/.overnight/result.md"
   start="$(now)"
@@ -239,7 +240,7 @@ run_task() {
   setsid bash -c 'cd "$1" && shift && exec "$@"' _ "$repo_dir" \
     timeout --kill-after=60 $((budget + 180)) \
     env QWEN_HOME="$QWEN_HOME_DIR" \
-    qwen -p "$prompt" -m "$CODE_MODEL" --approval-mode auto \
+    qwen -p "$prompt" -m "$CODE_MODEL" --approval-mode yolo \
     --allowed-tools run_shell_command,write_file \
     --max-wall-time "${budget}s" -o json \
     </dev/null >"$out.qwen.json" 2>"$out.qwen.err" &
