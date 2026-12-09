@@ -10,7 +10,7 @@ Riley's overnight build agent runs on his laptop, Minty, while he sleeps. It wor
 ## When it runs
 - A system timer wakes Minty at 2:00 AM. Work starts once Minty has been idle 30 minutes (asleep counts as idle; a Steam game counts as in use). If Minty is never idle, that night is skipped.
 - It stops at 8:00 AM. One task gets at most 2 hours.
-- Code work runs in Qwen Code with Qwen4 512K in auto approval mode. Qwen3.6 writes each morning report.
+- Code work runs in Qwen Code with Qwen4 256K in YOLO approval mode: nothing checks your commands, so the rules below are yours to keep. A few commands are refused outright (sudo, pkexec, ssh, pushes to main or staging, merges, `gh api`). Qwen3.6 writes each morning report.
 - Script: `~/.local/lib/overnight-agent/overnight-agent.sh`. Logs: `~/overnight/logs/<date>/`. Source: `minty/overnight-agent/` in Nix-forge.
 
 ## The order of a night

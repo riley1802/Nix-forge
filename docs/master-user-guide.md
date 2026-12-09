@@ -738,6 +738,7 @@ The overnight agent works through your `overnight` GitHub issues, then Cassini's
 - **Use:** add an issue labeled `overnight` (Nix-forge or Cassini); approve one of its finds by adding `overnight` to an `overnight-found` issue, or close it to say no; comment on its PR to ask for changes; run now with `OVERNIGHT_SKIP_IDLE=1 ~/.local/lib/overnight-agent/overnight-agent.sh`
 - **Stop:** `systemctl --user stop overnight-agent`; timer off: `pkexec systemctl disable --now overnight-agent-wake.timer`
 - **Health:** `~/.local/lib/overnight-agent/overnight-agent.sh --check`; logs `~/overnight/logs/<date>/run.log`
+- **Approvals:** YOLO mode (since Dec 9): no check before commands; deny rules in its own Qwen Code settings refuse sudo/pkexec, ssh, pushes to main or staging, merges and `gh api`. Your daytime Qwen Code stays in auto mode
 - **Alerts:** ntfy topic `overnight`, only when a task fails (a run that hangs after answering is stopped 3 min after its result and isn't a failure)
 - **Phone tests:** the desktop's emulator (and the Fold, only when plugged in) through `phone-tools`; it stops the emulator when the night ends
 - **Full guide:** [guides/overnight-agent.md](guides/overnight-agent.md)
