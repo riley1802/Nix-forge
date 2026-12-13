@@ -50,6 +50,7 @@ GitHub has no "open PRs only" permission: the access that pushes a branch can al
 
 ### Long runs: compaction and waiting
 - Every model setting carries a 30-minute reply timeout and a 200,000-token history limit, so old history is summarised before the 262,144-token context is full.
+- Backstop, in case OpenHands' token estimate runs low: when PolyStrata says the context is full, the night script (and a small timer for the day copy) condenses the conversation and resumes it, at most 3 times.
 - The terminal tool waits 10 minutes of silence before handing control back.
 
 ## Checked on Dec 13 (in the cloud, not on his machines)
@@ -66,6 +67,7 @@ Agent server 1.69.0 (the version inside Agent Canvas 1.54.0), with a stand-in mo
 - From the same settings code: without a `max_input_tokens` value, the day copy gets no token limit at all, only a 240-event one.
 - Waiting on a silent command with the default 30 s hand-back ended the run as "stuck" after about 150 s. With `no_change_timeout_seconds: 600`, a 190 s silent command finished.
 - A reply slower than the timeout ends in `LLMTimeoutError`. The default timeout is 300 s.
+- Backstop: after PolyStrata's context-full error, `POST /api/conversations/{id}/condense` then `/run` carried the stand-in run to the end (two rounds).
 - From source: out of the box Agent Canvas does **not** ask before acting (`confirmation_mode: false`). With it on and the default analyzer it asks only for actions the model itself rates high-risk.
 
 ## Not yet verified (the plan tests each)
@@ -83,6 +85,4 @@ Agent server 1.69.0 (the version inside Agent Canvas 1.54.0), with a stand-in mo
 - Ports 8100/8101, Qwen4 256K, 2 hours per task, stop at 8 AM, 2 check-fix rounds, wait up to 60 minutes for checks.
 - Day projects folder `/home/rileyt/projects`; the day agent reads Nix-forge and Cassini.
 - It must compact well and not time out the way the Qwen Code nights did.
-
-## Open question
-1. Where to compact: 200,000 tokens (planned) or lower, such as 150,000. OpenHands estimates Qwen4's token count, and the estimate's error is not measured.
+- Compact at 200,000 tokens (not 150,000).

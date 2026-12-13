@@ -14,7 +14,7 @@
 - Image: `ghcr.io/openhands/agent-canvas:1.54.0@sha256:c7ef232b8084c18e211969e050ea32c5345312c65291731330b2845bda7054c4`.
 - Publish on `127.0.0.1` only; Tailscale Serve for the tailnet. No container socket, no `--privileged`, no host network.
 - Model `openai/qwen4-35b-a3b-ista-iq3xxs-q8t-256k`; base URL `https://rileys-minty.taile9f484.ts.net:8090/v1`; reports `qwen3.6-35b-a3b-ud-q3_k_m`.
-- Every LLM object (day, night, condenser) has `timeout` 1800 and `max_input_tokens` 200000. PolyStrata's context-full reply is not recognised by OpenHands, so history must be condensed before it happens.
+- Every LLM object (day, night, condenser) has `timeout` 1800 and `max_input_tokens` 200000. PolyStrata's context-full reply is not recognised by OpenHands, so history must be condensed before it happens. Riley chose 200000; do not change it without asking him.
 - The terminal tool has `params: {"no_change_timeout_seconds": 600}`. With the default 30, waiting on a silent build ends the run as `stuck`.
 - Secrets live in root- or service-only files, never in git or the Nix store, and are never printed to logs.
 - Root work uses `pkexec`, never `sudo`. Change the desktop only through Nix-forge.
@@ -27,7 +27,7 @@
 ## Review Focus
 1. Minty asleep or PolyStrata down mid-night: one ntfy alert, a report, nothing half-pushed (Task 3).
 2. Riley's day chat holding PolyStrata at 2 AM: the night waits instead of erroring (Task 3).
-3. A long task nearing 262,144 tokens: history is condensed, not crashed (Task 3).
+3. A long task nearing 262,144 tokens, or an estimate that runs low: condensed and resumed, not crashed (Tasks 2 and 3).
 4. Riley merges during a night and Comin switches: the running night is not restarted (Task 4).
 5. Hooks or git config planted in a work folder: never run on the host (Task 3).
 
@@ -78,6 +78,7 @@
 `confirmation_mode: true` with analyzer `none` is "ask before every action". The unit exits non-zero unless a `GET` shows both values, the token limit and the tool list.
 - [ ] **Step 4: Check.** In the day web page ask "run `ls /projects`". It must show an approval prompt and run nothing until approved. Then approve and see the listing.
 - [ ] **Step 4b: Check long waits.** Ask it to run `sleep 200; echo done` and approve. It must report `done`, not "stuck". If the web page ignores the saved tool list, stop and ask Riley.
+- [ ] **Step 4c: Backstop for a full context.** Create `modules/services/openhands/recover.py` and a one-minute timer: for day conversations in `error` whose error detail contains `exceeds the context window`, send `condense` then `run`, at most 3 times each (count kept in the service's state directory). Approval stays on, so a resumed chat still asks before acting. Add a stand-in check: a matching error is condensed and resumed; any other error is left alone.
 - [ ] **Step 5: Write** the day part of `docs/guides/openhands.md` and the master-user-guide section: open it, enter the key (`pkexec grep LOCAL /var/lib/openhands/day/env`), start, stop, logs.
 - [ ] **Step 6: Commit** and open PR 1.
 
@@ -106,7 +107,7 @@
  "autotitle": false}
 ```
 
-Then it polls `GET /api/conversations/{id}` `execution_status` every 10 s. `idle` and `running` continue; `finished` is exit 0; `error`, `stuck`, `paused`, `waiting_for_confirmation` are exit 1. Past the budget it sends `POST /api/conversations/{id}/pause` and exits 55. If `result.md` has a `status:` line and the run is still going after the grace time, it pauses and exits 0. The condenser llm needs its own `usage_id` (`condenser`).
+Then it polls `GET /api/conversations/{id}` `execution_status` every 10 s. `idle` and `running` continue; `finished` is exit 0; `error`, `stuck`, `paused`, `waiting_for_confirmation` are exit 1. One exception: on `error` whose `ConversationErrorEvent` detail contains `exceeds the context window`, send `POST /api/conversations/{id}/condense`, then `/run`, and keep polling, at most 3 times. Past the budget it sends `POST /api/conversations/{id}/pause` and exits 55. If `result.md` has a `status:` line and the run is still going after the grace time, it pauses and exits 0. The condenser llm needs its own `usage_id` (`condenser`).
 
 Rules for the script:
 - It never runs git inside a work folder. Each task deletes the folder and clones it again from the script's own clean clone; afterwards the script only fetches from it.
@@ -128,6 +129,8 @@ Checks on the pull request (the agent cannot see them itself):
   - `planted_git_config_not_run`: work folder with `core.fsmonitor`, `core.hooksPath` and a `pre-push` hook that touch a marker; the marker does not exist afterwards.
   - `server_down`: exit non-zero, exactly one alert, nothing pushed.
   - `over_budget`: pause is called, exit 55.
+  - `context_full_recovers`: the run errors with PolyStrata's context-full text; condense then run are called and the task finishes.
+  - `context_full_gives_up`: it keeps erroring; exactly 3 rounds, then exit 1.
   - `request_shape`: `timeout` 1800, `max_input_tokens` 200000, `no_change_timeout_seconds` 600, the two repetition fields, a condenser and `NeverConfirm` are in the request.
   - `feedback_run`: a PR with a new comment is cloned from its own branch and pushed back to it.
   - `red_check_is_fixed`: the first head fails, the second passes; the agent runs twice, the second prompt holds the failed log lines, the report says passed.
@@ -204,7 +207,7 @@ Today's night agent tests Cassini on screen, so this is required for parity.
 - [ ] **Step 3:** Leave one night alone. In the morning: Minty started it, a PR with a report exists, `main` did not move, Minty went back to sleep.
 - [ ] **Step 4:** List the repo checks the night container cannot run (it may lack Nix, a JDK or the Android SDK) next to what Minty could, and give Riley that list.
 - [ ] **Step 5:** Report minutes per model turn and any repeated-character loop from the transcript.
-- [ ] **Step 6: Compaction on Qwen4.** Run one task with the limit lowered to 30000: the transcript shows a summary and the task carries on. Then compare OpenHands' token estimate at that point with PolyStrata's real prompt count. If the real count at a 200000 estimate would pass 240000, lower the limit and tell Riley.
+- [ ] **Step 6: Compaction on Qwen4.** Run one task with the limit lowered to 30000: the transcript shows a summary and the task carries on. Then compare OpenHands' token estimate at that point with PolyStrata's real prompt count. If the real count at a 200000 estimate would pass 240000, keep the limit, show Riley both numbers and ask.
 - [ ] **Step 7: Long wait.** A night task with a silent 5-minute command finishes and is not marked `stuck`.
 
 Not done until all seven are complete. A failure here is fixed or rolled back, not left half-working.
