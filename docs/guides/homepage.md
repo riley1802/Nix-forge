@@ -57,6 +57,8 @@ Sources: `modules/services/homepage.nix`, `modules/network/tailscale.nix`, the "
 | AI | Open WebUI | http://100.117.150.108:3000 | `/health` |
 | AI | SearXNG | https://nixos.taile9f484.ts.net:8888 | `127.0.0.1:8888/healthz` |
 | AI | Crawl4AI (playground; token needed) | https://nixos.taile9f484.ts.net:11235/playground | `127.0.0.1:11235/health` |
+| AI | OpenHands (day agent; key needed) | https://nixos.taile9f484.ts.net:8100 | `127.0.0.1:8100/canvas/` |
+| AI | OpenHands Night (night agent; key needed) | https://nixos.taile9f484.ts.net:8101 | `127.0.0.1:8101/canvas/` |
 | GitHub | Nix-forge, Pull requests, Deploys | github.com links | none |
 | Devices | Minty, Raspberry Pi | (no link) | ping 100.117.150.108, 100.96.188.54 |
 

@@ -94,6 +94,7 @@ let
     "spider-web"
     "cellphone-text"
     "connection"
+    "weather-night"
   ];
   icon = name: "/icons/white/${name}.svg";
   package = pkgs.homepage-dashboard.overrideAttrs (old: {
@@ -419,6 +420,18 @@ in
               href = "${serve 11235}/playground";
               description = "Web pages to Markdown for agents (token needed)";
               siteMonitor = local 11235 "/health";
+            })
+            (card "OpenHands" {
+              icon = icon "robot-outline";
+              href = serve 8100;
+              description = "Coding agent for the day (key needed)";
+              siteMonitor = local 8100 "/canvas/";
+            })
+            (card "OpenHands Night" {
+              icon = icon "weather-night";
+              href = serve 8101;
+              description = "Coding agent for the night (key needed)";
+              siteMonitor = local 8101 "/canvas/";
             })
           ];
         }
