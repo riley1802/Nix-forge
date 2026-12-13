@@ -218,6 +218,8 @@ in
           };
           serviceConfig = {
             Type = "oneshot";
+            # Stays active, so a deploy that changes these settings runs it again.
+            RemainAfterExit = true;
             User = "openhands";
             EnvironmentFile = envFile "day";
             ExecStart = "${python} ${./configure.py}";

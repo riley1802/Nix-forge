@@ -71,7 +71,8 @@ Before each command or file change the page asks **Do you want to continue with 
 
 ### What the agent can and can't do
 - It can read and change anything in `/home/rileyt/projects`, and use the internet and your tailnet from inside its container.
-- It cannot become root, and it cannot see the rest of your home folder.
+- It cannot become root, and only the projects folder is mounted from your home folder.
+- **That folder is not a sandbox against your own computer.** The agent can write a project's `.git/hooks` and `.git/config`, and scripts you run. The next time you (or Claude Code) run git or those scripts there, that code runs as you, outside the container, with your GitHub login. Don't approve a change under `.git/` that you did not ask for.
 - It can read this page's sign-in key from its own terminal. A command that used it could switch ask-first off. Don't approve a command that mentions `API_KEY`, `/api/settings` or `confirmation_mode` unless you asked for exactly that. A disguised command could do it without those words, so cancel anything you can't follow.
 - It has no GitHub token yet, so it cannot push or open PRs. That comes with a later change.
 
