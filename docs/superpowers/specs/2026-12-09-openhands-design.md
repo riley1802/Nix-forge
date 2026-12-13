@@ -36,7 +36,7 @@ Two instances of one module, `my.services.openhands`, each running Agent Canvas 
 Dec 9 gave the night agent a limited token and relied on branch protection. Checked on Dec 13:
 - `main` and `staging` in Nix-forge have no protection and no rulesets.
 - A token's permissions are per repository, not per branch. An agent that can push its branch can push `main`, and Comin deploys `main` within a minute.
-- Protecting `main` with "require a pull request" also blocks the CI promote push.
+- Protecting `main` with "require a pull request" would also block CI's own promote push as it is set up now.
 - Pull requests made with Riley's token are his own, and GitHub does not let an author approve, so "require a review" cannot separate the agent from him.
 
 So the plan has the night **script** hold the token. The agent commits locally; the script fetches the commits into its own clean clone, refuses protected paths, pushes only `overnight/` branches and opens the PR.
@@ -49,6 +49,7 @@ Agent server 1.69.0 (the version inside Agent Canvas 1.54.0), with a stand-in mo
 - `PATCH /api/settings` sets model, base URL, key and confirmation mode; the key is not stored as plain text.
 - `repetition_penalty` and `penalty_last_n` reach the model request through `litellm_extra_body`. No temperature or top-p is sent.
 - Baseline prompt: about 25,000 characters (system prompt and 3 tools), before repo rules, skills and phone tools.
+- A condenser block in the request is accepted.
 - From source: out of the box Agent Canvas does **not** ask before acting (`confirmation_mode: false`). With it on and the default analyzer it asks only for actions the model itself rates high-risk.
 
 ## Not yet verified (the plan tests each)
@@ -56,6 +57,7 @@ Agent server 1.69.0 (the version inside Agent Canvas 1.54.0), with a stand-in mo
 2. The image under Podman, and its user id.
 3. Qwen4 holding up under OpenHands on a real task.
 4. Phone tools attached to OpenHands.
+5. Which repo checks the container can run (Nix, Java and Android tools may be missing).
 
 ## Open questions (ask one at a time)
 1. GitHub token: the script holds it (planned), or the agent holds it (Dec 9).

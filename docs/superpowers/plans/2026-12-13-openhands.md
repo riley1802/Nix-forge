@@ -169,9 +169,10 @@ Today's night agent tests Cassini on screen, so this is required for parity.
 - [ ] **Step 1:** `--check`: preflight ok, tonight's list is right.
 - [ ] **Step 2:** Run one small `overnight` issue by hand with the web page open. A PR opens and its checks pass.
 - [ ] **Step 3:** Leave one night alone. In the morning: Minty started it, a PR with a report exists, `main` did not move, Minty went back to sleep.
-- [ ] **Step 4:** Report minutes per model turn and any repeated-character loop from the transcript.
+- [ ] **Step 4:** List the repo checks the night container cannot run (it may lack Nix, a JDK or the Android SDK) next to what Minty could, and give Riley that list.
+- [ ] **Step 5:** Report minutes per model turn and any repeated-character loop from the transcript.
 
-Not done until all four pass. A failure here is fixed or rolled back, not left half-working.
+Not done until all five are complete. A failure here is fixed or rolled back, not left half-working.
 
 ### Task 8: Remove Qwen Code
 
