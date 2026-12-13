@@ -1,0 +1,184 @@
+# OpenHands Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Replace Qwen Code with OpenHands: a day copy Riley drives and a night copy that opens pull requests while he sleeps.
+
+**Architecture:** One NixOS module runs two Agent Canvas containers on the desktop. The night script (ported from `minty/overnight-agent/`) runs on the desktop, drives the night copy through its API, and is the only thing that touches GitHub. Minty only decides when to start.
+
+**Tech Stack:** NixOS 26.05, Podman `oci-containers`, Agent Canvas 1.54.0 (agent server 1.69.0), bash, Python 3 standard library, Tailscale Serve, PolyStrata.
+
+**Spec:** [../specs/2026-12-09-openhands-design.md](../specs/2026-12-09-openhands-design.md)
+
+## Global Constraints
+- Image: `ghcr.io/openhands/agent-canvas:1.54.0@sha256:c7ef232b8084c18e211969e050ea32c5345312c65291731330b2845bda7054c4`.
+- Publish on `127.0.0.1` only; Tailscale Serve for the tailnet. No container socket, no `--privileged`, no host network.
+- Model `openai/qwen4-35b-a3b-ista-iq3xxs-q8t-256k`; base URL `https://rileys-minty.taile9f484.ts.net:8090/v1`; reports `qwen3.6-35b-a3b-ud-q3_k_m`.
+- Secrets live in root- or service-only files, never in git or the Nix store, and are never printed to logs.
+- Root work uses `pkexec`, never `sudo`. Change the desktop only through Nix-forge.
+- PRs go into `staging`, never `main`. Every change that adds a tailnet service updates its Homepage card.
+- Every service gets a short `docs/master-user-guide.md` section and a full guide in `docs/guides/`, in the same PR.
+- Riley's manual steps: merge, paste one GitHub token, paste one public key, type one key into the web page.
+- `modules/default.nix` imports every `.nix` file except ones named `default.nix`, so no module here may be called that.
+- Read `nix-agent.md` first. Check an option with `nixctl option NAME` before writing it.
+
+## Review Focus
+1. Minty asleep or PolyStrata down mid-night: one ntfy alert, a report, nothing half-pushed (Task 3).
+2. Riley's day chat holding PolyStrata at 2 AM: the night waits instead of erroring (Task 3).
+3. A long task nearing 262,144 tokens: history is condensed, not crashed (Task 3).
+4. Riley merges during a night and Comin switches: the running night is not restarted (Task 4).
+5. Hooks or git config planted in a work folder: never run on the host (Task 3).
+
+## Pull requests
+| PR | Tasks | Leaves you with |
+|---|---|---|
+| 1 | 1, 2 | A working day copy |
+| 2 | 3 to 6 | The night run on OpenHands, guides written |
+| 3 | 8 (after Task 7 passes and Riley says yes) | Qwen Code gone |
+
+---
+
+### Task 1: The two containers
+
+**Files:**
+- Create: `modules/services/openhands/openhands.nix`
+- Modify: `modules/network/tailscale.nix` (routes), `modules/services/homepage.nix` (two cards), `hosts/nixos/default.nix`
+
+**Interfaces:**
+- Produces: options `my.services.openhands.{enable, day.port = 8100, day.projectsDir = "/home/rileyt/projects", night.port = 8101}`; units `podman-openhands-day.service`, `podman-openhands-night.service`; host system user `openhands` whose uid equals the image's; `/var/lib/openhands/{day,night}/env` holding `LOCAL_BACKEND_API_KEY` and `OH_SECRET_KEY`; night work folders in `/var/lib/openhands/night/work`.
+
+- [ ] **Step 1: Get the image's uid.** Run `podman run --rm --entrypoint id <image>` (needs the podman group). Record `uid=` and use it for the host user. If the uid is taken on the host, stop and report.
+- [ ] **Step 2: Write the module** on the pattern of `modules/services/crawl4ai.nix` (digest pin, `preStart` makes the env file once, `requires = [ "podman.socket" ]`). Container port 8000. Env: `AGENT_CANVAS_DISABLE_TELEMETRY=1`, `OH_ENABLE_VSCODE=false`. Do not set `AGENT_CANVAS_ALLOW_LAN_SESSION_KEY`. Volumes: named volume `openhands-<instance>-data:/home/openhands/.openhands`; `/projects` is `projectsDir` (day) or the night work folder. Give `projectsDir` default ACLs so both `rileyt` and `openhands` can write. Night container: `systemd.services.<unit>.restartIfChanged = false`.
+- [ ] **Step 3: Add Serve routes 8100 and 8101** and one Homepage card each ("OpenHands", "OpenHands Night"), group AI, with `siteMonitor` on the loopback port; add both to the services table in `docs/guides/homepage.md`.
+- [ ] **Step 4: Check.** `nix flake check` and the PR check are green.
+- [ ] **Step 5: Check after deploy.** `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8100/canvas/` prints `200`; `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8100/api/conversations/search` prints `401` (same for 8101); `ss -ltn` shows 8100 and 8101 on `127.0.0.1` and the tailnet address only. Point each Homepage `siteMonitor` at a path that returned 200.
+- [ ] **Step 6: Commit** `services/openhands: day and night containers`.
+
+### Task 2: Model, keys and the day copy's approval
+
+**Files:**
+- Modify: `modules/services/openhands/openhands.nix`
+- Create: `modules/services/openhands/configure.py`
+
+**Interfaces:**
+- Produces: command `openhands-keys` (run with `pkexec`); `/var/lib/openhands/polystrata.key` (owner `openhands`, mode 600); oneshot `openhands-day-configure.service`.
+
+- [ ] **Step 1: Test the path to Minty.** `pkexec podman exec openhands-day curl -sS -m 20 https://rileys-minty.taile9f484.ts.net:8090/health`. If the name fails to resolve, add `--add-host=rileys-minty.taile9f484.ts.net:100.117.150.108` to both containers. If it then times out, use a socket-proxy bridge on the Podman interface as `modules/services/nod.nix` does.
+- [ ] **Step 2: Write `openhands-keys`** (pattern: `homepage-keys`). It copies the PolyStrata key itself: `runuser -u rileyt -- ssh laptop cat .config/polystrata/api-key` into the key file, without printing it.
+- [ ] **Step 3: Write `configure.py`.** It waits for the day server, then `PATCH /api/settings` with header `X-Session-API-Key`:
+
+```json
+{"agent_settings_diff": {"llm": {"model": "<model>", "base_url": "<base url>", "api_key": "<from file>", "timeout": 1800}},
+ "conversation_settings_diff": {"confirmation_mode": true, "security_analyzer": "none"}}
+```
+
+`confirmation_mode: true` with analyzer `none` is "ask before every action". The unit exits non-zero unless a `GET` shows both values.
+- [ ] **Step 4: Check.** In the day web page ask "run `ls /projects`". It must show an approval prompt and run nothing until approved. Then approve and see the listing.
+- [ ] **Step 5: Write** the day part of `docs/guides/openhands.md` and the master-user-guide section: open it, enter the key (`pkexec grep LOCAL /var/lib/openhands/day/env`), start, stop, logs.
+- [ ] **Step 6: Commit** and open PR 1.
+
+### Task 3: The night script, tested against stand-ins
+
+**Files:**
+- Create: `modules/services/openhands/overnight/{overnight.sh,oh_run.py,prompts/}` (ported from `minty/overnight-agent/`), `checks/openhands-overnight.nix`
+- Modify: `flake.nix` (one `checks` entry)
+
+**Interfaces:**
+- Produces: `oh_run.py --url --key-file --llm-key-file --model --workdir --prompt-file --budget SECONDS --grace SECONDS --result PATH`, exit `0` finished, `55` out of time, `1` anything else; it writes the conversation id and last status as JSON on stdout.
+- Shell functions: `fresh_clone repo branch base`, `collect_branch repo branch`, `protected_paths_changed repo base branch`, `publish repo branch prfile`.
+- The agent leaves `.overnight/result.md` (as today, without `pr:`), `.overnight/pr.md` (line 1 title, rest body) and `.overnight/found/*.md` (line 1 title, rest body).
+
+`oh_run.py` sends `POST /api/conversations`:
+
+```json
+{"agent": {"kind": "Agent",
+   "llm": {"model": "<model>", "base_url": "<base url>", "api_key": "<key>", "timeout": 1800,
+           "litellm_extra_body": {"repetition_penalty": 1.05, "penalty_last_n": 64}},
+   "tools": [{"name": "terminal"}, {"name": "file_editor"}],
+   "condenser": {"kind": "LLMSummarizingCondenser", "llm": "<same llm object>", "max_tokens": 200000}},
+ "workspace": {"working_dir": "/projects/<owner>__<repo>"},
+ "confirmation_policy": {"kind": "NeverConfirm"},
+ "initial_message": {"role": "user", "content": [{"type": "text", "text": "<prompt>"}], "run": true},
+ "autotitle": false}
+```
+
+Then it polls `GET /api/conversations/{id}` `execution_status` every 10 s. `idle` and `running` continue; `finished` is exit 0; `error`, `stuck`, `paused`, `waiting_for_confirmation` are exit 1. Past the budget it sends `POST /api/conversations/{id}/pause` and exits 55. If `result.md` has a `status:` line and the run is still going after the grace time, it pauses and exits 0. The condenser llm needs its own `usage_id` (`condenser`).
+
+Rules for the script:
+- It never runs git inside a work folder. Each task deletes the folder and clones it again from the script's own clean clone; afterwards the script only fetches from it.
+- `publish` refuses any branch not starting with `overnight/`, never forces, and refuses when the diff touches `.github/`, `.githooks/`, `flake.nix`, `flake.lock`, `secrets/` or `tools/`. A refusal is reported as `blocked` with the paths.
+- Before filing a found item it skips titles that match an open or closed issue.
+
+- [ ] **Step 1: Write the failing check** (stand-in agent server, stand-in `gh`, local bare repos, no network) with these cases:
+  - `issue_task_publishes`: branch `overnight/issue-1-<day>` reaches the bare repo; `gh pr create` gets the title and body from `pr.md`.
+  - `protected_path_blocked`: a commit touching `.github/workflows/x.yml` is not pushed.
+  - `main_never_moves`: a commit on `main` in the work folder leaves the bare `main` unchanged.
+  - `planted_git_config_not_run`: work folder with `core.fsmonitor`, `core.hooksPath` and a `pre-push` hook that touch a marker; the marker does not exist afterwards.
+  - `server_down`: exit non-zero, exactly one alert, nothing pushed.
+  - `over_budget`: pause is called, exit 55.
+  - `request_shape`: `timeout` 1800, the two repetition fields, a condenser and `NeverConfirm` are in the request.
+  - `feedback_run`: a PR with a new comment is cloned from its own branch and pushed back to it.
+- [ ] **Step 2: Run it.** `nix build .#checks.x86_64-linux.openhands-overnight -L` fails because the script does not exist.
+- [ ] **Step 3: Port the script.** Keep the current task order, limits and report flow; replace the `qwen -p` block in `run_task` with `oh_run.py`, and move push, PR and issue filing into the script.
+- [ ] **Step 4: Run the check** until it passes.
+- [ ] **Step 5: Commit** `services/openhands: night script`.
+
+### Task 4: GitHub token and Minty's start signal
+
+**Files:**
+- Modify: `modules/services/openhands/openhands.nix`, `hosts/nixos/default.nix`, `minty/overnight-agent/{install.sh,overnight-agent-wake.sh,systemd/}`
+- Create: `minty/overnight-agent/overnight-trigger.sh`
+
+**Interfaces:**
+- Produces: `openhands-overnight.service` (runs Task 3's script as `openhands`, `restartIfChanged = false`), `openhands-overnight.path` watching `/var/lib/openhands/trigger/start`; forced command `overnight-gate` accepting exactly `start` or `status` (`running` or `done`); option `my.services.openhands.overnight.triggerKeys` (pattern: `remoteAgentKeys` in `modules/dev/android-testing.nix`).
+
+- [ ] **Step 1: Extend `openhands-keys`** to take the GitHub token: it waits for input first, then Riley copies and pastes. Token: fine-grained, name `openhands-overnight`, description "Night script: push overnight/ branches, open PRs, file issues", repos Nix-forge and Cassini, Contents, Pull requests and Issues read and write, nothing else (no Workflows, no Administration). It copies the ntfy `apps_token` from `/run/agenix/ntfy-passwords`.
+- [ ] **Step 2: Write the units and `overnight-gate`.**
+- [ ] **Step 3: Move the idle wait to `overnight-trigger.sh`.** It runs `ssh ... start`, then `status` every 60 s until `done`, so the existing sleep lock keeps Minty awake. `install.sh` makes `~/.ssh/overnight-start`, prints the public key, and disables the old Qwen run.
+- [ ] **Step 4: Check.** From Minty, `ssh -i ~/.ssh/overnight-start rileyt@nixos.taile9f484.ts.net status` prints `done`; the same with `whoami` is refused.
+- [ ] **Step 5: Check.** `systemctl show openhands-overnight -p User` prints `openhands`; `overnight.sh --check` lists the open `overnight` issues and runs nothing.
+- [ ] **Step 6: Check.** `grep X-RestartIfChanged=false /etc/systemd/system/openhands-overnight.service /etc/systemd/system/podman-openhands-night.service` prints both, so a merge during the night does not restart the run.
+- [ ] **Step 7: Commit.**
+
+Undo for this task: on Minty, check out the previous commit and run its `install.sh`.
+
+### Task 5: Phone tools in the night copy
+
+**Files:**
+- Modify: `modules/services/openhands/openhands.nix`, `oh_run.py`, `modules/dev/android-testing.nix`
+
+Today's night agent tests Cassini on screen, so this is required for parity.
+
+- [ ] **Step 1: Try it first.** In the night container: is `ssh` present, and can it reach the desktop's `android-remote-gate` with its own key over the Podman bridge (port 22 opened on Podman interfaces only)? If either fails, stop and ask Riley before choosing another route.
+- [ ] **Step 2: Add `agent.mcp_config`** with the `mobile` and `maestro` servers, same commands as `minty/overnight-agent/qwen-home/settings.json`, and `agent.filter_tools_regex`. It **keeps** names that match, so write a negative lookahead that drops `mobile_uninstall_app`, `mobile_clear_app_data` and the four cloud-device tools and keeps everything else.
+- [ ] **Step 3: Check.** A night conversation lists devices; an excluded tool is not in the agent's tool list.
+- [ ] **Step 4: Commit.**
+
+### Task 6: Guides and instructions
+
+**Files:**
+- Modify: `docs/guides/openhands.md`, `docs/guides/overnight-agent.md`, `docs/guides/homepage.md`, `docs/master-user-guide.md`, `agent-skills/skills/overnight-agent/SKILL.md`, `agent-skills/README.md`, `README.md`, `nix-agent.md`
+
+- [ ] **Step 1: Update the night prompts and skill:** no `push`, no `gh`; write `pr.md` and `found/`.
+- [ ] **Step 2: Rewrite the guides** so Riley can run, watch, stop, read and undo both copies without AI help. Each step: task, why, check.
+- [ ] **Step 3: Note** that `QWEN.md` and `docs/build-plan/rules.md` in Cassini name Qwen Code; open a separate Cassini PR.
+- [ ] **Step 4: Commit** and open PR 2.
+
+### Task 7: The real test (on Riley's machines)
+
+- [ ] **Step 1:** `--check`: preflight ok, tonight's list is right.
+- [ ] **Step 2:** Run one small `overnight` issue by hand with the web page open. A PR opens and its checks pass.
+- [ ] **Step 3:** Leave one night alone. In the morning: Minty started it, a PR with a report exists, `main` did not move, Minty went back to sleep.
+- [ ] **Step 4:** Report minutes per model turn and any repeated-character loop from the transcript.
+
+Not done until all four pass. A failure here is fixed or rolled back, not left half-working.
+
+### Task 8: Remove Qwen Code
+
+**Stop. Ask Riley before starting.**
+
+**Files:** `modules/dev/qwen-code.nix` and its line in `hosts/nixos/default.nix`, `minty/qwen-serve/`, `minty/qwen-mcp/`, `minty/overnight-agent/qwen-home/`, the old script and prompts, the Qwen Code hooks in `modules/dev/android-testing.nix`, the `~/.qwen` links in `minty/agent-skills/link-skills.sh`, and their guides and guide sections.
+
+- [ ] **Step 1:** `grep -rniE "qwen.?code|qwen-serve|qwen-mcp|\.qwen" --exclude-dir=docs/superpowers .` and remove or update each hit. Qwen models stay.
+- [ ] **Step 2:** `nix flake check` passes; list for Riley the one-time cleanup commands on Minty.
+- [ ] **Step 3:** Open PR 3.
