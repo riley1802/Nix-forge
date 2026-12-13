@@ -9,6 +9,10 @@
 #   (modules/network/tailscale.nix). No container socket, not privileged.
 # - The image's user is uid 10001 and may use sudo inside the container. Podman
 #   here is rootful, so that would be root: no-new-privileges switches it off.
+# - The day copy runs Qwen4 on Minty and asks before every action.
+#   `pkexec openhands-keys` fetches PolyStrata's key from Minty once;
+#   openhands-day-configure then saves the model and ask-first settings.
+# - openhands-day-recover resumes a chat that filled the model's context.
 # - Each copy makes its sign-in key and settings key once, in
 #   /var/lib/openhands/{day,night}/env (root only, not in git). A deploy does
 #   not restart the night copy, so a running night is not cut off.
@@ -27,6 +31,52 @@ let
   nightWork = "${stateDir}/night/work";
   uid = 10001;
   user = config.my.user;
+
+  # Qwen4 on Minty's PolyStrata server. A container cannot look up tailnet
+  # names (this computer's resolver is on loopback), so the name is given.
+  model = "openai/qwen4-35b-a3b-ista-iq3xxs-q8t-256k";
+  modelHost = "rileys-minty.taile9f484.ts.net";
+  modelHostIp = "100.117.150.108";
+  modelUrl = "https://${modelHost}:8090/v1";
+  modelKey = "${stateDir}/polystrata.key";
+  dayUrl = "http://127.0.0.1:${toString cfg.day.port}";
+
+  python = "${pkgs.python3}/bin/python3";
+  # Building the system runs the stand-in check for the resume script.
+  recover = pkgs.runCommand "openhands-recover.py" { } ''
+    cp ${./recover.py} recover.py
+    cp ${./test_recover.py} test_recover.py
+    ${python} -B test_recover.py
+    cp recover.py $out
+  '';
+
+  openhandsKeys = pkgs.writeShellApplication {
+    name = "openhands-keys";
+    runtimeInputs = with pkgs; [
+      coreutils
+      systemd
+    ];
+    text = ''
+      # Copies PolyStrata's key from Minty for OpenHands, without showing it,
+      # then saves the day copy's settings. Run: pkexec openhands-keys
+      if [ "$(id -u)" != 0 ]; then
+        echo "Run it as: pkexec openhands-keys" >&2
+        exit 1
+      fi
+      umask 077
+      tmp=$(mktemp ${modelKey}.XXXXXX)
+      trap 'rm -f "$tmp"' EXIT
+      if ! ${pkgs.util-linux}/bin/runuser -u ${user} -- ${pkgs.openssh}/bin/ssh -o BatchMode=yes -o ConnectTimeout=8 laptop cat .config/polystrata/api-key > "$tmp" || [ ! -s "$tmp" ]; then
+        echo "Could not copy the key from Minty. Is Minty awake? Nothing changed." >&2
+        exit 1
+      fi
+      chown openhands:openhands "$tmp"
+      mv "$tmp" ${modelKey}
+      echo "Key saved. Setting up the day copy..."
+      systemctl restart openhands-day-configure.service
+      echo "Done: ${dayUrl}/canvas/"
+    '';
+  };
 
   instances = {
     day = {
@@ -58,7 +108,10 @@ let
       "openhands-${name}-data:/home/openhands/.openhands"
       "${instance.projects}:/projects"
     ];
-    extraOptions = [ "--security-opt=no-new-privileges" ];
+    extraOptions = [
+      "--security-opt=no-new-privileges"
+      "--add-host=${modelHost}:${modelHostIp}"
+    ];
   };
 
   # The oci-containers unit: "<backend>-<name>".
@@ -127,6 +180,8 @@ in
     };
     users.groups.openhands.gid = uid;
 
+    environment.systemPackages = [ openhandsKeys ];
+
     virtualisation.oci-containers.containers = lib.mapAttrs' (
       name: instance: lib.nameValuePair "openhands-${name}" (container name instance)
     ) instances;
@@ -146,6 +201,48 @@ in
         podman-openhands-day = unit "day";
         podman-openhands-night = unit "night" // {
           restartIfChanged = false;
+        };
+
+        # Skipped until openhands-keys has fetched the model's key.
+        openhands-day-configure = {
+          description = "OpenHands day copy: model and ask-first settings";
+          wantedBy = [ "podman-openhands-day.service" ];
+          partOf = [ "podman-openhands-day.service" ];
+          after = [ "podman-openhands-day.service" ];
+          unitConfig.ConditionPathExists = modelKey;
+          environment = {
+            OPENHANDS_URL = dayUrl;
+            MODEL = model;
+            MODEL_BASE_URL = modelUrl;
+            MODEL_KEY_FILE = modelKey;
+          };
+          serviceConfig = {
+            Type = "oneshot";
+            User = "openhands";
+            EnvironmentFile = envFile "day";
+            ExecStart = "${python} ${./configure.py}";
+          };
+        };
+
+        openhands-day-recover = {
+          description = "OpenHands day copy: resume a chat that filled the context";
+          environment.OPENHANDS_URL = dayUrl;
+          serviceConfig = {
+            Type = "oneshot";
+            User = "openhands";
+            EnvironmentFile = envFile "day";
+            StateDirectory = "openhands-recover";
+            # Once a minute: keep "Starting..." lines out of the journal.
+            LogLevelMax = "notice";
+            ExecStart = "${python} ${recover}";
+          };
+        };
+      };
+      timers.openhands-day-recover = {
+        wantedBy = [ "timers.target" ];
+        timerConfig = {
+          OnActiveSec = "2min";
+          OnUnitActiveSec = "1min";
         };
       };
     };
