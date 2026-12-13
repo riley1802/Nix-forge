@@ -20,10 +20,10 @@ Two instances of one module, `my.services.openhands`, each running Agent Canvas 
 | | Day | Night |
 |---|---|---|
 | Purpose | Interactive development | Overnight build agent |
-| Approval | Asks before actions | Runs unattended; the container is the boundary |
+| Approval | Asks before every action | Runs unattended; the container is the boundary |
 | Started by | Riley, in the web page | The night script, through the agent server API |
 | Folders | His projects folder | Only the night's work folders |
-| GitHub | His choice (open question 2) | None inside the container; the night script holds the token |
+| GitHub | Read-only token; opens PRs through the PR helper | None inside the container; the night script holds the token |
 | Port | 8100 | 8101 |
 
 - Model: `openai/qwen4-35b-a3b-ista-iq3xxs-q8t-256k` at `https://rileys-minty.taile9f484.ts.net:8090/v1`. Keys are read from files, never put in the Nix store.
@@ -45,6 +45,13 @@ The agent cannot see the PR's checks, so the script does: it waits for them, han
 
 Riley weighed the other design (the agent holding its own GitHub App key) and passed on it: more parts to maintain, GitHub Pro needed, and a rework of the step that updates `main`.
 
+### Day copy: the PR helper (Riley's choice, Dec 13)
+GitHub has no "open PRs only" permission: the access that pushes a branch can also push `main` or merge. So the day agent holds a read-only token and asks a small service on the desktop to open the PR. The service uses the night script's publish code and write token, pushes only `agent/` branches, refuses the same protected paths, and never merges.
+
+### Long runs: compaction and waiting
+- Every model setting carries a 30-minute reply timeout and a 200,000-token history limit, so old history is summarised before the 262,144-token context is full.
+- The terminal tool waits 10 minutes of silence before handing control back.
+
 ## Checked on Dec 13 (in the cloud, not on his machines)
 Agent server 1.69.0 (the version inside Agent Canvas 1.54.0), with a stand-in model:
 - An API-started conversation with `NeverConfirm` ran to `finished` and wrote its file.
@@ -54,6 +61,11 @@ Agent server 1.69.0 (the version inside Agent Canvas 1.54.0), with a stand-in mo
 - `repetition_penalty` and `penalty_last_n` reach the model request through `litellm_extra_body`. No temperature or top-p is sent.
 - Baseline prompt: about 25,000 characters (system prompt and 3 tools), before repo rules, skills and phone tools.
 - A condenser block in the request is accepted.
+- Compaction: with a low limit, a 10-command run was summarised 5 times and finished.
+- PolyStrata's "request exceeds the context window" reply is **not** recognised by OpenHands: the run ends in an error. With the limit set below the context, the same run compacted early and never met that reply. (Reply text copied from PolyStrata's source at 88dcc0a; the server itself was not run.)
+- From the same settings code: without a `max_input_tokens` value, the day copy gets no token limit at all, only a 240-event one.
+- Waiting on a silent command with the default 30 s hand-back ended the run as "stuck" after about 150 s. With `no_change_timeout_seconds: 600`, a 190 s silent command finished.
+- A reply slower than the timeout ends in `LLMTimeoutError`. The default timeout is 300 s.
 - From source: out of the box Agent Canvas does **not** ask before acting (`confirmation_mode: false`). With it on and the default analyzer it asks only for actions the model itself rates high-risk.
 
 ## Not yet verified (the plan tests each)
@@ -64,7 +76,13 @@ Agent server 1.69.0 (the version inside Agent Canvas 1.54.0), with a stand-in mo
 5. Which repo checks the container can run (Nix, Java and Android tools may be missing).
 6. That Actions read on the token is enough to list a PR's runs and download their logs.
 
-## Open questions (ask one at a time)
-1. Day copy: ask before every action (planned), or only high-risk ones.
-2. Day copy's GitHub access, and which folder holds his projects (planned: `/home/rileyt/projects`, no token).
-3. Defaults, change any: ports 8100/8101, Qwen4 256K, 2 hours per task, stop at 8 AM, 2 check-fix rounds, wait up to 60 minutes for checks.
+## Decided with Riley, Dec 13
+- The night script holds the write token.
+- The day copy asks before every action.
+- The day copy reads GitHub with a read-only token and opens PRs through the PR helper.
+- Ports 8100/8101, Qwen4 256K, 2 hours per task, stop at 8 AM, 2 check-fix rounds, wait up to 60 minutes for checks.
+- Day projects folder `/home/rileyt/projects`; the day agent reads Nix-forge and Cassini.
+- It must compact well and not time out the way the Qwen Code nights did.
+
+## Open question
+1. Where to compact: 200,000 tokens (planned) or lower, such as 150,000. OpenHands estimates Qwen4's token count, and the estimate's error is not measured.

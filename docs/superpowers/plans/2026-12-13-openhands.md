@@ -4,7 +4,7 @@
 
 **Goal:** Replace Qwen Code with OpenHands: a day copy Riley drives and a night copy that opens pull requests while he sleeps.
 
-**Architecture:** One NixOS module runs two Agent Canvas containers on the desktop. The night script (ported from `minty/overnight-agent/`) runs on the desktop, drives the night copy through its API, and is the only thing that touches GitHub. Minty only decides when to start.
+**Architecture:** One NixOS module runs two Agent Canvas containers on the desktop. The night script (ported from `minty/overnight-agent/`) runs on the desktop, drives the night copy through its API, and, with the day PR helper, is all that writes to GitHub. Minty only decides when to start.
 
 **Tech Stack:** NixOS 26.05, Podman `oci-containers`, Agent Canvas 1.54.0 (agent server 1.69.0), bash, Python 3 standard library, Tailscale Serve, PolyStrata.
 
@@ -14,11 +14,13 @@
 - Image: `ghcr.io/openhands/agent-canvas:1.54.0@sha256:c7ef232b8084c18e211969e050ea32c5345312c65291731330b2845bda7054c4`.
 - Publish on `127.0.0.1` only; Tailscale Serve for the tailnet. No container socket, no `--privileged`, no host network.
 - Model `openai/qwen4-35b-a3b-ista-iq3xxs-q8t-256k`; base URL `https://rileys-minty.taile9f484.ts.net:8090/v1`; reports `qwen3.6-35b-a3b-ud-q3_k_m`.
+- Every LLM object (day, night, condenser) has `timeout` 1800 and `max_input_tokens` 200000. PolyStrata's context-full reply is not recognised by OpenHands, so history must be condensed before it happens.
+- The terminal tool has `params: {"no_change_timeout_seconds": 600}`. With the default 30, waiting on a silent build ends the run as `stuck`.
 - Secrets live in root- or service-only files, never in git or the Nix store, and are never printed to logs.
 - Root work uses `pkexec`, never `sudo`. Change the desktop only through Nix-forge.
 - PRs go into `staging`, never `main`. Every change that adds a tailnet service updates its Homepage card.
 - Every service gets a short `docs/master-user-guide.md` section and a full guide in `docs/guides/`, in the same PR.
-- Riley's manual steps: merge, paste one GitHub token, paste one public key, type one key into the web page.
+- Riley's manual steps: merge, paste two GitHub tokens (night write, day read-only), paste one public key, type one key into the web page.
 - `modules/default.nix` imports every `.nix` file except ones named `default.nix`, so no module here may be called that.
 - Read `nix-agent.md` first. Check an option with `nixctl option NAME` before writing it.
 
@@ -33,7 +35,7 @@
 | PR | Tasks | Leaves you with |
 |---|---|---|
 | 1 | 1, 2 | A working day copy |
-| 2 | 3 to 6 | The night run on OpenHands, guides written |
+| 2 | 3 to 6, with 4b | The night run on OpenHands, the day PR helper, guides written |
 | 3 | 8 (after Task 7 passes and Riley says yes) | Qwen Code gone |
 
 ---
@@ -68,12 +70,14 @@
 - [ ] **Step 3: Write `configure.py`.** It waits for the day server, then `PATCH /api/settings` with header `X-Session-API-Key`:
 
 ```json
-{"agent_settings_diff": {"llm": {"model": "<model>", "base_url": "<base url>", "api_key": "<from file>", "timeout": 1800}},
+{"agent_settings_diff": {"llm": {"model": "<model>", "base_url": "<base url>", "api_key": "<from file>", "timeout": 1800, "max_input_tokens": 200000},
+                          "tools": [{"name": "terminal", "params": {"no_change_timeout_seconds": 600}}, {"name": "file_editor"}]},
  "conversation_settings_diff": {"confirmation_mode": true, "security_analyzer": "none"}}
 ```
 
-`confirmation_mode: true` with analyzer `none` is "ask before every action". The unit exits non-zero unless a `GET` shows both values.
+`confirmation_mode: true` with analyzer `none` is "ask before every action". The unit exits non-zero unless a `GET` shows both values, the token limit and the tool list.
 - [ ] **Step 4: Check.** In the day web page ask "run `ls /projects`". It must show an approval prompt and run nothing until approved. Then approve and see the listing.
+- [ ] **Step 4b: Check long waits.** Ask it to run `sleep 200; echo done` and approve. It must report `done`, not "stuck". If the web page ignores the saved tool list, stop and ask Riley.
 - [ ] **Step 5: Write** the day part of `docs/guides/openhands.md` and the master-user-guide section: open it, enter the key (`pkexec grep LOCAL /var/lib/openhands/day/env`), start, stop, logs.
 - [ ] **Step 6: Commit** and open PR 1.
 
@@ -92,9 +96,9 @@
 
 ```json
 {"agent": {"kind": "Agent",
-   "llm": {"model": "<model>", "base_url": "<base url>", "api_key": "<key>", "timeout": 1800,
+   "llm": {"model": "<model>", "base_url": "<base url>", "api_key": "<key>", "timeout": 1800, "max_input_tokens": 200000,
            "litellm_extra_body": {"repetition_penalty": 1.05, "penalty_last_n": 64}},
-   "tools": [{"name": "terminal"}, {"name": "file_editor"}],
+   "tools": [{"name": "terminal", "params": {"no_change_timeout_seconds": 600}}, {"name": "file_editor"}],
    "condenser": {"kind": "LLMSummarizingCondenser", "llm": "<same llm object>", "max_tokens": 200000}},
  "workspace": {"working_dir": "/projects/<owner>__<repo>"},
  "confirmation_policy": {"kind": "NeverConfirm"},
@@ -124,7 +128,7 @@ Checks on the pull request (the agent cannot see them itself):
   - `planted_git_config_not_run`: work folder with `core.fsmonitor`, `core.hooksPath` and a `pre-push` hook that touch a marker; the marker does not exist afterwards.
   - `server_down`: exit non-zero, exactly one alert, nothing pushed.
   - `over_budget`: pause is called, exit 55.
-  - `request_shape`: `timeout` 1800, the two repetition fields, a condenser and `NeverConfirm` are in the request.
+  - `request_shape`: `timeout` 1800, `max_input_tokens` 200000, `no_change_timeout_seconds` 600, the two repetition fields, a condenser and `NeverConfirm` are in the request.
   - `feedback_run`: a PR with a new comment is cloned from its own branch and pushed back to it.
   - `red_check_is_fixed`: the first head fails, the second passes; the agent runs twice, the second prompt holds the failed log lines, the report says passed.
   - `red_check_gives_up`: every head fails; exactly 2 fix rounds, the report says still failing.
@@ -153,6 +157,23 @@ Checks on the pull request (the agent cannot see them itself):
 - [ ] **Step 7: Commit.**
 
 Undo for this task: on Minty, check out the previous commit and run its `install.sh`.
+
+### Task 4b: The day PR helper
+
+**Files:**
+- Modify: `modules/services/openhands/openhands.nix`, `checks/openhands-overnight.nix`
+- Create: `modules/services/openhands/overnight/pr-helper.sh`
+
+**Interfaces:**
+- Consumes: Task 3's `collect_branch`, `protected_paths_changed`, `publish` (give `publish` the allowed branch prefix as an argument) and Task 4's write token.
+- Produces: `openhands-pr-helper.service` and `.path` (runs as `openhands`). Request file `<projectsDir>/.pr-requests/<name>.md`: line 1 repo folder, line 2 branch, line 3 title, rest body. Answer in `<name>.result`: the PR URL or why it was refused.
+
+- [ ] **Step 1: Write failing cases:** `helper_opens_pr` (an `agent/x` branch gets a PR against the default branch), `helper_refuses_main`, `helper_refuses_protected_path`, `helper_ignores_planted_hooks`, `helper_refuses_other_repo` (not Nix-forge or Cassini, or a folder outside `projectsDir`).
+- [ ] **Step 2: Write the script and units** until they pass. It never merges and never forces.
+- [ ] **Step 3: Give the day copy read access.** `openhands-keys` takes a second token the same way (waits, then paste): name `openhands-day-read`, description "Day agent: read repos, issues, PRs and check results", repos Nix-forge and Cassini, Contents, Pull requests, Issues and Actions **read** only. It goes into the day env file as `GH_TOKEN`.
+- [ ] **Step 4: Tell the day agent** how to ask for a PR, in the instructions it loads for `/projects`.
+- [ ] **Step 5: Check after deploy.** A day chat opens a test PR; `git push` from inside the day container is refused by GitHub.
+- [ ] **Step 6: Commit.**
 
 ### Task 5: Phone tools in the night copy
 
@@ -183,8 +204,10 @@ Today's night agent tests Cassini on screen, so this is required for parity.
 - [ ] **Step 3:** Leave one night alone. In the morning: Minty started it, a PR with a report exists, `main` did not move, Minty went back to sleep.
 - [ ] **Step 4:** List the repo checks the night container cannot run (it may lack Nix, a JDK or the Android SDK) next to what Minty could, and give Riley that list.
 - [ ] **Step 5:** Report minutes per model turn and any repeated-character loop from the transcript.
+- [ ] **Step 6: Compaction on Qwen4.** Run one task with the limit lowered to 30000: the transcript shows a summary and the task carries on. Then compare OpenHands' token estimate at that point with PolyStrata's real prompt count. If the real count at a 200000 estimate would pass 240000, lower the limit and tell Riley.
+- [ ] **Step 7: Long wait.** A night task with a silent 5-minute command finishes and is not marked `stuck`.
 
-Not done until all five are complete. A failure here is fixed or rolled back, not left half-working.
+Not done until all seven are complete. A failure here is fixed or rolled back, not left half-working.
 
 ### Task 8: Remove Qwen Code
 
