@@ -23,7 +23,7 @@ Two instances of one module, `my.services.openhands`, each running Agent Canvas 
 | Approval | Asks before actions | Runs unattended; the container is the boundary |
 | Started by | Riley, in the web page | The night script, through the agent server API |
 | Folders | His projects folder | Only the night's work folders |
-| GitHub | His choice (open question 3) | None inside the container (open question 1) |
+| GitHub | His choice (open question 2) | None inside the container; the night script holds the token |
 | Port | 8100 | 8101 |
 
 - Model: `openai/qwen4-35b-a3b-ista-iq3xxs-q8t-256k` at `https://rileys-minty.taile9f484.ts.net:8090/v1`. Keys are read from files, never put in the Nix store.
@@ -32,14 +32,18 @@ Two instances of one module, `my.services.openhands`, each running Agent Canvas 
 - Carried over from the current agent: PR feedback first, then `overnight` issues, Cassini's plan, the hunt; `overnight-found` issues; report comments; ntfy on failure; stop at 8 AM; 2 hours per task; the repetition guard; phone tests.
 - Not changing: PolyStrata and its models, opencode on Minty.
 
-### Proposed change from Dec 9: who touches GitHub
+### Who touches GitHub (changed from Dec 9; Riley's choice, Dec 13)
 Dec 9 gave the night agent a limited token and relied on branch protection. Checked on Dec 13:
 - `main` and `staging` in Nix-forge have no protection and no rulesets.
 - A token's permissions are per repository, not per branch. An agent that can push its branch can push `main`, and Comin deploys `main` within a minute.
 - Protecting `main` with "require a pull request" would also block CI's own promote push as it is set up now.
 - Pull requests made with Riley's token are his own, and GitHub does not let an author approve, so "require a review" cannot separate the agent from him.
 
-So the plan has the night **script** hold the token. The agent commits locally; the script fetches the commits into its own clean clone, refuses protected paths, pushes only `overnight/` branches and opens the PR.
+So the night **script** holds the token. The agent commits locally; the script fetches the commits into its own clean clone, refuses protected paths, pushes only `overnight/` branches and opens the PR.
+
+The agent cannot see the PR's checks, so the script does: it waits for them, hands failed logs back to the agent and pushes the fix, at most twice per task. The token gets one extra read-only permission (Actions) for this.
+
+Riley weighed the other design (the agent holding its own GitHub App key) and passed on it: more parts to maintain, GitHub Pro needed, and a rework of the step that updates `main`.
 
 ## Checked on Dec 13 (in the cloud, not on his machines)
 Agent server 1.69.0 (the version inside Agent Canvas 1.54.0), with a stand-in model:
@@ -58,9 +62,9 @@ Agent server 1.69.0 (the version inside Agent Canvas 1.54.0), with a stand-in mo
 3. Qwen4 holding up under OpenHands on a real task.
 4. Phone tools attached to OpenHands.
 5. Which repo checks the container can run (Nix, Java and Android tools may be missing).
+6. That Actions read on the token is enough to list a PR's runs and download their logs.
 
 ## Open questions (ask one at a time)
-1. GitHub token: the script holds it (planned), or the agent holds it (Dec 9).
-2. Day copy: ask before every action (planned), or only high-risk ones.
-3. Day copy's GitHub access, and which folder holds his projects (planned: `/home/rileyt/projects`, no token).
-4. Carried defaults, change any: ports 8100/8101, Qwen4 256K, 2 hours per task, stop at 8 AM.
+1. Day copy: ask before every action (planned), or only high-risk ones.
+2. Day copy's GitHub access, and which folder holds his projects (planned: `/home/rileyt/projects`, no token).
+3. Defaults, change any: ports 8100/8101, Qwen4 256K, 2 hours per task, stop at 8 AM, 2 check-fix rounds, wait up to 60 minutes for checks.

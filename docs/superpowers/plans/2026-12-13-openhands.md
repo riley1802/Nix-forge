@@ -85,7 +85,7 @@
 
 **Interfaces:**
 - Produces: `oh_run.py --url --key-file --llm-key-file --model --workdir --prompt-file --budget SECONDS --grace SECONDS --result PATH`, exit `0` finished, `55` out of time, `1` anything else; it writes the conversation id and last status as JSON on stdout.
-- Shell functions: `fresh_clone repo branch base`, `collect_branch repo branch`, `protected_paths_changed repo base branch`, `publish repo branch prfile`.
+- Shell functions: `fresh_clone repo branch base`, `collect_branch repo branch`, `protected_paths_changed repo base branch`, `publish repo branch prfile`, `wait_for_checks repo sha` (prints `passed`, `failed`, `running` or `none`), `failed_logs repo sha outfile`.
 - The agent leaves `.overnight/result.md` (as today, without `pr:`), `.overnight/pr.md` (line 1 title, rest body) and `.overnight/found/*.md` (line 1 title, rest body).
 
 `oh_run.py` sends `POST /api/conversations`:
@@ -109,6 +109,14 @@ Rules for the script:
 - `publish` refuses any branch not starting with `overnight/`, never forces, and refuses when the diff touches `.github/`, `.githooks/`, `flake.nix`, `flake.lock`, `secrets/` or `tools/`. A refusal is reported as `blocked` with the paths.
 - Before filing a found item it skips titles that match an open or closed issue.
 
+Checks on the pull request (the agent cannot see them itself):
+- After every `publish`, `wait_for_checks` polls `GET repos/{repo}/actions/runs?head_sha={sha}` every 60 s until all runs are completed. It prints `none` if no run appears within 5 minutes, and `running` after 60 minutes or at 8 AM.
+- On `failed` (a run concluded `failure` or `timed_out`), `failed_logs` writes the last 200 lines of up to 3 failed jobs (`actions/runs/{id}/jobs`, then `actions/jobs/{id}/logs`). The script clones the PR branch fresh, runs the agent with `prompts/checkfix.md` plus those lines (labelled as check output, not instructions), and publishes under the same rules.
+- At most 2 fix rounds per task. Agent time counts toward the task's 2 hours; waiting does not. 8 AM still stops everything.
+- A feedback run on a PR whose head has a failed check gets the same log lines in its prompt.
+- The report says which it was: checks passed, still failing after 2 rounds, still running, or none ran.
+- Use `gh api` (REST) for this, not `gh pr checks` or `gh run view`: the token has Actions read, not check access.
+
 - [ ] **Step 1: Write the failing check** (stand-in agent server, stand-in `gh`, local bare repos, no network) with these cases:
   - `issue_task_publishes`: branch `overnight/issue-1-<day>` reaches the bare repo; `gh pr create` gets the title and body from `pr.md`.
   - `protected_path_blocked`: a commit touching `.github/workflows/x.yml` is not pushed.
@@ -118,6 +126,10 @@ Rules for the script:
   - `over_budget`: pause is called, exit 55.
   - `request_shape`: `timeout` 1800, the two repetition fields, a condenser and `NeverConfirm` are in the request.
   - `feedback_run`: a PR with a new comment is cloned from its own branch and pushed back to it.
+  - `red_check_is_fixed`: the first head fails, the second passes; the agent runs twice, the second prompt holds the failed log lines, the report says passed.
+  - `red_check_gives_up`: every head fails; exactly 2 fix rounds, the report says still failing.
+  - `checks_still_running`: runs never complete; no fix round, the report says still running.
+  - `no_checks`: no run appears; no fix round, the report says none ran.
 - [ ] **Step 2: Run it.** `nix build .#checks.x86_64-linux.openhands-overnight -L` fails because the script does not exist.
 - [ ] **Step 3: Port the script.** Keep the current task order, limits and report flow; replace the `qwen -p` block in `run_task` with `oh_run.py`, and move push, PR and issue filing into the script.
 - [ ] **Step 4: Run the check** until it passes.
@@ -132,7 +144,7 @@ Rules for the script:
 **Interfaces:**
 - Produces: `openhands-overnight.service` (runs Task 3's script as `openhands`, `restartIfChanged = false`), `openhands-overnight.path` watching `/var/lib/openhands/trigger/start`; forced command `overnight-gate` accepting exactly `start` or `status` (`running` or `done`); option `my.services.openhands.overnight.triggerKeys` (pattern: `remoteAgentKeys` in `modules/dev/android-testing.nix`).
 
-- [ ] **Step 1: Extend `openhands-keys`** to take the GitHub token: it waits for input first, then Riley copies and pastes. Token: fine-grained, name `openhands-overnight`, description "Night script: push overnight/ branches, open PRs, file issues", repos Nix-forge and Cassini, Contents, Pull requests and Issues read and write, nothing else (no Workflows, no Administration). It copies the ntfy `apps_token` from `/run/agenix/ntfy-passwords`.
+- [ ] **Step 1: Extend `openhands-keys`** to take the GitHub token: it waits for input first, then Riley copies and pastes. Token: fine-grained, name `openhands-overnight`, description "Night script: push overnight/ branches, open PRs, file issues, read check results", repos Nix-forge and Cassini, Contents, Pull requests and Issues read and write, Actions read, nothing else (no Workflows, no Administration). It copies the ntfy `apps_token` from `/run/agenix/ntfy-passwords`.
 - [ ] **Step 2: Write the units and `overnight-gate`.**
 - [ ] **Step 3: Move the idle wait to `overnight-trigger.sh`.** It runs `ssh ... start`, then `status` every 60 s until `done`, so the existing sleep lock keeps Minty awake. `install.sh` makes `~/.ssh/overnight-start`, prints the public key, and disables the old Qwen run.
 - [ ] **Step 4: Check.** From Minty, `ssh -i ~/.ssh/overnight-start rileyt@nixos.taile9f484.ts.net status` prints `done`; the same with `whoami` is refused.
@@ -167,7 +179,7 @@ Today's night agent tests Cassini on screen, so this is required for parity.
 ### Task 7: The real test (on Riley's machines)
 
 - [ ] **Step 1:** `--check`: preflight ok, tonight's list is right.
-- [ ] **Step 2:** Run one small `overnight` issue by hand with the web page open. A PR opens and its checks pass.
+- [ ] **Step 2:** Run one small `overnight` issue by hand with the web page open. A PR opens and its checks pass. If they fail, the fix round runs and pushes to the same PR.
 - [ ] **Step 3:** Leave one night alone. In the morning: Minty started it, a PR with a report exists, `main` did not move, Minty went back to sleep.
 - [ ] **Step 4:** List the repo checks the night container cannot run (it may lack Nix, a JDK or the Android SDK) next to what Minty could, and give Riley that list.
 - [ ] **Step 5:** Report minutes per model turn and any repeated-character loop from the transcript.
