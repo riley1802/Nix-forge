@@ -2,21 +2,21 @@
 
 **Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/openhands/` · **Last checked:** 2026-12-13
 
-OpenHands is your coding agent with a web page. You give it a task in a chat; it reads and edits files and runs commands using Qwen4 on Minty. It comes in two copies: the **day** copy asks you only before actions it rates high-risk, the **night** copy is for unattended runs. Right now only the day copy is set up. The night copy starts but nothing drives it yet.
+OpenHands is your coding agent with a web page. You give it a task in a chat; it reads and edits files and runs commands using Qwen4 on Minty. It comes in two copies: the **day** copy asks you only before actions it rates high-risk, the **night** copy runs unattended for the [overnight agent](overnight-agent.md). Neither can push to GitHub by itself.
 
 ## At a glance
 | | |
 |---|---|
 | Day page | https://nixos.taile9f484.ts.net:8100 (tailnet only) |
-| Night page | https://nixos.taile9f484.ts.net:8101 (tailnet only; no model set yet) |
+| Night page | https://nixos.taile9f484.ts.net:8101 (tailnet only; the night's chats show up here) |
 | Local ports | 127.0.0.1:8100 and 127.0.0.1:8101 |
-| Units | `podman-openhands-day.service`, `podman-openhands-night.service`, `openhands-day-configure.service`, `openhands-day-recover.timer` |
+| Units | `podman-openhands-day.service`, `podman-openhands-night.service`, `openhands-day-configure.service`, `openhands-day-recover.timer`, `openhands-pr-helper.path`; the night's are in [overnight-agent.md](overnight-agent.md) |
 | Config | `modules/services/openhands/openhands.nix` |
 | Image | `ghcr.io/openhands/agent-canvas:1.54.0`, pinned by digest, about 6.6 GB |
 | Model | `qwen4-35b-a3b-ista-iq3xxs-q8t-256k` on Minty (PolyStrata, port 8090) |
 | Day agent's files | `/home/rileyt/agent-projects`, its own clones (it sees this as `/projects`) |
 | Chats and settings | Podman volumes `openhands-day-data`, `openhands-night-data` |
-| Secrets | `/var/lib/openhands/day/env`, `/var/lib/openhands/night/env`, `/var/lib/openhands/polystrata.key` (not in git) |
+| Secrets | `/var/lib/openhands/day/env`, `/var/lib/openhands/night/env`, `/var/lib/openhands/polystrata.key`, `/var/lib/openhands/github-write.token` (not in git) |
 
 ## Hook it up
 Do these once, on the desktop, with Minty awake and PolyStrata running.
@@ -33,23 +33,41 @@ Do these once, on the desktop, with Minty awake and PolyStrata running.
    pkexec podman exec openhands-day curl -sS -m 20 https://rileys-minty.taile9f484.ts.net:8090/health
    ```
    Check: you get an answer, not a `curl:` error. If you get an error, stop and send it to Claude.
-3. **Fetch the model's key.**
-   Why: PolyStrata refuses calls without it. This copies it from Minty without showing it, then saves the model and approval settings.
+3. **Make the two GitHub tokens.**
+   Why: a token is a password with limited powers. One lets the night script write; one only lets the day agent read. Make each on github.com:
+   1. Click your profile picture (top right), then **Settings**.
+   2. In the left menu, at the very bottom, click **Developer settings**.
+   3. Click **Personal access tokens**, then **Fine-grained tokens**, then **Generate new token**.
+   4. **Token name** and **Description**: from the table below.
+   5. **Expiration**: your pick. When it runs out, make a new one and run step 4 again.
+   6. **Repository access**: **Only select repositories**, then pick `Nix-forge` and `Cassini`.
+   7. **Permissions**: add the ones in the table, with the access shown.
+   8. **Generate token**. Keep the page open: GitHub shows the token only once.
+
+   | Token name | Description | Permissions |
+   |---|---|---|
+   | `openhands-overnight` | Night script: push overnight/ branches, open PRs, file issues, read check results | Contents, Pull requests, Issues: **Read and write**. Actions: **Read-only** |
+   | `openhands-day-read` | Day agent: read repos, issues, PRs and check results | Contents, Pull requests, Issues, Actions: **Read-only** |
+
+   Check: both show in the Fine-grained tokens list.
+4. **Save the keys on the desktop.**
+   Why: PolyStrata refuses calls without its key, and GitHub without a token. The command copies the model key from Minty, then **waits** for each token. Nothing you paste is shown.
    ```sh
    pkexec openhands-keys
    ```
-   Check:
+   When it says `NIGHT token`, copy the night token, paste it into the waiting command and press Enter. Do the same when it says `DAY token`. Never paste a token into a chat.
+   Check: it prints `Night token saved.`, `Day token saved.` and `Done:`. Then:
    ```sh
    journalctl -u openhands-day-configure.service -n 5 --no-pager
    ```
    It says `day copy set: model saved, asks before risky actions`.
-4. **Print the page's sign-in key.**
+5. **Print the page's sign-in key.**
    Why: the page asks for it the first time you open it on each device.
    ```sh
    pkexec sed -n 's/^LOCAL_BACKEND_API_KEY=//p' /var/lib/openhands/day/env
    ```
    Check: one line of 64 letters and numbers. Copy it.
-5. **Open the page and sign in.**
+6. **Open the page and sign in.**
    Open https://nixos.taile9f484.ts.net:8100, paste the key into **API Key**, press **Next**, then **Skip for now**. Do not press **Connect to OpenHands** (that is their paid cloud).
    Check: the page asks **What do you want to work on?**
 
@@ -80,7 +98,7 @@ The agent can write anything in it, including a project's `.git` folder. Git or 
 - Don't run git, scripts or builds in `agent-projects`. Cloning into a new folder, as above, is the one safe git command.
 - Don't open it in an editor or Claude Code (they run git on their own).
 - To see what it changed, ask it in the chat to show you the diff.
-- It can't pull or push yet (no GitHub token until a later change). For a fresh copy, clone into a new folder name.
+- It can pull (with its read-only token) but not push. It opens pull requests by asking, see below.
 
 ### When it asks you
 Most actions just run. Qwen4 rates each one, and only a **high-risk** one (or one it did not rate) stops with **Do you want to continue with this action?** Its instructions count things like changing system settings, deleting important files, running downloaded code and sending your data out.
@@ -93,7 +111,18 @@ Most actions just run. Qwen4 rates each one, and only a **high-risk** one (or on
 - It can read and change anything in `/home/rileyt/agent-projects`, and use the internet and your tailnet from inside its container.
 - It cannot become root, and nothing else in your home folder is shared with it.
 - It can read this page's sign-in key from its own terminal, and with it could change its own settings. If a prompt mentions `API_KEY`, `/api/settings` or `confirmation_mode` and you did not ask for that, press **Cancel**. Nothing promises it will be rated high-risk.
-- It has no GitHub token yet, so it cannot push or open PRs. That comes with a later change.
+- On GitHub it can only read. Its token is in its terminal as `GH_TOKEN`; treat what it can read as seen by the model.
+
+### Pull requests from the day agent
+Ask it in the chat: "open a pull request". It commits on an `agent/...` branch and leaves a request file in `agent-projects/.pr-requests/`. `openhands-pr-helper` on the desktop pushes that branch, opens the PR and writes the answer next to the request.
+
+- Only Nix-forge and Cassini, only `agent/` branches, never a force push, never a merge.
+- It refuses changes under `.github`, `.githooks`, `secrets`, `tools`, `flake.nix` and `flake.lock`.
+- You merge on GitHub as usual.
+- What happened:
+  ```sh
+  journalctl -u openhands-pr-helper.service -n 20 --no-pager
+  ```
 
 ### Settings that come back
 Nix sets the model, the 200,000-token summarising point, the timeouts (30 minutes for a reply, 10 minutes of silence for a command) and ask-on-high-risk. You can change them on the page, but they are put back the next time the day copy restarts. To change one for good, edit `modules/services/openhands/configure.py`.
@@ -155,8 +184,18 @@ ssh -o BatchMode=yes laptop true && echo ok
 ```
 If it does not print `ok`, run `ssh laptop` once and answer what it asks, then see [ssh.md](ssh.md).
 
+**`openhands-keys` says GitHub answered 401, 403 or 404**
+The token was mistyped, has expired, or misses a repository. Make it again (step 3) and run step 4.
+
+**A pull request never appears**
+Read the `.result` file in `agent-projects/.pr-requests/`, or the journal above. If neither exists:
+```sh
+systemctl is-active openhands-pr-helper.path
+```
+`failed` or `inactive`: `pkexec systemctl restart openhands-pr-helper.path`.
+
 **The page says the LLM isn't set up**
-Step 3 has not run. Run `pkexec openhands-keys`, then reload the page.
+Step 4 has not run. Run `pkexec openhands-keys`, then reload the page.
 
 **Every reply fails to connect**
 Minty is asleep or PolyStrata is stopped (see [polystrata.md](polystrata.md)). Then run step 2 again.
@@ -165,7 +204,7 @@ Minty is asleep or PolyStrata is stopped (see [polystrata.md](polystrata.md)). T
 The container has it written in. Update `modelHostIp` in `openhands.nix`.
 
 **The page wants the key again**
-That is normal on a new browser or device. Run step 4 again.
+That is normal on a new browser or device. Run step 5 again.
 
 ## Remove it
 1. Delete the `enable` line (see above) and let it deploy.
@@ -178,4 +217,6 @@ That is normal on a new browser or device. Run step 4 again.
    ```
 
 ## Tested
-Not run on your desktop yet. On Dec 13, 2026 the same pinned image was run with Docker in a test machine, with a stand-in in place of Qwen4: the settings saved, a low-risk command ran by itself and a high-risk one stopped to ask, an approved 200-second command finished, a full-context error was resumed, the API refused calls without the key, and links planted in the agent's folder gave it nothing in `/home/rileyt/projects`. Still unchecked: Podman, the route to Minty, fetching the key over ssh, the real Qwen4, and the tailnet addresses.
+Run on your desktop on Dec 13, 2026 (the day copy before this change): the page loads, the container reaches Minty, a real Qwen4 chat ran a command without asking, a high-risk one stopped to ask, and a 200-second command finished.
+
+Checked in the cloud only, Dec 13, 2026, not yet on your desktop: the two tokens, and the pull request helper (31 stand-in cases, and one run under a real systemd where it opened a stand-in PR out of a locked home folder). After the deploy: ask a day chat for a test PR, and ask it to `git push`, which GitHub should refuse.

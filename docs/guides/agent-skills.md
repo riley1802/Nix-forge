@@ -4,7 +4,7 @@
 
 Skills are short instruction files that teach your local agents your setup, so Qwen4 doesn't guess. Each skill covers one area (your machines, the local models, changing the desktop, the phone tools, and so on) and is loaded only when a task needs it, so the model's context stays small. `my-setup` is the index: it lists every skill and what it covers.
 
-Qwen Code and opencode on Minty read them from links into your Nix-forge clone, so a `git pull` updates them. The overnight agent gets them too, because its Qwen Code home links your `~/.qwen/skills` folder.
+Qwen Code and opencode on Minty read them from links into your Nix-forge clone, so a `git pull` updates them. The overnight agent only gets its own `overnight-agent` skill, which the desktop puts in every night task.
 
 ## At a glance
 
@@ -13,7 +13,7 @@ Qwen Code and opencode on Minty read them from links into your Nix-forge clone, 
 | Where the skills live | `~/Nix-forge/agent-skills/skills/<name>/SKILL.md` (plus `~/Nix-forge/pi/skills/nixos-managing/`) |
 | Qwen Code reads | `~/.qwen/skills/<name>` (links) and `~/.qwen/QWEN.md` (always-on rules) |
 | opencode reads | `~/.config/opencode/skills/<name>` (links) and `~/.config/opencode/AGENTS.md` → `agent-skills/riley-core.md` |
-| Overnight agent | `~/.config/overnight-agent/qwen-home/skills` links to `~/.qwen/skills`, so it sees the same set |
+| Overnight agent | its own skill only, put into each task by the night script on the desktop |
 | Link command | `bash ~/Nix-forge/minty/agent-skills/link-skills.sh` |
 | Check command | `bash ~/Nix-forge/minty/agent-skills/link-skills.sh --check` |
 | Unit | none (files only) |
