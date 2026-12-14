@@ -67,7 +67,10 @@ def unit_of(cgroup):
             return "session", name
         if name.endswith("@autostart.service"):
             return "user", name
-        if name.startswith("app-"):
+        # A terminal tab (Konsole, GNOME Terminal, tmux): things you typed.
+        if name.startswith(("tab(", "vte-spawn-", "tmux-spawn-")):
+            return "session", name
+        if name.startswith("app-") or name.endswith(".scope") and name != "init.scope":
             return "app", name
         if name.startswith("user@") or name == "init.scope":
             return "none", ""
@@ -77,6 +80,11 @@ def unit_of(cgroup):
 
 def short(name):
     return re.sub(r"\.(service|scope)$", "", name)
+
+
+def program_name(comm):
+    """Nix wraps programs as .name-wrapped; show the name."""
+    return re.sub(r"^\.(.+)-wrapped$", r"\1", comm)
 
 
 def pretty(path):
@@ -98,7 +106,7 @@ def from_config(unit, meta):
 
 
 def make(name, detail, status, source, who, main, kind=""):
-    return {"name": name, "detail": detail, "status": status, "from": source,
+    return {"name": program_name(name), "detail": detail, "status": status, "from": source,
             "who": who, "main": main, "kind": kind}
 
 
@@ -132,6 +140,17 @@ def build_state(snap, meta):
     for (kind, name), pids in groups.items():
         pids.sort()
         real = [i for i in pids if procs[i]["comm"] not in HELPERS] or pids
+        program = pretty(procs[real[0]]["script"] or procs[real[0]]["exe"] or "") or "unknown"
+        if kind == "system" and name.endswith(".scope"):
+            # A group some program made on the fly (Podman's DNS server, say).
+            head = procs[real[0]]
+            path = head["script"] or head["exe"] or ""
+            odd = drift and bool(path) and not path.startswith(IN_STORE)
+            listening = ports_of(pids)
+            items.append(make(head["comm"], describe("started on the fly", listening, len(pids)),
+                              "Not in config" if odd else "Running", program, "program",
+                              bool(listening) or odd, "odd" if odd else ""))
+            continue
         if kind == "system":
             if name in containers:
                 continue  # listed as its container
@@ -163,8 +182,10 @@ def build_state(snap, meta):
 
         if kind == "user":
             listening = ports_of(pids)
-            items.append(make(short(name), describe("starts at login", listening, len(pids)), "Running",
-                              source_of(name, "", meta), "system",
+            source = source_of(name, "", meta)
+            title = re.sub(r"^app-|@autostart$", "", short(name))
+            items.append(make(title, describe("starts at login", listening, len(pids)), "Running",
+                              program if source == "unknown" else source, "system",
                               bool(listening) or from_config(name, meta)))
             continue
 
