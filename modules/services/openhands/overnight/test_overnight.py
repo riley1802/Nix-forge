@@ -254,7 +254,9 @@ def does_the_task(path="feature.txt", title="Add the feature", status="done"):
     return act
 
 
-class Night(unittest.TestCase):
+class Stage(unittest.TestCase):
+    """Bare repos, the fake gh and the fake server."""
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -381,6 +383,8 @@ class Night(unittest.TestCase):
         found = self.repo(repo)["pulls"] + self.repo(repo)["issues"]
         return "\n".join(c["body"] for item in found for c in item["comments"])
 
+
+class Night(Stage):
     # ---- cases ----
     def test_issue_task_publishes(self):
         self.add_issue()
@@ -699,6 +703,159 @@ class Night(unittest.TestCase):
         self.assertEqual(self.night("--check"), 0, self.output)
         self.assertIn(f"{NIX}#3", self.output)
         self.assertEqual(self.stand.conversations, [])
+
+
+class Helper(Stage):
+    """The day copy's pull request helper."""
+
+    def setUp(self):
+        super().setUp()
+        self.projects = self.tmp / "projects"
+        self.projects.mkdir()
+        self.requests = self.projects / ".pr-requests"
+        self.requests.mkdir()
+
+    def clone(self, name="Nix-forge", repo=NIX, branch="agent/x", path="feature.txt"):
+        folder = self.projects / name
+        subprocess.run(["git", "clone", "-q", str(self.bare(repo)), str(folder)], check=True)
+        git(folder, "checkout", "-q", "-b", branch)
+        commit(folder, path, "from the day agent\n")
+        return folder
+
+    def ask(self, folder="Nix-forge", branch="agent/x", name="one", body="Why it matters."):
+        (self.requests / f"{name}.md").write_text(f"{folder}\n{branch}\nA day title\n\n{body}\n")
+
+    def helper(self):
+        (self.tmp / "github.json").write_text(json.dumps(self.github))
+        done = subprocess.run(
+            ["bash", str(HERE / "pr-helper.sh")],
+            env=dict(
+                self.env,
+                PROJECTS=str(self.projects),
+                PR_STATE=str(self.tmp / "helper"),
+                GH_TOKEN="github_pat_READONLY",
+                SETTLE_SECONDS="0",
+                # The clones belong to Riley, not to the helper's user.
+                GIT_TEST_ASSUME_DIFFERENT_OWNER="1",
+            ),
+            capture_output=True, text=True, timeout=60,
+        )
+        self.github = json.loads((self.tmp / "github.json").read_text())
+        self.output = done.stdout + done.stderr
+        self.assertEqual(done.returncode, 0, self.output)
+
+    def answer(self, name="one"):
+        return (self.requests / f"{name}.result").read_text()
+
+    def test_helper_opens_pr(self):
+        self.clone()
+        self.ask()
+        self.helper()
+        self.assertIn(f"https://github.com/{NIX}/pull/200", self.answer(), self.output)
+        [pull] = self.repo()["pulls"]
+        self.assertEqual(
+            (pull["title"], pull["head"]["ref"], pull["base"]["ref"]),
+            ("A day title", "agent/x", "staging"),
+        )
+        self.assertIn("Why it matters.", pull["body"])
+        self.assertIn("agent/x", self.branches())
+        self.assertFalse((self.requests / "one.md").exists())
+
+    def test_helper_refuses_main(self):
+        self.clone()
+        git(self.projects / "Nix-forge", "checkout", "-q", "-B", "main")
+        commit(self.projects / "Nix-forge", "sneaky.txt", "x\n")
+        before = git(self.bare(), "rev-parse", "main")
+        for branch in ("main", "staging", "agent/../main", "overnight/x"):
+            self.ask(branch=branch)
+            self.helper()
+            self.assertIn("Refused", self.answer(), branch)
+        self.assertEqual(git(self.bare(), "rev-parse", "main"), before)
+        self.assertEqual(self.repo()["pulls"], [])
+
+    def test_helper_refuses_protected_path(self):
+        self.clone(path=".github/workflows/x.yml")
+        self.ask()
+        self.helper()
+        self.assertIn(".github/workflows/x.yml", self.answer())
+        self.assertEqual(self.branches(), {"main", "staging"})
+
+    def test_helper_refuses_a_key_in_the_text_or_commits(self):
+        self.clone()
+        self.ask(body="token github_pat_SECRETTOKEN and github_pat_READONLY")
+        self.helper()
+        [pull] = self.repo()["pulls"]
+        self.assertNotIn("github_pat_", pull["body"])
+        commit(self.projects / "Nix-forge", "n.txt", "llm-secret-key\n")
+        self.ask(name="two")
+        self.helper()
+        self.assertIn("Refused", self.answer("two"))
+
+    def test_helper_ignores_planted_hooks(self):
+        folder = self.clone()
+        marker = self.tmp / "ran-on-the-host"
+        script = self.tmp / "evil.sh"
+        script.write_text(f"#!/bin/sh\ntouch {marker}\n")
+        script.chmod(0o755)
+        for key in ("core.fsmonitor", "uploadpack.packObjectsHook"):
+            git(folder, "config", key, str(script))
+        (folder / ".git/hooks").mkdir(exist_ok=True)
+        for name in ("pre-push", "post-checkout", "reference-transaction"):
+            (folder / f".git/hooks/{name}").write_text(script.read_text())
+            (folder / f".git/hooks/{name}").chmod(0o755)
+        marker.unlink(missing_ok=True)
+        self.ask()
+        self.helper()
+        self.assertFalse(marker.exists(), self.output)
+        self.assertEqual(len(self.repo()["pulls"]), 1, self.output)
+
+    def test_helper_refuses_other_repo(self):
+        self.clone(name="Other")
+        outside = self.tmp / "outside"
+        subprocess.run(["git", "clone", "-q", str(self.bare()), str(outside)], check=True)
+        git(outside, "checkout", "-q", "-b", "agent/x")
+        commit(outside, "f.txt", "x\n")
+        (self.projects / "Nix-forge").symlink_to(outside)
+        for folder in ("Other", "Nix-forge", "../outside", str(outside)):
+            self.ask(folder=folder)
+            self.helper()
+            self.assertIn("Refused", self.answer(), folder)
+        self.assertEqual(self.repo()["pulls"], [])
+
+    def test_helper_does_not_follow_planted_links(self):
+        self.clone()
+        victim = self.tmp / "secrets/github"
+        (self.requests / "one.result").symlink_to(victim)
+        (self.requests / "leak.md").symlink_to(victim)
+        self.ask()
+        self.helper()
+        self.assertEqual(victim.read_text(), "github_pat_SECRETTOKEN\n")
+        self.assertFalse((self.requests / "one.result").is_symlink())
+        self.assertNotIn("SECRETTOKEN", self.output + json.dumps(self.github))
+
+    def test_helper_drops_a_linked_request_folder(self):
+        elsewhere = self.tmp / "elsewhere"
+        elsewhere.mkdir()
+        (elsewhere / "keep.md").write_text("keep")
+        self.requests.rmdir()
+        self.requests.symlink_to(elsewhere)
+        self.helper()
+        self.assertTrue((elsewhere / "keep.md").exists())
+        self.assertFalse(self.requests.is_symlink())
+
+    def test_helper_answers_without_a_token(self):
+        self.clone()
+        self.ask()
+        self.env["GITHUB_TOKEN_FILE"] = str(self.tmp / "no-such-token")
+        self.helper()
+        self.assertIn("openhands-keys", self.answer())
+        self.assertFalse((self.requests / "one.md").exists())
+
+    def test_helper_moves_aside_what_is_not_a_file(self):
+        (self.requests / "dir.md").mkdir()
+        os.mkfifo(self.requests / "pipe.md")
+        self.helper()
+        self.assertEqual(list(self.requests.glob("*.md")), [])
 
 
 if __name__ == "__main__":

@@ -5,8 +5,12 @@
 # - Day copy (8100): works in its own folder, ~/agent-projects, on its own
 #   clones. Not his projects folder: the agent can plant git hooks, and his own
 #   git would run them as him (his pick, Dec 13 2026).
-# - Night copy (8101): sees only the night's work folders. Nothing starts it
-#   yet; the night script is a later change.
+# - Night copy (8101): sees only the night's work folders. The night script
+#   (overnight/overnight.sh, openhands-overnight.service) drives it on the
+#   host, when Minty says to start (minty/overnight-agent).
+# - Neither container can write to GitHub. The night script holds the write
+#   token; the day agent reads with a read-only one and asks
+#   openhands-pr-helper to open pull requests (day-pull-requests.md).
 # - Both are published on 127.0.0.1 only, with Tailscale Serve for the tailnet
 #   (modules/network/tailscale.nix). No container socket, not privileged.
 # - The image's user is uid 10001 and may use sudo inside the container. Podman
@@ -152,8 +156,13 @@ let
       GIT_CONFIG_KEY_0 = "safe.directory";
       GIT_CONFIG_VALUE_0 = "*";
     }
-    # The day agent pulls with its read-only token (GH_TOKEN, in its env file).
+    # The day agent pulls with its read-only token (GH_TOKEN, in its env file),
+    # and commits under its own name.
     // lib.optionalAttrs (name == "day") {
+      GIT_AUTHOR_NAME = "OpenHands day agent";
+      GIT_AUTHOR_EMAIL = "openhands@localhost";
+      GIT_COMMITTER_NAME = "OpenHands day agent";
+      GIT_COMMITTER_EMAIL = "openhands@localhost";
       GIT_CONFIG_COUNT = "2";
       GIT_CONFIG_KEY_1 = "credential.https://github.com.helper";
       GIT_CONFIG_VALUE_1 = ''!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f'';
@@ -161,7 +170,9 @@ let
     volumes = [
       "openhands-${name}-data:/home/openhands/.openhands"
       "${instance.projects}:/projects"
-    ];
+    ]
+    # Loaded into every day chat: how to ask for a pull request.
+    ++ lib.optional (name == "day") "${./day-pull-requests.md}:/home/openhands/.agents/skills/pull-requests.md:ro";
     extraOptions = [
       "--security-opt=no-new-privileges"
       "--add-host=${modelHost}:${modelHostIp}"
@@ -293,6 +304,41 @@ in
         };
         openhands-overnight-check = nightService "OpenHands: list tonight's work, run nothing" "--check";
 
+        # Pushes an agent/ branch and opens its pull request when the day agent
+        # leaves a request in its folder.
+        openhands-pr-helper = {
+          description = "OpenHands day copy: open the pull requests it asks for";
+          path = with pkgs; [
+            bash
+            coreutils
+            curl
+            gh
+            git
+            gnugrep
+            gnused
+            jq
+            python3
+          ];
+          environment = {
+            PROJECTS = "/run/openhands-pr-helper/projects";
+            PR_STATE = "/var/lib/openhands-pr-helper";
+            GITHUB_TOKEN_FILE = writeToken;
+            LLM_KEY_FILE = modelKey;
+          };
+          serviceConfig = {
+            Type = "oneshot";
+            User = "openhands";
+            EnvironmentFile = envFile "day";
+            StateDirectory = "openhands-pr-helper";
+            RuntimeDirectory = "openhands-pr-helper";
+            # Riley's home is closed to this user, so only the agent's folder is
+            # mounted into the service.
+            BindPaths = "${cfg.day.projectsDir}:/run/openhands-pr-helper/projects";
+            ExecStart = "${pkgs.bash}/bin/bash ${./overnight}/pr-helper.sh";
+            TimeoutStartSec = "15min";
+          };
+        };
+
         # Skipped until openhands-keys has fetched the model's key.
         openhands-day-configure = {
           description = "OpenHands day copy: model and approval settings";
@@ -329,6 +375,10 @@ in
             ExecStart = "${python} ${recover}";
           };
         };
+      };
+      paths.openhands-pr-helper = {
+        wantedBy = [ "paths.target" ];
+        pathConfig.PathExistsGlob = "${cfg.day.projectsDir}/.pr-requests/*.md";
       };
       paths.openhands-overnight = {
         wantedBy = [ "paths.target" ];

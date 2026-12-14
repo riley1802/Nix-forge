@@ -92,7 +92,9 @@ secrets_in_commits() { # repo, base, branch
   local text
   text="$(cgit -C "$(clean_dir "$1")" log -p --text --no-ext-diff --no-textconv \
     --format='%an %ae %B' "refs/heads/$2..refs/collected/$3" | tr -d '\0')" || return 0
-  grep -qFf "$STATE/run/secrets" <<<"$text"
+  [[ -r "$STATE/run/secrets" ]] || return 0
+  # An absent key leaves an empty line, which as a pattern matches everything.
+  grep -qF -f <(sed '/^$/d' "$STATE/run/secrets") <<<"$text"
 }
 
 # Removes this machine's keys from text before it goes to GitHub.
