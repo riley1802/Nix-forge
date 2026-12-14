@@ -315,6 +315,10 @@ in
         # leaves a request in its folder.
         openhands-pr-helper = {
           description = "OpenHands day copy: open the pull requests it asks for";
+          # A request that stays put would otherwise restart this without end,
+          # using up GitHub's hourly limit.
+          startLimitIntervalSec = 600;
+          startLimitBurst = 20;
           path = with pkgs; [
             bash
             coreutils

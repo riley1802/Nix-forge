@@ -8,8 +8,10 @@ set -euo pipefail
 
 case "${SSH_ORIGINAL_COMMAND:-}" in
   start)
-    # openhands-overnight.path watches for this file.
-    touch "$TRIGGER_DIR/start"
+    # openhands-overnight.path watches for this file. Left during a run, it
+    # would start another one afterwards, perhaps in the daytime.
+    state="$(systemctl show openhands-overnight.service -p ActiveState --value)"
+    [[ "$state" == activ* || "$state" == reloading ]] || touch "$TRIGGER_DIR/start"
     echo started
     ;;
   status)

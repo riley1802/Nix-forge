@@ -60,6 +60,11 @@ class Gate(Case):
         self.assertTrue((self.tmp / "start").exists())
         self.assertEqual(self.gate("status")[1], "running")
 
+    def test_start_during_a_run_leaves_no_second_signal(self):
+        code, said = self.gate("start", "activating")
+        self.assertEqual(code, 0, self.output)
+        self.assertFalse((self.tmp / "start").exists(), said)
+
     def test_status_follows_the_unit(self):
         self.assertEqual(self.gate("status")[1], "done", self.output)
         self.assertEqual(self.gate("status", "activating")[1], "running")

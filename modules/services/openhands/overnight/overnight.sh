@@ -99,6 +99,7 @@ llm_key="$(read_key "$LLM_KEY_FILE")" || true
 # The night container's sign-in key: a file, or (in the unit) its env file.
 night_key="$(read_key "${OPENHANDS_KEY_FILE:-/dev/null}")" || true
 night_key="${night_key:-${LOCAL_BACKEND_API_KEY:-}}"
+night_settings_key="${OH_SECRET_KEY:-}"
 unset LOCAL_BACKEND_API_KEY OH_SESSION_API_KEYS_0 OH_SECRET_KEY
 [[ -n "$GH_TOKEN" ]] || fail "no GitHub token. Run: pkexec openhands-keys"
 [[ -n "$llm_key" ]] || fail "no PolyStrata key. Run: pkexec openhands-keys"
@@ -107,7 +108,8 @@ export GH_TOKEN
 trap 'rm -f "$STATE/run/"{secrets,llm-key,night-key,report.json}' EXIT
 (
   umask 077
-  printf '%s\n' "$GH_TOKEN" "$llm_key" "$night_key" ${ntfy_token:+"$ntfy_token"} >"$STATE/run/secrets"
+  printf '%s\n' "$GH_TOKEN" "$llm_key" "$night_key" ${ntfy_token:+"$ntfy_token"} \
+    ${night_settings_key:+"$night_settings_key"} >"$STATE/run/secrets"
   printf '%s\n' "$llm_key" >"$STATE/run/llm-key"
   printf '%s\n' "$night_key" >"$STATE/run/night-key"
 )
@@ -241,6 +243,11 @@ send() { # name, repo, branch, base, issue, known PR URL
   local repo="$2" branch="$3" base="$4" issue="$5" known="$6" since out body
   refused=""
   sha=""
+  # Minty asleep or PolyStrata down mid-task: push nothing half done.
+  if ((rc != 0)) && ! model_up; then
+    refused="the model stopped answering, so the unfinished work was not pushed"
+    return
+  fi
   since="$base"
   [[ -n "$known" ]] && since="$branch"
   if ! collect_branch "$repo" "$branch"; then

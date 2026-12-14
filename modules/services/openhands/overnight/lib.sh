@@ -10,10 +10,9 @@
 # Changes to these never leave this machine through the agent.
 PROTECTED='^(\.github|\.githooks|secrets|tools|flake\.nix|flake\.lock)(/|$)'
 
-cgit() {
-  git -c core.hooksPath=/dev/null -c core.fsmonitor=false \
-    -c credential.helper= -c credential.helper='!gh auth git-credential' "$@"
-}
+GIT_SAFE=(-c core.hooksPath=/dev/null -c core.fsmonitor=false
+  -c credential.helper= -c 'credential.helper=!gh auth git-credential')
+cgit() { git "${GIT_SAFE[@]}" "$@"; }
 
 folder_name() { echo "${1//\//__}"; }
 clean_dir() { echo "$STATE/clones/$(folder_name "$1").git"; }
@@ -59,13 +58,24 @@ fresh_clone() { # repo, branch, base [, existing]
   mv -T "$tmp" "$dest"
 }
 
+# True if a .git folder holds only plain files and folders. A link there would
+# have git read a file of ours; a pipe would have it wait for ever.
+plain_git_dir() {
+  local odd
+  odd="$(find "$1" ! -type f ! -type d -print -quit 2>/dev/null)" && [[ -z "$odd" ]]
+}
+
 # Fetches the agent's branch into the clean clone, as refs/collected/<branch>.
 collect_branch() { # repo, branch [, the agent's folder]
   local from="${3:-$WORK/$(folder_name "$1")}"
   # A link here would have git read some other repository.
   [[ ! -L "$from" && -d "$from/.git" && ! -L "$from/.git" ]] || return 1
-  cgit -C "$(clean_dir "$1")" -c fetch.fsckObjects=true fetch -q --no-tags \
-    --no-recurse-submodules "$from" "+refs/heads/$2:refs/collected/$2"
+  plain_git_dir "$from/.git" || return 1
+  # The agent can change its folder while git reads it, so: a time limit, and
+  # no error text, which can quote what it was pointed at.
+  timeout -k 10 "${FETCH_TIMEOUT:-300}" git "${GIT_SAFE[@]}" -C "$(clean_dir "$1")" \
+    -c fetch.fsckObjects=true fetch -q --no-tags --no-recurse-submodules \
+    "$from" "+refs/heads/$2:refs/collected/$2" 2>/dev/null
 }
 
 new_commits() { # repo, branch, the branch on GitHub to count from
@@ -90,7 +100,7 @@ protected_paths_changed() { # repo, base, branch
 # cannot be checked).
 secrets_in_commits() { # repo, base, branch
   local text
-  text="$(cgit -C "$(clean_dir "$1")" log -p --text --no-ext-diff --no-textconv \
+  text="$(cgit -C "$(clean_dir "$1")" log -p --text --no-ext-diff --no-textconv --diff-merges=first-parent \
     --format='%an %ae %B' "refs/heads/$2..refs/collected/$3" | tr -d '\0')" || return 0
   [[ -r "$STATE/run/secrets" ]] || return 0
   # An absent key leaves an empty line, which as a pattern matches everything.

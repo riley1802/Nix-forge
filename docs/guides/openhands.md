@@ -192,7 +192,13 @@ Read the `.result` file in `agent-projects/.pr-requests/`, or the journal above.
 ```sh
 systemctl is-active openhands-pr-helper.path
 ```
-`failed` or `inactive`: `pkexec systemctl restart openhands-pr-helper.path`.
+`failed` or `inactive` (it stops itself after 20 starts in 10 minutes, so a stuck request cannot run for ever). Delete the request files, then:
+```sh
+pkexec systemctl reset-failed openhands-pr-helper.service openhands-pr-helper.path
+```
+```sh
+pkexec systemctl restart openhands-pr-helper.path
+```
 
 **The page says the LLM isn't set up**
 Step 4 has not run. Run `pkexec openhands-keys`, then reload the page.
@@ -219,4 +225,4 @@ That is normal on a new browser or device. Run step 5 again.
 ## Tested
 Run on your desktop on Dec 13, 2026 (the day copy before this change): the page loads, the container reaches Minty, a real Qwen4 chat ran a command without asking, a high-risk one stopped to ask, and a 200-second command finished.
 
-Checked in the cloud only, Dec 13, 2026, not yet on your desktop: the two tokens, and the pull request helper (31 stand-in cases, and one run under a real systemd where it opened a stand-in PR out of a locked home folder). After the deploy: ask a day chat for a test PR, and ask it to `git push`, which GitHub should refuse.
+Checked in the cloud only, Dec 13, 2026, not yet on your desktop: the two tokens, and the pull request helper (stand-in cases, and one run under a real systemd where it opened a stand-in PR out of a locked home folder). After the deploy: ask a day chat for a test PR, and ask it to `git push`, which GitHub should refuse.

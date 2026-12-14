@@ -9,6 +9,7 @@ import http.server
 import json
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -534,6 +535,34 @@ class Night(Stage):
         self.assertEqual(len(self.stand.alerts), 1, self.stand.alerts)
         self.assertEqual(self.branches(), {"main", "staging"})
 
+    def test_model_dies_after_a_commit(self):
+        self.add_issue()
+        self.stand.die_after_first_run = True
+
+        def act(folder, chat):
+            does_the_task()(folder, chat)
+            chat["states"] = ["error"]
+            chat["error"] = "LLMServiceUnavailableError"
+
+        self.stand.behaviours = [act]
+        self.night()
+        self.assertEqual(self.branches(), {"main", "staging"}, self.output)
+        self.assertEqual(self.repo()["pulls"], [])
+        self.assertIn("unfinished work was not pushed", self.comments())
+        self.assertEqual(len(self.stand.alerts), 1, self.stand.alerts)
+
+    def test_night_settings_key_is_never_published(self):
+        self.add_issue()
+
+        def act(folder, chat):
+            does_the_task()(folder, chat)
+            commit(folder, "oops.txt", "settings-secret-key\n")
+
+        self.stand.behaviours = [act]
+        self.night(OH_SECRET_KEY="settings-secret-key")
+        self.assertEqual(self.branches(), {"main", "staging"}, self.output)
+        self.assertEqual(self.repo()["pulls"], [])
+
     def test_over_budget(self):
         self.add_issue()
 
@@ -856,6 +885,83 @@ class Helper(Stage):
         os.mkfifo(self.requests / "pipe.md")
         self.helper()
         self.assertEqual(list(self.requests.glob("*.md")), [])
+
+    def redirect_refs(self, folder, plant):
+        """.git/commondir sends git to a folder the file check never looks at."""
+        shutil.copytree(folder / ".git", folder / "elsewhere", symlinks=True)
+        (folder / ".git/commondir").write_text("../elsewhere\n")
+        (folder / "elsewhere/packed-refs").unlink(missing_ok=True)
+        plant(folder / "elsewhere/packed-refs")
+
+    def test_helper_never_prints_a_file_linked_into_git(self):
+        folder = self.clone()
+        (folder / ".git/packed-refs").unlink(missing_ok=True)
+        (folder / ".git/packed-refs").symlink_to(self.tmp / "secrets/github")
+        self.ask()
+        self.helper()
+        self.assertNotIn("SECRETTOKEN", self.output)
+        self.assertIn("Refused", self.answer())
+
+    def test_helper_keeps_git_errors_out_of_the_log(self):
+        folder = self.clone()
+        self.redirect_refs(folder, lambda p: p.symlink_to(self.tmp / "secrets/github"))
+        self.ask()
+        self.helper()
+        self.assertNotIn("SECRETTOKEN", self.output)
+        self.assertIn("Refused", self.answer())
+
+    def test_helper_refuses_a_pipe_in_git(self):
+        folder = self.clone()
+        (folder / ".git/config").unlink()
+        os.mkfifo(folder / ".git/config")
+        self.ask()
+        self.helper()
+        self.assertIn("Refused", self.answer())
+
+    def test_helper_gives_up_on_a_read_that_hangs(self):
+        folder = self.clone()
+        self.redirect_refs(folder, os.mkfifo)
+        self.ask()
+        self.env["FETCH_TIMEOUT"] = "2"
+        self.helper()
+        self.assertIn("Refused", self.answer())
+
+    def locked_request_folder(self):
+        if os.geteuid() == 0:
+            self.skipTest("root can remove from a locked folder")
+        self.clone()
+        self.ask()
+        self.requests.chmod(0o500)
+        self.addCleanup(self.requests.chmod, 0o700)
+
+    def test_helper_unlocks_its_request_folder(self):
+        self.locked_request_folder()
+        self.helper()
+        self.assertIn("/pull/200", self.answer(), self.output)
+        self.assertFalse((self.requests / "one.md").exists())
+
+    def test_helper_skips_a_request_it_cannot_remove(self):
+        self.locked_request_folder()
+        fake = self.tmp / "bin/chmod"
+        fake.write_text("#!/bin/sh\nexit 1\n")
+        fake.chmod(0o755)
+        self.helper()
+        self.assertEqual(self.repo()["pulls"], [], self.output)
+        self.assertEqual(self.github["calls"], [])
+
+    def test_helper_refuses_a_key_hidden_in_a_merge(self):
+        folder = self.clone()
+        git(folder, "checkout", "-q", "-b", "side", "HEAD~1")
+        commit(folder, "side.txt", "side\n")
+        git(folder, "checkout", "-q", "agent/x")
+        git(folder, "merge", "-q", "--no-ff", "--no-commit", "side")
+        (folder / "hidden.txt").write_text("llm-secret-key\n")
+        git(folder, "add", "hidden.txt")
+        git(folder, "commit", "-qm", "merge")
+        self.ask()
+        self.helper()
+        self.assertIn("Refused", self.answer(), self.output)
+        self.assertEqual(self.repo()["pulls"], [])
 
 
 if __name__ == "__main__":

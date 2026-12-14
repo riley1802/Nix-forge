@@ -87,6 +87,10 @@ handle() { # request text
 # A link in place of the request folder would lead somewhere else: drop it.
 [[ -L "$PROJECTS/.pr-requests" ]] && rm -f -- "$PROJECTS/.pr-requests"
 
+# The agent owns this folder and can lock it; a request that cannot be removed
+# would be handled again and again.
+[[ -d "$PROJECTS/.pr-requests" ]] && chmod u+rwx -- "$PROJECTS/.pr-requests" 2>/dev/null
+
 # The request file may still be being written.
 sleep "${SETTLE_SECONDS:-3}"
 
@@ -94,7 +98,8 @@ while IFS= read -r -u 5 file; do
   [[ "$file" == *.md ]] || continue
   text="$(safe read "$PROJECTS" ".pr-requests/$file")" || text=""
   # Removed first, so a request can never be handled twice.
-  safe remove "$PROJECTS" ".pr-requests/$file"
+  safe remove "$PROJECTS" ".pr-requests/$file" ||
+    { log "$file: could not remove it, so it was not handled"; continue; }
   answer="$(handle "$text")"
   log "$file: $answer"
   printf '%s\n' "$answer" | safe write "$PROJECTS" ".pr-requests/${file%.md}.result" ||
