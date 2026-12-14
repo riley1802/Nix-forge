@@ -20,7 +20,7 @@ Two instances of one module, `my.services.openhands`, each running Agent Canvas 
 | | Day | Night |
 |---|---|---|
 | Purpose | Interactive development | Overnight build agent |
-| Approval | Asks before every action | Runs unattended; the container is the boundary |
+| Approval | Asks before actions the model rates high-risk | Runs unattended; the container is the boundary |
 | Started by | Riley, in the web page | The night script, through the agent server API |
 | Folders | Its own folder of clones (`~/agent-projects`) | Only the night's work folders |
 | GitHub | Read-only token; opens PRs through the PR helper | None inside the container; the night script holds the token |
@@ -80,7 +80,7 @@ Agent server 1.69.0 (the version inside Agent Canvas 1.54.0), with a stand-in mo
 
 ## Decided with Riley, Dec 13
 - The night script holds the write token.
-- The day copy asks before every action.
+- The day copy asks before actions the model rates high-risk. (First picked as every action; changed the same day after trying it, because answering each one took too much attention.)
 - The day copy reads GitHub with a read-only token and opens PRs through the PR helper.
 - Ports 8100/8101, Qwen4 256K, 2 hours per task, stop at 8 AM, 2 check-fix rounds, wait up to 60 minutes for checks.
 - Day projects folder `/home/rileyt/agent-projects`, holding its own clones; the day agent reads Nix-forge and Cassini. (First picked as `/home/rileyt/projects`; changed the same day, because a git hook the agent writes there would run as Riley on the desktop.)

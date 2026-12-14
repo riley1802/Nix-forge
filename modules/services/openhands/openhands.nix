@@ -11,9 +11,10 @@
 #   (modules/network/tailscale.nix). No container socket, not privileged.
 # - The image's user is uid 10001 and may use sudo inside the container. Podman
 #   here is rootful, so that would be root: no-new-privileges switches it off.
-# - The day copy runs Qwen4 on Minty and asks before every action.
+# - The day copy runs Qwen4 on Minty and asks before actions the
+#   model rates high-risk.
 #   `pkexec openhands-keys` fetches PolyStrata's key from Minty once;
-#   openhands-day-configure then saves the model and ask-first settings.
+#   openhands-day-configure then saves the model and approval settings.
 # - openhands-day-recover resumes a chat that filled the model's context.
 # - Each copy makes its sign-in key and settings key once, in
 #   /var/lib/openhands/{day,night}/env (root only, not in git). A deploy does
@@ -210,7 +211,7 @@ in
 
         # Skipped until openhands-keys has fetched the model's key.
         openhands-day-configure = {
-          description = "OpenHands day copy: model and ask-first settings";
+          description = "OpenHands day copy: model and approval settings";
           wantedBy = [ "podman-openhands-day.service" ];
           partOf = [ "podman-openhands-day.service" ];
           after = [ "podman-openhands-day.service" ];

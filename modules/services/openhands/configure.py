@@ -1,4 +1,5 @@
-"""Points the OpenHands day copy at Riley's model and makes it ask first.
+"""Points the OpenHands day copy at Riley's model and makes it ask before
+risky actions.
 
 Run by openhands-day-configure.service whenever the day container starts.
 These settings belong to Nix: a change made to them in the web page lasts until
@@ -36,10 +37,11 @@ def wanted(model, base_url, api_key):
                 {"name": "file_editor"},
             ],
         },
-        # "Confirm everything, analyse nothing" = ask before every action.
+        # The model rates each action; only a high-risk (or unrated) one waits
+        # for Riley. His pick: asking every time took too much attention.
         "conversation_settings_diff": {
             "confirmation_mode": True,
-            "security_analyzer": "none",
+            "security_analyzer": "llm",
         },
         # Otherwise the web page asks, with "send usage data" already ticked.
         "misc_settings_diff": {
@@ -116,7 +118,7 @@ def main():
     wrong = differences(request(url, key), want)
     if wrong:
         sys.exit("these settings did not save: " + ", ".join(wrong))
-    print("day copy set: model saved, asks before every action")
+    print("day copy set: model saved, asks before risky actions")
 
 
 if __name__ == "__main__":

@@ -458,7 +458,7 @@ The desktop has two NVIDIA cards (6 GB each) plus Intel's built-in graphics.
 - **Full guide:** [guides/nvidia-and-gpus.md](guides/nvidia-and-gpus.md)
 
 ### OpenHands
-OpenHands is your coding agent with a web page, running Qwen4 on Minty. The day copy asks before every action. A night copy also runs, but nothing drives it yet.
+OpenHands is your coding agent with a web page, running Qwen4 on Minty. The day copy asks only before actions it rates high-risk. A night copy also runs, but nothing drives it yet.
 
 - **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:8100 (day) and :8101 (night), tailnet only
 - **Files:** `/home/rileyt/agent-projects`, the day agent's own clones. Don't run git or scripts in there yourself
