@@ -75,7 +75,7 @@
  "conversation_settings_diff": {"confirmation_mode": true, "security_analyzer": "none"}}
 ```
 
-`confirmation_mode: true` with analyzer `none` is "ask before every action". The unit exits non-zero unless a `GET` shows both values, the token limit and the tool list.
+`confirmation_mode: true` with analyzer `none` is "ask before every action"; with `llm` it asks only for high-risk ones. Riley switched to `llm` on Dec 13 after trying it. The unit exits non-zero unless a `GET` shows both values, the token limit and the tool list.
 - [ ] **Step 4: Check.** In the day web page ask "run `ls /projects`". It must show an approval prompt and run nothing until approved. Then approve and see the listing.
 - [ ] **Step 4b: Check long waits.** Ask it to run `sleep 200; echo done` and approve. It must report `done`, not "stuck". If the web page ignores the saved tool list, stop and ask Riley.
 - [ ] **Step 4c: Backstop for a full context.** Create `modules/services/openhands/recover.py` and a one-minute timer: for day conversations in `error` whose error detail contains `exceeds the context window`, send `condense` then `run`, at most 3 times each (count kept in the service's state directory). Approval stays on, so a resumed chat still asks before acting. Add a stand-in check: a matching error is condensed and resumed; any other error is left alone.

@@ -2,7 +2,7 @@
 
 **Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/openhands/` · **Last checked:** 2026-12-13
 
-OpenHands is your coding agent with a web page. You give it a task in a chat; it reads and edits files and runs commands using Qwen4 on Minty. It comes in two copies: the **day** copy asks you before every action, the **night** copy is for unattended runs. Right now only the day copy is set up. The night copy starts but nothing drives it yet.
+OpenHands is your coding agent with a web page. You give it a task in a chat; it reads and edits files and runs commands using Qwen4 on Minty. It comes in two copies: the **day** copy asks you only before actions it rates high-risk, the **night** copy is for unattended runs. Right now only the day copy is set up. The night copy starts but nothing drives it yet.
 
 ## At a glance
 | | |
@@ -34,7 +34,7 @@ Do these once, on the desktop, with Minty awake and PolyStrata running.
    ```
    Check: you get an answer, not a `curl:` error. If you get an error, stop and send it to Claude.
 3. **Fetch the model's key.**
-   Why: PolyStrata refuses calls without it. This copies it from Minty without showing it, then saves the model and ask-first settings.
+   Why: PolyStrata refuses calls without it. This copies it from Minty without showing it, then saves the model and approval settings.
    ```sh
    pkexec openhands-keys
    ```
@@ -42,7 +42,7 @@ Do these once, on the desktop, with Minty awake and PolyStrata running.
    ```sh
    journalctl -u openhands-day-configure.service -n 5 --no-pager
    ```
-   It says `day copy set: model saved, asks before every action`.
+   It says `day copy set: model saved, asks before risky actions`.
 4. **Print the page's sign-in key.**
    Why: the page asks for it the first time you open it on each device.
    ```sh
@@ -82,23 +82,24 @@ The agent can write anything in it, including a project's `.git` folder. Git or 
 - To see what it changed, ask it in the chat to show you the diff.
 - It can't pull or push yet (no GitHub token until a later change). For a fresh copy, clone into a new folder name.
 
-### Approve or refuse
-Before each command or file change the page asks **Do you want to continue with this action?**
+### When it asks you
+Most actions just run. Qwen4 rates each one, and only a **high-risk** one (or one it did not rate) stops with **Do you want to continue with this action?** Its instructions count things like changing system settings, deleting important files, running downloaded code and sending your data out.
 
-- Read it (click the line above to expand it).
-- **Continue** (Ctrl+Enter) runs it. **Cancel** stops it.
+- Read it (click the line above to expand it). **Continue** (Ctrl+Enter) runs it. **Cancel** stops it.
+- The rating is the model judging its own action. It can get it wrong, so treat the prompt as a smoke alarm, not a lock. What really limits the agent is what its container can reach (below).
+- A chat keeps the setting it started with. After a change, start a **New Chat**.
 
 ### What the agent can and can't do
 - It can read and change anything in `/home/rileyt/agent-projects`, and use the internet and your tailnet from inside its container.
 - It cannot become root, and nothing else in your home folder is shared with it.
-- It can read this page's sign-in key from its own terminal. A command that used it could switch ask-first off. Don't approve a command that mentions `API_KEY`, `/api/settings` or `confirmation_mode` unless you asked for exactly that. A disguised command could do it without those words, so cancel anything you can't follow.
+- It can read this page's sign-in key from its own terminal, and with it could change its own settings. If a prompt mentions `API_KEY`, `/api/settings` or `confirmation_mode` and you did not ask for that, press **Cancel**. Nothing promises it will be rated high-risk.
 - It has no GitHub token yet, so it cannot push or open PRs. That comes with a later change.
 
 ### Settings that come back
-Nix sets the model, the 200,000-token summarising point, the timeouts (30 minutes for a reply, 10 minutes of silence for a command) and ask-first. You can change them on the page, but they are put back the next time the day copy restarts. To change one for good, edit `modules/services/openhands/configure.py`.
+Nix sets the model, the 200,000-token summarising point, the timeouts (30 minutes for a reply, 10 minutes of silence for a command) and ask-on-high-risk. You can change them on the page, but they are put back the next time the day copy restarts. To change one for good, edit `modules/services/openhands/configure.py`.
 
 ### When a chat fills the model's memory
-If a chat stops with a message that it `exceeds the context window`, a timer summarises it and starts it again within about a minute, at most 3 times per chat. It still asks before acting.
+If a chat stops with a message that it `exceeds the context window`, a timer summarises it and starts it again within about a minute, at most 3 times per chat. It keeps its approval setting.
 
 ## Start, stop, restart
 Each asks for your password. For the night copy, put `night` in place of `day`.
@@ -177,4 +178,4 @@ That is normal on a new browser or device. Run step 4 again.
    ```
 
 ## Tested
-Not run on your desktop yet. On Dec 13, 2026 the same pinned image was run with Docker in a test machine, with a stand-in in place of Qwen4: the settings saved, the page stopped to ask before a command, an approved 200-second command finished, a full-context error was resumed, the API refused calls without the key, and links planted in the agent's folder gave it nothing in `/home/rileyt/projects`. Still unchecked: Podman, the route to Minty, fetching the key over ssh, the real Qwen4, and the tailnet addresses.
+Not run on your desktop yet. On Dec 13, 2026 the same pinned image was run with Docker in a test machine, with a stand-in in place of Qwen4: the settings saved, a low-risk command ran by itself and a high-risk one stopped to ask, an approved 200-second command finished, a full-context error was resumed, the API refused calls without the key, and links planted in the agent's folder gave it nothing in `/home/rileyt/projects`. Still unchecked: Podman, the route to Minty, fetching the key over ssh, the real Qwen4, and the tailnet addresses.

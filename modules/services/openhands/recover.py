@@ -2,8 +2,8 @@
 
 OpenHands does not recognise PolyStrata's "request exceeds the context window"
 reply, so the chat ends in an error. This condenses its history and runs it
-again, at most three times per chat. Approval stays on, so a resumed chat still
-asks before it acts. Run by openhands-day-recover.timer.
+again, at most three times per chat. The chat keeps its approval setting.
+Run by openhands-day-recover.timer.
 """
 
 import json
