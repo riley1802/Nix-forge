@@ -14,7 +14,7 @@ Problems it notices, and failures it finds in a hunt with spare time, become iss
 | Order each night | 1. your feedback on its open PRs, 2. issues, 3. Cassini's build plan, 4. a hunt (checks and tests, file what fails) |
 | When | timer at 2:00 on Minty; starts after 30 idle minutes; stops at 8:00; 2 h per task |
 | Where it works | desktop, night copy of OpenHands: https://nixos.taile9f484.ts.net:8101 (the night's chats show up there) |
-| Who can write to GitHub | the night script on the desktop, never the agent. It pushes only `overnight/` branches, never forces, never merges, and refuses `.github`, `.githooks`, `secrets`, `tools`, `flake.nix`, `flake.lock` and keys |
+| Who can write to GitHub | the night script on the desktop, never the agent. It pushes only `overnight/` branches, never forces, never merges, and refuses `.github`, `.githooks`, `secrets`, `tools`, `flake.nix`, `flake.lock` and keys. A refused change to those paths is posted as an issue "Needs your ok: ..." with the change in it; nothing is applied |
 | Checks | it waits up to 60 minutes for GitHub's checks and gives the agent the failed logs, at most twice |
 | Reports | a comment on the task's PR, or on its issue; Cassini work with no PR goes to the issue "Overnight agent: Cassini plan" |
 | Alerts | ntfy topic `overnight`, only when something fails |
@@ -22,7 +22,8 @@ Problems it notices, and failures it finds in a hunt with spare time, become iss
 | Units, Minty | `overnight-agent-wake.timer` and `.service` (system), `overnight-agent.service` (user) |
 | Logs, desktop | `/var/lib/openhands/overnight/logs/<date>/` |
 | Logs, Minty | `journalctl --user -u overnight-agent.service` |
-| Screen tests | not connected yet: the night copy cannot reach the emulator or the Fold |
+| Screen tests | for Cassini work: the desktop's emulator, and the Fold only while it is plugged in. See [Screen tests](#screen-tests) |
+| If the model goes away | it waits 10 minutes. Back in time: the night carries on. Unfinished commits are kept, not pushed |
 
 ## Hook it up (once, after the merge)
 Do [the OpenHands guide](openhands.md#hook-it-up) first: its steps 3 and 4 make the two GitHub tokens and save them.
@@ -103,6 +104,20 @@ journalctl -u overnight-agent-wake.service -b --no-pager
 | Model, port | `modules/services/openhands/openhands.nix` | Qwen4 256K, `8101` |
 | What the agent is told | `modules/services/openhands/overnight/prompts/` and `agent-skills/skills/overnight-agent/SKILL.md` | |
 
+## Screen tests
+The night copy signs in to this desktop with its own key and can only run the phone tools: the emulator, mobile-mcp, Maestro, copying in an APK and reading logs. No shell. Nothing to set up: the desktop makes the key (`openhands-phone-key.service`).
+
+- Uninstalling an app, wiping app data and mobile-mcp's cloud devices are refused on the desktop itself. A Maestro flow can still clear an app's data, so unplug the Fold at night if that matters.
+- The key works only from containers on this desktop. Other containers can reach the SSH port too, but have no key.
+- The night copy runs its own build of the image with `ssh` added (`openhands-night-image.service`). The first build after an OpenHands change needs internet.
+- If the desktop's tools cannot be reached, the task carries on and says nothing was tested on screen.
+
+## Unfinished work
+Work cut off because the model went away stays on the desktop. To list it (Cassini's is `riley1802__cassini.git`):
+```sh
+pkexec git --git-dir=/var/lib/openhands/overnight/clones/riley1802__nix-forge.git for-each-ref refs/unfinished
+```
+
 ## Troubleshooting
 | Symptom | Likely cause | Check | Fix |
 |---|---|---|---|
@@ -111,7 +126,9 @@ journalctl -u overnight-agent-wake.service -b --no-pager
 | Alert "PolyStrata does not answer" | Minty asleep or PolyStrata stopped | on Minty, `systemctl --user status polystrata` | `systemctl --user restart polystrata` |
 | Alert "night copy does not answer" | its container is down | `systemctl is-active podman-openhands-night.service` | `pkexec systemctl restart podman-openhands-night.service` |
 | Alert "GitHub refused the token" | the night token expired or misses a repo | github.com, Fine-grained tokens | make it again, then `pkexec openhands-keys` |
-| Report says "Not published (blocked)" | the change touches a protected path or holds a key | the report names it | make that change yourself or with a daytime agent |
+| Report says "Not published (blocked)" | the change touches a protected path or holds a key | the report names it | for a protected path, read the "Needs your ok" issue and have a daytime agent apply it |
+| Alert "night copy does not answer" after an update | its image did not build (no internet) | `journalctl -u openhands-night-image.service -n 30 --no-pager` | `pkexec systemctl restart podman-openhands-night.service` once online |
+| Cassini reports always say nothing was tested on screen | the key or the desktop's SSH | `journalctl -u openhands-phone-key.service -n 10 --no-pager` | `pkexec systemctl restart openhands-phone-key.service` |
 | Its finds never run | they lack the `overnight` label | the issue's labels | add `overnight` |
 | Alert "lost the desktop" | the desktop restarted or slept mid-run | desktop's `run.log` | keep the desktop awake at night |
 
@@ -129,4 +146,4 @@ git -C ~/Nix-forge checkout 75eef9f && bash ~/Nix-forge/minty/overnight-agent/in
 Check: it ends with `RESULT: installed`.
 
 ## Tested
-In the cloud only, Dec 13, 2026, **not yet on your machines**: the night script against stand-ins for GitHub and OpenHands (feedback, issues, Cassini, hunt, fix rounds, refusals), and the start signal, the gate and the key command against stand-ins. Not tried at all: a real night with Qwen4, ssh from Minty to the desktop, and the real GitHub tokens.
+In the cloud only, Dec 13, 2026, **not yet on your machines**: the night script against stand-ins for GitHub and OpenHands (feedback, issues, Cassini, hunt, fix rounds, refusals), and the start signal, the gate and the key command against stand-ins. Screen tests: the night image and key worked against a real SSH server, and the real agent server listed and called tools over it, with stand-ins for mobile-mcp and Maestro. Not tried at all: a real night with Qwen4, ssh from Minty to the desktop, the real GitHub tokens, the image build and SSH under Podman, and the emulator or Fold from the night copy.

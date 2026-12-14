@@ -18,6 +18,16 @@ import saferead
 # PolyStrata's reply to a full context, which OpenHands does not recognise.
 FULL = "exceeds the context window"
 CONDENSE_ROUNDS = 3
+# Phone tools that wipe or reach beyond the test devices, hidden from the agent.
+# phone-gate.py on the desktop refuses them as well.
+PHONE_BLOCKED = (
+    "mobile_uninstall_app",
+    "mobile_clear_app_data",
+    "mobile_login_to_cloud_provider",
+    "mobile_allocate_remote_device",
+    "mobile_list_remote_devices",
+    "mobile_release_remote_device",
+)
 # Polls in a row the server may fail to answer.
 LOST = 6
 STOPPED = ("error", "stuck", "paused", "waiting_for_confirmation", "deleting")
@@ -37,6 +47,14 @@ def llm_settings(model, base_url, api_key, usage_id):
         # The repetition guard carried over from the Qwen Code nights.
         "litellm_extra_body": {"repetition_penalty": 1.05, "penalty_last_n": 64},
     }
+
+
+def add_phone_tools(body, host):
+    """mobile-mcp and Maestro, run on the desktop and spoken to over ssh."""
+    body["agent"]["mcp_config"] = {
+        name: {"command": "ssh", "args": [host, name]} for name in ("mobile", "maestro")
+    }
+    body["agent"]["filter_tools_regex"] = f"^(?!(?:{'|'.join(PHONE_BLOCKED)})$).*"
 
 
 def conversation(model, base_url, api_key, workdir, prompt):
@@ -157,6 +175,7 @@ def main():
     args.add_argument("--budget", required=True, type=float)
     args.add_argument("--grace", required=True, type=float)
     args.add_argument("--poll", default=10, type=float)
+    args.add_argument("--phone-host")
     opts = args.parse_args()
 
     server = Server(opts.url, opts.key_file.read_text().strip())
@@ -167,6 +186,8 @@ def main():
         opts.workdir,
         opts.prompt_file.read_text(),
     )
+    if opts.phone_host:
+        add_phone_tools(body, opts.phone_host)
     try:
         chat = server.call("", body)["id"]
     except (urllib.error.URLError, ConnectionError, TimeoutError) as error:

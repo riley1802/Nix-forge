@@ -13,7 +13,7 @@ A full Android testing kit on the desktop: one Android SDK, a test emulator (`ca
 | Config | `modules/dev/android-testing.nix`, `modules/dev/android-testing-guide.md`, `/etc/android-testing/mcp-servers.json` |
 | Data | `~/.android/avd/cassini-test.avd` (the emulator), `~/.local/state/android-emu.log` |
 | Secrets | none (the overnight agent's phone-tools key is a public key in `hosts/nixos/default.nix`; its private half stays on Minty) |
-| From Minty | daytime agents there reach these tools with the phone-tools key; see [Night tests from Minty](#night-tests-from-minty). The overnight agent does not (yet) |
+| From Minty | daytime agents there reach these tools with the phone-tools key; see [Night tests from Minty](#night-tests-from-minty). The overnight agent runs on the desktop and has its own key |
 
 ## How it's set up
 
@@ -101,7 +101,7 @@ Rules for the agents on the real Fold (never uninstall, clear data, send, pay or
 
 ## Night tests from Minty
 
-**Dec 13, 2026:** the night's work moved to OpenHands on this desktop, and its container is not connected to these tools yet. What follows still works for daytime sessions on Minty; the Qwen Code night settings in it are no longer used.
+**Dec 13, 2026:** the night's work moved to OpenHands on this desktop. Its container reaches these tools through the same gate with its own key, made by `openhands-phone-key.service`, with uninstall and wipe refused by the gate: see [Screen tests](overnight-agent.md#screen-tests). What follows still works for daytime sessions on Minty; the Qwen Code night settings in it are no longer used.
 
 The [overnight agent](overnight-agent.md) on Minty tested Android apps on this desktop's emulator, and on the Fold only when it happens to be plugged in. Your picks, Dec 8 2026: the emulator runs on the desktop; the Fold too, but only when it's connected (the agent never asks you to plug it in); the agent signs in with its own phone-tools key, not Minty's full login.
 

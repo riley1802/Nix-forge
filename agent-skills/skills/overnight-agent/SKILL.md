@@ -22,7 +22,7 @@ Riley's overnight build agent runs in the night copy of OpenHands on his desktop
 ## What every task leaves behind
 - Work on the task's own `overnight/...` branch. Never push to main or staging, never merge, never approve, never force-push, never change a repo's settings.
 - When something works: commit it and write `.overnight/pr.md` (title on line 1, then a blank line and the body). The script opens the pull request against the repo's default branch, waits for its checks and hands you the failed logs, at most twice.
-- Android app changes: screen testing is not connected to the night agent yet. Run the repo's other tests, and say in your result that nothing was tested on screen.
+- Android app changes: test them on screen with the mobile and maestro tools and the `phone-tools` command (the desktop's emulator, and the Fold only if it is plugged in), and stop the emulator when done (`phone-tools emu stop`). If those tools are not there or do not answer, run the repo's other tests and say in your result that nothing was tested on screen.
 - Always `.overnight/result.md` in the shape the task prompt gives. The script posts the report for you as a comment on the PR, or on the task's issue.
 - A change under `.github/`, `.githooks/`, `secrets/`, `tools/`, `flake.nix` or `flake.lock` is never published. If the task needs one, stop and ask.
 - If only Riley can decide something, stop and ask it as the one question in the result.

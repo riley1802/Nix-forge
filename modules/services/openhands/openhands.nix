@@ -20,6 +20,11 @@
 #   `pkexec openhands-keys` fetches PolyStrata's key from Minty once;
 #   openhands-day-configure then saves the model and approval settings.
 # - openhands-day-recover resumes a chat that filled the model's context.
+# - The night copy runs its own build of the image (night-image: ssh added), so
+#   it can use the phone tools on this desktop for Cassini. Its key runs
+#   phone-gate.py and nothing else, from a container only.
+# - After changing the image line, run test-image.sh: the build refuses an
+#   image the pull request instructions were not checked against.
 # - Each copy makes its sign-in key and settings key once, in
 #   /var/lib/openhands/{day,night}/env (root only, not in git). A deploy does
 #   not restart the night copy, so a running night is not cut off.
@@ -51,6 +56,29 @@ let
   dayUrl = "http://127.0.0.1:${toString cfg.day.port}";
 
   python = "${pkgs.python3}/bin/python3";
+
+  # ---------- the night copy's phone tools ----------
+  phone = cfg.night.phoneTools;
+  # Base image without its tag: a build takes a tag or a digest, not both.
+  baseImage = builtins.replaceStrings [ ":1.54.0@" ] [ "@" ] image;
+  containerfile = pkgs.writeText "Containerfile" ''
+    FROM ${baseImage}
+    USER 0
+    RUN apt-get update && apt-get install -y --no-install-recommends openssh-client && rm -rf /var/lib/apt/lists/*
+    COPY ssh_config /etc/ssh/ssh_config.d/phone.conf
+    COPY phone-tools /usr/local/bin/phone-tools
+    RUN chmod 0644 /etc/ssh/ssh_config.d/phone.conf && chmod 0755 /usr/local/bin/phone-tools
+    ENV PHONE_HOST=phone-host PHONE_KEY=/run/phone/key
+    USER ${toString uid}
+  '';
+  nightContext = pkgs.runCommand "openhands-night-image-context" { } ''
+    mkdir $out
+    cp ${containerfile} $out/Containerfile
+    sed "s/User rileyt/User ${user}/" ${./night-image/ssh_config} >$out/ssh_config
+    cp ${../../../minty/overnight-agent/phone-tools.sh} $out/phone-tools
+  '';
+  # Named after its contents, so a change builds a new one.
+  nightImage = "localhost/openhands-night:${builtins.substring 0 32 (baseNameOf "${nightContext}")}";
   # Building the system runs the stand-in check for the resume script.
   recover = pkgs.runCommand "openhands-recover.py" { } ''
     cp ${./recover.py} recover.py
@@ -115,7 +143,8 @@ let
       CODE_MODEL = model;
       REPORT_URL = "https://${modelHost}:8090";
       OPENHANDS_URL = "http://127.0.0.1:${toString cfg.night.port}";
-    };
+    }
+    // lib.optionalAttrs phone { PHONE_SSH_HOST = "phone-host"; };
     # A merge during the night must not restart the run.
     restartIfChanged = false;
     serviceConfig = {
@@ -144,7 +173,9 @@ let
   envFile = name: "${stateDir}/${name}/env";
 
   container = name: instance: {
-    inherit image;
+    image = if name == "night" && phone then nightImage else image;
+    # The night image is built here; there is nowhere to pull it from.
+    pull = if name == "night" && phone then "never" else "missing";
     ports = [ "127.0.0.1:${toString instance.port}:8000" ];
     environmentFiles = [ (envFile name) ];
     environment = {
@@ -171,6 +202,8 @@ let
       "openhands-${name}-data:/home/openhands/.openhands"
       "${instance.projects}:/projects"
     ]
+    # The phone key and the desktop's host key.
+    ++ lib.optional (name == "night" && phone) "${stateDir}/night/phone:/run/phone:ro"
     # Loaded into every day chat: how to ask for a pull request.
     ++ lib.optional (
       name == "day"
@@ -231,7 +264,18 @@ in
         '';
       };
     };
-    night.port = portOption 8101;
+    night = {
+      port = portOption 8101;
+      phoneTools = lib.mkOption {
+        type = lib.types.bool;
+        default = config.my.dev.android-testing.enable && config.my.network.openssh.enable;
+        defaultText = lib.literalExpression "Android testing and SSH are both on";
+        description = ''
+          Let the night copy test apps on this desktop's emulator and phone.
+          Opens the SSH port to containers on this machine.
+        '';
+      };
+    };
     overnight = {
       triggerKeys = lib.mkOption {
         type = lib.types.listOf lib.types.str;
@@ -260,6 +304,19 @@ in
         assertion = cfg.overnight.triggerKeys == [ ] || config.services.openssh.enable;
         message = "services/openhands: overnight.triggerKeys needs the SSH server";
       }
+      {
+        assertion = lib.trim (builtins.readFile ./tested-image) == image;
+        message = "services/openhands: the image changed since it was checked; run bash modules/services/openhands/test-image.sh";
+      }
+      {
+        assertion = !phone || (config.my.dev.android-testing.enable && config.services.openssh.enable);
+        message = "services/openhands: night.phoneTools needs dev/android-testing and the SSH server";
+      }
+      {
+        # "podman+" is iptables' wildcard; nftables spells it "podman*".
+        assertion = !phone || !config.networking.nftables.enable;
+        message = "services/openhands: the phone tools' firewall rule is written for the iptables firewall";
+      }
     ];
 
     users = {
@@ -280,6 +337,12 @@ in
     };
 
     environment.systemPackages = [ openhandsKeys ];
+
+    # The phone key's one line, beside the usual authorized_keys.
+    services.openssh.authorizedKeysFiles = lib.optional phone "${stateDir}/ssh/%u";
+    # Containers come in on Podman bridges, not tailscale0. Keys only; no
+    # passwords (modules/network/openssh.nix).
+    networking.firewall.interfaces."podman+".allowedTCPPorts = lib.optional phone 22;
 
     virtualisation.oci-containers.containers = lib.mapAttrs' (
       name: instance: lib.nameValuePair "openhands-${name}" (container name instance)
@@ -302,12 +365,77 @@ in
       ];
       services = {
         podman-openhands-day = unit "day";
-        podman-openhands-night = unit "night" // {
-          restartIfChanged = false;
+        podman-openhands-night =
+          lib.recursiveUpdate (unit "night") {
+            requires = [
+              "podman.socket"
+            ]
+            ++ lib.optionals phone [
+              "openhands-night-image.service"
+              "openhands-phone-key.service"
+            ];
+            after = [
+              "podman.socket"
+              "network-online.target"
+            ]
+            ++ lib.optionals phone [
+              "openhands-night-image.service"
+              "openhands-phone-key.service"
+            ];
+          }
+          // {
+            restartIfChanged = false;
+          };
+
+        openhands-night-image = lib.mkIf phone {
+          description = "OpenHands night copy: build its image (adds ssh)";
+          path = [ config.virtualisation.podman.package ];
+          wants = [ "network-online.target" ];
+          after = [ "network-online.target" ];
+          # Host network: this computer's DNS resolver is on loopback.
+          script = ''
+            podman image exists ${nightImage} ||
+              podman build --network=host -t ${nightImage} -f ${nightContext}/Containerfile ${nightContext}
+          '';
+          serviceConfig = {
+            Type = "oneshot";
+            TimeoutStartSec = "1h";
+          };
+        };
+
+        openhands-phone-key = lib.mkIf phone {
+          description = "OpenHands night copy: its key for the phone tools";
+          path = with pkgs; [
+            coreutils
+            openssh
+          ];
+          wants = [ "sshd.service" ];
+          after = [
+            "sshd.service"
+            "sshd-keygen.service"
+            "systemd-tmpfiles-setup.service"
+          ];
+          environment = {
+            OPENHANDS_STATE = stateDir;
+            OWNER_USER = user;
+            HOST_KEY_FILE = "/etc/ssh/ssh_host_ed25519_key.pub";
+            NIGHT_UID = toString uid;
+            GATE_COMMAND = "${python} -I ${./phone-gate.py} /run/current-system/sw/bin/android-remote-gate";
+          };
+          serviceConfig = {
+            Type = "oneshot";
+            ExecStart = "${pkgs.bash}/bin/bash ${./phone-key.sh}";
+          };
         };
 
         openhands-overnight = lib.recursiveUpdate (nightService "OpenHands: the night's work" "") {
-          serviceConfig.ExecStartPre = "-${pkgs.coreutils}/bin/rm -f ${triggerDir}/start";
+          serviceConfig.ExecStartPre = [
+            "-${pkgs.coreutils}/bin/rm -f ${triggerDir}/start"
+            # A deploy leaves the night copy running as it was; each night
+            # starts it fresh. The script waits for it to answer.
+            # "-": if it will not start, the script still runs and raises the alert.
+            "-+${pkgs.systemd}/bin/systemctl restart podman-openhands-night.service"
+          ];
         };
         openhands-overnight-check = nightService "OpenHands: list tonight's work, run nothing" "--check";
 

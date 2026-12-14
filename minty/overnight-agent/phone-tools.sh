@@ -10,6 +10,8 @@
 #   phone-tools logcat SERIAL [crash]    recent log lines, or the crash log
 # The mobile and maestro MCP servers go the same way (qwen-home/settings.json).
 # Installed to ~/.local/bin/phone-tools by install.sh.
+# The night copy of OpenHands has it in its image as well
+# (modules/services/openhands/night-image).
 set -euo pipefail
 
 : "${PHONE_HOST:=rileyt@nixos.taile9f484.ts.net}"
