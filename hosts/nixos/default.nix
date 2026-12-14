@@ -95,6 +95,7 @@
   my.services.freshrss.enable = true; # FreshRSS: feed reader, HTTPS on :8095 through Tailscale Serve, data in the shared Postgres
   my.services.vaultwarden.enable = true; # Vaultwarden: password server, HTTPS on :8222 through Tailscale Serve
   my.services.uptime-kuma.enable = true; # Uptime Kuma: uptime monitoring and status pages
+  my.services.whats-running.enable = true; # What's running: read-only page of services and programs on :8098
   my.services.homepage.enable = true; # Homepage: start page for every tailnet service, HTTPS on :3010 through Tailscale Serve
   my.services.searxng.enable = true; # SearXNG: private search for agents, HTTPS on :8888 through Tailscale Serve, JSON on
   my.services.openhands.enable = true; # OpenHands: coding agent, day (8100) and night (8101) copies, Podman, tailnet only

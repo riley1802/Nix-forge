@@ -651,6 +651,16 @@ Vaultwarden is a Bitwarden-compatible password server.
 - **Key file:** none in this repo. Your vault is encrypted with your master password, which only you know
 - **Full guide:** [guides/vaultwarden.md](guides/vaultwarden.md)
 
+### What's running
+A read-only page of every service, container and listening program, who started each one and which file it came from. Red means crashed or stopped, purple means nothing in your config put it there. Same page for Minty, without the config check.
+
+- **Where:** <https://nixos.taile9f484.ts.net:8098> and, for Minty, <https://rileys-minty.taile9f484.ts.net:8098> (tailnet only)
+- **Unit:** `whats-running`, `whats-running-collect` (both computers)
+- **Restart:** `pkexec systemctl restart whats-running-collect whats-running`
+- **Health:** `systemctl is-active whats-running whats-running-collect`
+- **Minty install:** `bash minty/whats-running/install.sh` from a Nix-forge clone
+- **Key file:** none
+- **Full guide:** [guides/whats-running.md](guides/whats-running.md)
 
 ## Minty
 
