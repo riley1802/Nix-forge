@@ -117,7 +117,7 @@ Most actions just run. Qwen4 rates each one, and only a **high-risk** one (or on
 Ask it in the chat: "open a pull request". It commits on an `agent/...` branch and leaves a request file in `agent-projects/.pr-requests/`. `openhands-pr-helper` on the desktop pushes that branch, opens the PR and writes the answer next to the request.
 
 - Only Nix-forge and Cassini, only `agent/` branches, never a force push, never a merge.
-- It refuses changes under `.github`, `.githooks`, `secrets`, `tools`, `flake.nix` and `flake.lock`.
+- It does not publish changes under `.github`, `.githooks`, `secrets`, `tools`, `flake.nix` and `flake.lock`. It posts them as an issue "Needs your ok: ..." for you to read; nothing is applied.
 - You merge on GitHub as usual.
 - What happened:
   ```sh
@@ -129,6 +129,15 @@ Nix sets the model, the 200,000-token summarising point, the timeouts (30 minute
 
 ### When a chat fills the model's memory
 If a chat stops with a message that it `exceeds the context window`, a timer summarises it and starts it again within about a minute, at most 3 times per chat. It keeps its approval setting.
+
+### After an OpenHands update
+The build refuses a new image line until the pull request instructions have been checked against it. On a machine with Docker or Podman, from the repo:
+```sh
+pkexec env CONTAINER=podman bash "$PWD/modules/services/openhands/test-image.sh"
+```
+Check: `test-image: passed; wrote tested-image`. Commit `tested-image` with the new image line.
+
+The night copy runs its own build of the image with `ssh` added, for the phone tools ([Overnight agent](overnight-agent.md#screen-tests)).
 
 ## Start, stop, restart
 Each asks for your password. For the night copy, put `night` in place of `day`.

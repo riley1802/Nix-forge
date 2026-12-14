@@ -116,15 +116,63 @@ redact() {
   printf '%s' "$text"
 }
 
+# Keeps a half-done branch on this machine: the next task replaces the
+# agent's folder.
+keep_unfinished() { # repo, branch, the branch on GitHub to count from
+  collect_branch "$1" "$2" && new_commits "$1" "$2" "$3" &&
+    cgit -C "$(clean_dir "$1")" update-ref "refs/unfinished/$2" "refs/collected/$2"
+}
+
+# A change the agent may not publish is not dropped: it goes into an issue as
+# text, for Riley. Nothing is applied. Prints the issue's URL.
+hold_change() { # repo, base, branch, title
+  local repo="$1" head="Needs your ok: $4" patch mark fence box found number url
+  patch="$(cgit -C "$(clean_dir "$repo")" diff --no-ext-diff --no-textconv \
+    "refs/heads/$2...refs/collected/$3" | tr -d '\0')" || return 1
+  patch="$(redact "$patch" | LC_ALL=C head -c 50000)"
+  mark="<!-- change $(sha256sum <<<"$patch" | cut -c1-16) -->"
+  # Longer than any run of ~ inside, so the text cannot close its own box.
+  fence="~~~~~~~~~~"
+  while [[ "$patch" == *"$fence"* ]]; do fence+="~"; done
+  box="$mark
+From $3, against $2 (cut off after 50,000 bytes):
+
+${fence}diff
+$patch
+$fence"
+  found="$(gh api "repos/$repo/issues?state=open&per_page=100" |
+    jq -c --arg t "$head" 'map(select(.title == $t)) | .[0] // empty')" || return 1
+  if [[ -z "$found" ]]; then
+    jq -n --arg t "$head" --arg b "The agent changed files it may not publish by itself, so there is no pull request and nothing is applied.
+
+$box" '{title: $t, body: $b}' | gh api -X POST "repos/$repo/issues" --input - | jq -er .html_url
+    return
+  fi
+  number="$(jq -r .number <<<"$found")"
+  url="$(jq -r .html_url <<<"$found")"
+  if ! jq -e --arg m "$mark" '.body | contains($m)' <<<"$found" >/dev/null; then
+    jq -n --arg b "$box" '{body: $b}' |
+      gh api -X POST "repos/$repo/issues/$number/comments" --input - >/dev/null || return 1
+  fi
+  echo "$url"
+}
+
 # Pushes the collected branch and opens (or updates) its pull request.
 # Prints the PR's URL, or why not. 0 published, 3 refused, 1 failed.
 # Never forces, never touches a branch outside <prefix>/, never merges.
 publish() { # repo, branch, prefix, base, title, body
   local repo="$1" branch="$2" prefix="$3" base="$4" title body paths rc number url
   title="$(redact "$5")"
+  # GitHub refuses a title over 256 characters, "Needs your ok: " included.
+  title="${title:0:200}"
   body="$(redact "$6")"
   if [[ "$branch" != "$prefix"/* ]] || ! cgit check-ref-format "refs/heads/$branch"; then
     echo "the branch $branch is not a $prefix/ branch"
+    return 3
+  fi
+  # First, so a key can never end up in the text posted for a held change.
+  if secrets_in_commits "$repo" "$base" "$branch"; then
+    echo "a commit holds one of this machine's keys"
     return 3
   fi
   paths="$(protected_paths_changed "$repo" "$base" "$branch")"
@@ -133,11 +181,11 @@ publish() { # repo, branch, prefix, base, title, body
     echo "$branch could not be compared with $base"
     return 3
   elif ((rc == 0)); then
-    echo "it changes protected paths: $(paste -sd' ' <<<"$paths")"
-    return 3
-  fi
-  if secrets_in_commits "$repo" "$base" "$branch"; then
-    echo "a commit holds one of this machine's keys"
+    if url="$(hold_change "$repo" "$base" "$branch" "${title:-$branch}")"; then
+      echo "it changes protected paths: $(paste -sd' ' <<<"$paths"). The change is in $url for Riley to ok"
+    else
+      echo "it changes protected paths: $(paste -sd' ' <<<"$paths"), and it could not be posted for Riley"
+    fi
     return 3
   fi
   if ! cgit -C "$(clean_dir "$repo")" push -q "$GITHUB_GIT_BASE/$repo.git" \

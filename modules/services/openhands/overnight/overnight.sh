@@ -33,6 +33,10 @@ here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 : "${CHECK_APPEAR_SECONDS:=300}"
 : "${CHECK_MAX_SECONDS:=3600}"
 : "${OH_POLL_SECONDS:=10}"
+: "${MODEL_WAIT_SECONDS:=600}"
+: "${MODEL_WAIT_POLL:=30}"
+# The ssh name the night container reaches the phone tools by; empty: none.
+: "${PHONE_SSH_HOST:=}"
 : "${OVERNIGHT_PHASES:=feedback issues cassini hunt}"
 : "${CODE_MODEL:=openai/qwen4-35b-a3b-ista-iq3xxs-q8t-256k}"
 : "${REPORT_MODEL:=qwen3.6-35b-a3b-ud-q3_k_m}"
@@ -120,8 +124,18 @@ server_up() {
   printf 'header = "X-Session-API-Key: %s"\n' "$night_key" |
     curl -fsS -m 30 -K - "$OPENHANDS_URL/api/conversations/search?limit=1" >/dev/null 2>&1
 }
-model_up || fail "PolyStrata does not answer at $REPORT_URL. Is Minty awake?"
-server_up || fail "the night copy of OpenHands does not answer at $OPENHANDS_URL"
+# Waits out a blink (a server restarting or still loading) before giving up.
+wait_for() { # a check
+  local until=$(($(now) + MODEL_WAIT_SECONDS))
+  [[ "$mode" == "check" ]] && until=0
+  ((until > STOP_EPOCH)) && until=$STOP_EPOCH
+  while ! "$1"; do
+    (($(now) >= until)) && return 1
+    sleep "$MODEL_WAIT_POLL"
+  done
+}
+wait_for model_up || fail "PolyStrata does not answer at $REPORT_URL. Is Minty awake?"
+wait_for server_up || fail "the night copy of OpenHands does not answer at $OPENHANDS_URL"
 default_branch "$TASK_REPO" >/dev/null || fail "GitHub refused the token for $TASK_REPO"
 default_branch "$CASSINI_REPO" >/dev/null || fail "GitHub refused the token for $CASSINI_REPO"
 [[ -r "$SKILL_FILE" ]] || fail "no overnight-agent skill at $SKILL_FILE"
@@ -187,7 +201,11 @@ run_agent() { # name, repo, prompt, budget
   printf '%s\n' "$prompt" >"$logdir/$name.prompt.md"
   log "$name: agent on $repo, up to $((budget / 60)) min"
   start="$(now)"
-  python3 -B "$here/oh_run.py" --url "$OPENHANDS_URL" --key-file "$STATE/run/night-key" \
+  local phone=()
+  # Screen testing is for app work; other tasks are spared its long tool list.
+  [[ -n "$PHONE_SSH_HOST" && "${repo,,}" == "${CASSINI_REPO,,}" ]] &&
+    phone=(--phone-host "$PHONE_SSH_HOST")
+  python3 -B "$here/oh_run.py" "${phone[@]}" --url "$OPENHANDS_URL" --key-file "$STATE/run/night-key" \
     --llm-key-file "$STATE/run/llm-key" --model "$CODE_MODEL" --base-url "$LLM_BASE_URL" \
     --workdir "$CONTAINER_WORK/$folder" --prompt-file "$logdir/$name.prompt.md" \
     --budget "$budget" --grace "$RESULT_GRACE_SECONDS" --poll "$OH_POLL_SECONDS" \
@@ -243,13 +261,15 @@ send() { # name, repo, branch, base, issue, known PR URL
   local repo="$2" branch="$3" base="$4" issue="$5" known="$6" since out body
   refused=""
   sha=""
-  # Minty asleep or PolyStrata down mid-task: push nothing half done.
-  if ((rc != 0)) && ! model_up; then
-    refused="the model stopped answering, so the unfinished work was not pushed"
-    return
-  fi
   since="$base"
   [[ -n "$known" ]] && since="$branch"
+  # Minty asleep or PolyStrata down mid-task: push nothing half done.
+  if ((lost)); then
+    refused="the model stopped answering, so the unfinished work was not pushed"
+    keep_unfinished "$repo" "$branch" "$since" &&
+      refused="$refused; it is kept on the desktop as refs/unfinished/$branch"
+    return
+  fi
   if ! collect_branch "$repo" "$branch"; then
     refused="the agent's branch $branch could not be read"
     return
@@ -309,6 +329,18 @@ cassini_question_is_new() { # false if it asks the same question as last night
   printf '%s\n' "$q" >"$STATE/last-cassini-question"
 }
 
+# Sets lost if the agent run failed because the model went away, and waits for
+# it to come back; model_gone if it does not.
+model_gone=0
+lost=0
+note_outage() {
+  lost=0
+  ((rc == 0)) && return
+  model_up && return
+  lost=1
+  wait_for model_up || model_gone=1
+}
+
 # Runs one task to the end: agent, publish, checks and fixes, report.
 # kind: pr (a pull request is expected), update (feedback on one), nopr (a
 # hunt: nothing is pushed). Returns 0 done, 1 failed, 2 no time, 3 blocked.
@@ -323,6 +355,7 @@ run_task() { # name, repo, branch, base, kind, prompt, issue, known PR URL
   fi
 
   run_agent "$name" "$repo" "$prompt" "$budget"
+  note_outage
   local first_rc=$rc first_status
   first_status="$(result_line status)"
   [[ "$kind" == "nopr" ]] || send "$name" "$repo" "$branch" "$base" "$issue" "$known"
@@ -342,6 +375,7 @@ run_task() { # name, repo, branch, base, kind, prompt, issue, known PR URL
     run_agent "$name-fix$rounds" "$repo" "$(fill "$PROMPTS_DIR/checkfix.md" \
       "PR_URL=$pr_url" "WORK_REPO=$repo" "BRANCH=$branch" "BASE=$base" \
       "LOGS=$(cat "$logdir/$name.checks.log")")" "$budget"
+    note_outage
     local before="$sha"
     send "$name" "$repo" "$branch" "$base" "" "$pr_url"
     # Nothing new pushed: the old verdict stands.
@@ -422,7 +456,7 @@ $report_marker, $day. The agent $why. Log on the desktop: \`$logdir/$name.*\`_"
     return 0
   fi
   log "$name: not done (status $status)"
-  if ! model_up || ! server_up; then
+  if ((model_gone)) || ! wait_for model_up || ! server_up; then
     ntfy "Overnight agent stopped" "The model or the night server stopped answering during $name. No more tasks tonight."
     exit 1
   fi

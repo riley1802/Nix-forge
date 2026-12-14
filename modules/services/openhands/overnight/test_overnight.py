@@ -9,6 +9,7 @@ import http.server
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -161,6 +162,7 @@ class Stand:
         self.reports = []
         self.model_up = True
         self.die_after_first_run = False
+        self.health_failures = 0  # this many health checks fail, then it is back
         stand = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -189,6 +191,9 @@ class Stand:
     def get(self, request):
         path = request.path.split("?")[0]
         if path == "/health":
+            if self.health_failures:
+                self.health_failures -= 1
+                return request.send({}, 503)
             return request.send({"status": "ok"}, 200 if self.model_up else 503)
         if request.headers.get("X-Session-API-Key") != "night-key":
             return request.send({}, 401)
@@ -343,6 +348,8 @@ class Stage(unittest.TestCase):
             RESULT_GRACE_SECONDS="30",
             OH_POLL_SECONDS="0.1",
             CHECK_POLL_SECONDS="0.1",
+            MODEL_WAIT_SECONDS="1",
+            MODEL_WAIT_POLL="0.1",
             CHECK_APPEAR_SECONDS="1",
             CHECK_MAX_SECONDS="2",
             STOP_EPOCH=str(int(time.time()) + 3600),
@@ -418,6 +425,107 @@ class Night(Stage):
         self.assertEqual(self.repo()["pulls"], [])
         self.assertIn(".github/workflows/x.yml", self.comments())
         self.assertIn("blocked", self.comments())
+        [held] = [i for i in self.repo()["issues"] if i["title"].startswith("Needs your ok")]
+        self.assertIn("+on: push", held["body"])
+        self.assertIn(held["html_url"], self.comments())
+        self.assertNotIn("overnight", [x["name"] for x in held["labels"]])
+        # The next night hits the same block: no second copy.
+        self.night()
+        self.assertEqual(
+            len([i for i in self.repo()["issues"] if i["title"].startswith("Needs your ok")]), 1
+        )
+
+    def test_blocked_change_holding_a_key_is_not_posted(self):
+        self.add_issue()
+
+        def act(folder, chat):
+            does_the_task()(folder, chat)
+            commit(folder, "flake.nix", "key = llm-secret-key\n")
+
+        self.stand.behaviours = [act]
+        self.night()
+        self.assertEqual(len(self.repo()["issues"]), 1, self.output)
+        self.assertNotIn("llm-secret-key", self.comments())
+
+    def test_blocked_change_cannot_break_out_of_its_box(self):
+        self.add_issue()
+
+        def act(folder, chat):
+            does_the_task()(folder, chat)
+            commit(folder, "tools/x.md", "~~~~~~~~\n@someone\n")
+            commit(folder, "tools/x.md", "~~~~~~~~\n@someone\nmore\n")
+
+        self.stand.behaviours = [act]
+        self.night()
+        [held] = [i for i in self.repo()["issues"] if i["title"].startswith("Needs your ok")]
+        fence = [x for x in held["body"].splitlines() if x.startswith("~~~")]
+        self.assertEqual(len(fence), 2, held["body"])
+        self.assertGreater(len(fence[0].rstrip("diff")), 8)
+
+    def test_a_very_long_title_is_cut_to_what_github_takes(self):
+        # GitHub refuses a title over 256 characters, and the change would be lost.
+        self.add_issue(1)
+        self.add_issue(2)
+        self.stand.behaviours = [
+            does_the_task(path="flake.nix", title="x" * 400),
+            does_the_task(title="y" * 400),
+        ]
+        self.night()
+        [held] = [i for i in self.repo()["issues"] if i["title"].startswith("Needs your ok")]
+        [pull] = self.repo()["pulls"]
+        for title in (held["title"], pull["title"]):
+            self.assertLessEqual(len(title), 256, title)
+
+    def test_a_short_model_outage_does_not_end_the_night(self):
+        self.add_issue(1)
+        self.add_issue(2)
+
+        def blip(folder, chat):
+            does_the_task(path="half.txt")(folder, chat)
+            chat["states"] = ["error"]
+            chat["error"] = "LLMServiceUnavailableError"
+            self.stand.health_failures = 3
+
+        self.stand.behaviours = [blip, does_the_task()]
+        self.night(MODEL_WAIT_SECONDS="20")
+        self.assertEqual(len(self.stand.conversations), 2, self.output)
+        self.assertNotIn(f"overnight/issue-1-{DAY}", self.branches(), self.output)
+        self.assertIn(f"overnight/issue-2-{DAY}", self.branches(), self.output)
+        # The half-done commit is kept on the desktop.
+        clone = self.state / "clones" / "riley1802__nix-forge.git"
+        kept = git(clone, "ls-tree", "--name-only", f"refs/unfinished/overnight/issue-1-{DAY}")
+        self.assertIn("half.txt", kept)
+        self.assertNotIn("Overnight agent stopped", [a[0] for a in self.stand.alerts])
+
+    def test_waits_for_a_model_that_is_still_loading(self):
+        self.add_issue()
+        self.stand.health_failures = 3
+        self.stand.behaviours = [does_the_task()]
+        self.assertEqual(self.night(MODEL_WAIT_SECONDS="20"), 0, self.output)
+        self.assertEqual(len(self.repo()["pulls"]), 1, self.output)
+
+    def test_phone_tools_go_to_app_work_only(self):
+        self.add_issue(1)
+        self.add_issue(2, body="Repo: riley1802/cassini\nFix the screen.")
+        self.night(PHONE_SSH_HOST="phone-host")
+        nix, app = [c["body"]["agent"] for c in self.stand.conversations]
+        self.assertNotIn("mcp_config", nix)
+        self.assertEqual(
+            app["mcp_config"],
+            {
+                "mobile": {"command": "ssh", "args": ["phone-host", "mobile"]},
+            },
+        )
+        hidden = re.compile(app["filter_tools_regex"])
+        for gone in ("mobile_uninstall_app", "mobile_batch_commands", "get_more_tools"):
+            self.assertIsNone(hidden.match(gone), gone)
+        for kept in ("terminal", "file_editor", "mobile_list_apps", "run"):
+            self.assertTrue(hidden.match(kept), kept)
+
+    def test_no_phone_tools_unless_set_up(self):
+        self.add_issue(1, body="Repo: riley1802/cassini\nFix the screen.")
+        self.night()
+        self.assertNotIn("mcp_config", self.stand.conversations[0]["body"]["agent"])
 
     def test_secret_in_commit_blocked(self):
         self.add_issue()
@@ -808,6 +916,9 @@ class Helper(Stage):
         self.helper()
         self.assertIn(".github/workflows/x.yml", self.answer())
         self.assertEqual(self.branches(), {"main", "staging"})
+        [held] = self.repo()["issues"]
+        self.assertIn(held["html_url"], self.answer())
+        self.assertIn("A day title", held["title"])
 
     def test_helper_refuses_a_key_in_the_text_or_commits(self):
         self.clone()

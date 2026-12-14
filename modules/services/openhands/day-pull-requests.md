@@ -19,5 +19,6 @@ refused. Do not ask Riley for a token. To open a pull request:
 
 To add commits to the same pull request, commit and write the request again.
 Changes under `.github`, `.githooks`, `secrets` or `tools`, and to `flake.nix`
-or `flake.lock`, are refused: tell Riley what they should be instead. Nothing
+or `flake.lock`, are not published: they are posted as an issue for Riley to
+read. Give him the issue's address from the answer. Nothing
 you ask for is ever merged; Riley does that.
