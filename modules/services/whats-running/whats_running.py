@@ -52,6 +52,26 @@ def parse_net(text, listening_state):
     return found
 
 
+def parse_docker(text):
+    """Containers from `docker ps --format '{{json .}}'`, one per line."""
+    found = []
+    for line in text.splitlines():
+        try:
+            c = json.loads(line)
+            labels = dict(x.split("=", 1) for x in c.get("Labels", "").split(",") if "=" in x)
+            ports = sorted({int(p) for p in re.findall(r":(\d+)->", c.get("Ports", ""))})
+            found.append({"name": c["Names"].split(",")[0], "labels": labels, "ports": ports})
+        except (ValueError, KeyError, AttributeError):
+            pass
+    return found
+
+
+def health_check(name, unit):
+    """Podman runs each container health check as a short throwaway unit."""
+    return bool(re.match(r"^[0-9a-f]{64}(-[0-9a-f]+)?\.service$", name)) and \
+        "healthcheck run" in unit.get("Description", "")
+
+
 def unit_of(cgroup):
     """(kind, unit name) for a process's control group."""
     parts = [p for p in cgroup.split("/") if p]
@@ -128,7 +148,10 @@ def build_state(snap, meta):
         if not p["exe"] and p["ppid"] in (0, 2):
             continue  # kernel threads
         kind, name = unit_of(p["cgroup"])
-        if kind in ("container", "none"):
+        # Containers are listed by name, from Podman or Docker.
+        if kind in ("container", "none") or name.startswith("docker-") and name.endswith(".scope"):
+            continue
+        if health_check(name, units.get(name, {})):
             continue
         groups.setdefault((kind, name), []).append(pid)
 
@@ -206,6 +229,8 @@ def build_state(snap, meta):
                               pretty(path) or "unknown", "you", main, "odd" if odd else ""))
 
     for name, u in units.items():
+        if health_check(name, u):
+            continue
         running = u.get("ActiveState") in LONG_RUNNING
         failed = u.get("ActiveState") == "failed"
         if failed or (name in meta["expected"] and not running):
@@ -223,6 +248,8 @@ def build_state(snap, meta):
             source = meta["compose"][project]
         elif any(c["name"].startswith(s) for s in meta["spawned"]):
             who, source = "program", "started by another service"
+        elif project and not drift:
+            source = "compose project " + project
         else:
             who, source = "program", "no config file"
             if drift:
@@ -315,6 +342,7 @@ def gather():
                                "ports": [p["host_port"] for p in c.get("Ports") or [] if p.get("host_port")]})
     except (ValueError, KeyError, TypeError):
         pass
+    containers += parse_docker(run("docker", "ps", "--format", "{{json .}}"))
     return {"procs": procs, "ports": ports, "units": units, "containers": containers}
 
 

@@ -114,6 +114,24 @@ class BuildState(unittest.TestCase):
         st = state({1: proc(".spotify-wrapped", APP + "app-spotify@1.service")})
         self.assertEqual(find(st, "spotify")[0], "you")
 
+    def test_podman_health_check_is_not_listed(self):
+        name = "ab12" * 16 + "-6b0b79feffb0d16a.service"
+        unit = {"ActiveState": "activating", "FragmentPath": "/run/systemd/transient/" + name,
+                "Description": "[systemd-run] podman healthcheck run " + "ab12" * 16}
+        st = state({1: proc("podman", sys_cg(name))}, units={name: unit})
+        self.assertEqual(st["problems"], [])
+        self.assertEqual([i for g in ("you", "system", "program", "rest") for i in st[g]], [])
+
+    def test_docker_containers_are_listed_once_by_name(self):
+        line = ('{"ID":"abc123","Names":"open-webui","Ports":"0.0.0.0:3000->8080/tcp, [::]:3000->8080/tcp",'
+                '"Labels":"com.docker.compose.project=webui,x=y"}')
+        boxes = w.parse_docker(line + "\n")
+        self.assertEqual(boxes[0]["ports"], [3000])
+        cg = sys_cg("docker-abc123def.scope")
+        st = state({1: proc("python3", cg)}, {1: [8080]}, containers=boxes, drift=False)
+        self.assertEqual([i["name"] for g in ("you", "system", "program", "rest") for i in st[g]], ["open-webui"])
+        self.assertEqual(find(st, "open-webui")[1]["from"], "compose project webui")
+
     def test_child_program_of_a_service(self):
         cg = sys_cg("jellyfin.service")
         st = state({10: proc("jellyfin", cg), 11: proc("ffmpeg", cg, ppid=10)}, {10: [8096]},
