@@ -85,7 +85,7 @@ class BuildState(unittest.TestCase):
     def test_login_autostart_is_not_counted_as_yours(self):
         st = state({30: proc("kdeconnectd", APP + "app-org.kde.kdeconnect.daemon@autostart.service")},
                    {30: [1716]})
-        self.assertEqual(find(st, "app-org.kde.kdeconnect.daemon@autostart")[0], "system")
+        self.assertEqual(find(st, "org.kde.kdeconnect.daemon")[0], "system")
 
     def test_server_an_agent_started_from_your_home_is_marked(self):
         procs = {1: proc("claude", sys_cg("claude-remote.service")),
@@ -93,6 +93,26 @@ class BuildState(unittest.TestCase):
         st = state(procs, {2: [9999]})
         group, item = find(st, "python3")
         self.assertEqual((group, item["status"]), ("program", "Not in config"))
+
+    def test_script_run_in_a_konsole_tab_is_yours_and_marked(self):
+        cg = APP + "app-org.kde.konsole@ab.service/tab(66535).scope"
+        st = state({1: proc("bash", cg), 2: proc("python3", cg, ppid=1, script="/home/r/t.py")})
+        group, item = find(st, "python3")
+        self.assertEqual((group, item["status"]), ("you", "Not in config"))
+
+    def test_system_scope_is_named_after_its_program(self):
+        st = state({1: proc("aardvark-dns", sys_cg("run-p12-i13.scope"))}, {1: [53]})
+        group, item = find(st, "aardvark-dns")
+        self.assertEqual((group, item["status"], item["from"]), ("program", "Running", STORE + "aardvark-dns"))
+
+    def test_login_service_with_no_known_file_shows_its_program(self):
+        st = state({1: proc("rustdesk", APP + "app-rustdesk@autostart.service")}, {1: [21118]})
+        group, item = find(st, "rustdesk")
+        self.assertEqual((group, item["from"]), ("system", STORE + "rustdesk"))
+
+    def test_nix_wrapper_names_are_cleaned(self):
+        st = state({1: proc(".spotify-wrapped", APP + "app-spotify@1.service")})
+        self.assertEqual(find(st, "spotify")[0], "you")
 
     def test_child_program_of_a_service(self):
         cg = sys_cg("jellyfin.service")
