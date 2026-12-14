@@ -14,6 +14,23 @@ import unittest
 HERE = pathlib.Path(__file__).resolve().parent
 GATE = HERE / "gate.sh"
 KEYS = HERE.parent / "keys.sh"
+TOKEN = HERE / "token.sh"
+
+# A token's rights come from its name: READONLY ones may not write, NO_ISSUES
+# ones have no Issues permission, and GitHub does not know UNKNOWN ones.
+FAKE_GH = """
+has() { [[ " $1 " == *" $GH_TOKEN "* ]]; }
+if has "$UNKNOWN"; then echo "gh: Bad credentials (HTTP 401)" >&2; exit 1; fi
+if [[ "$*" == */issues* ]] && has "$NO_ISSUES"; then
+  echo "gh: Resource not accessible by personal access token (HTTP 403)" >&2; exit 1
+fi
+if [[ "$*" == *"-X POST"* ]]; then
+  cat >/dev/null
+  if has "$READONLY"; then echo "gh: Resource not accessible (HTTP 403)" >&2; else echo "gh: Validation Failed (HTTP 422)" >&2; fi
+  exit 1
+fi
+echo "{}"
+"""
 # In the flake check the Minty script is copied next to these; in the repo it
 # lives under minty/.
 TRIGGER = pathlib.Path(
@@ -130,14 +147,20 @@ class Keys(Case):
         (self.state / "day").mkdir(parents=True)
         (self.state / "day/env").write_text("LOCAL_BACKEND_API_KEY=abc\nOH_SECRET_KEY=def\n")
 
-    def keys(self, stdin, ssh="echo the-model-key", github="200"):
+    def keys(self, stdin, ssh="echo the-model-key", readonly="github_pat_READ two r", no_issues="", unknown=""):
         self.fake("id", "echo 0")
         self.fake("chown", "true")
         self.fake("systemctl", "true")
         self.fake("runuser", 'while [[ $1 != -- ]]; do shift; done; shift; exec "$@"')
         self.fake("ssh", ssh)
-        self.fake("curl", f"cat >/dev/null; printf {github}")
-        return self.run_script(KEYS, stdin=stdin, OPENHANDS_STATE=str(self.state), OWNER_USER="riley")[0]
+        self.fake("gh", FAKE_GH)
+        # As Nix builds the command: the token checks, then the script.
+        script = self.tmp / "openhands-keys"
+        script.write_text("set -euo pipefail\n" + TOKEN.read_text() + KEYS.read_text())
+        return self.run_script(
+            script, stdin=stdin, OPENHANDS_STATE=str(self.state), OWNER_USER="riley",
+            READONLY=readonly, NO_ISSUES=no_issues, UNKNOWN=unknown,
+        )[0]
 
     def test_saves_both_tokens_without_showing_them(self):
         self.assertEqual(self.keys("github_pat_WRITE\ngithub_pat_READ\n"), 0, self.output)
@@ -161,8 +184,25 @@ class Keys(Case):
         self.assertNotIn("restart podman-openhands-day", self.calls.read_text())
 
     def test_a_token_github_refuses_is_not_saved(self):
-        self.assertNotEqual(self.keys("bad\n\n", github="401"), 0)
+        self.assertNotEqual(self.keys("bad\n\n", unknown="bad"), 0)
         self.assertFalse((self.state / "github-write.token").exists(), self.output)
+
+    def test_a_night_token_missing_a_permission_is_not_saved(self):
+        self.assertNotEqual(self.keys("w\n\n", no_issues="w"), 0)
+        self.assertFalse((self.state / "github-write.token").exists(), self.output)
+        self.assertIn("cannot write Issues", self.output)
+        self.assertNotIn("cannot write Contents", self.output)
+
+    def test_a_day_token_that_can_write_is_not_saved(self):
+        self.assertNotEqual(self.keys("w\nstrong\n"), 0)
+        self.assertNotIn("GH_TOKEN=", (self.state / "day/env").read_text())
+        self.assertIn("must be read only", self.output)
+
+    def test_enter_checks_the_tokens_already_saved(self):
+        self.assertEqual(self.keys("w\nr\n"), 0, self.output)
+        self.assertNotEqual(self.keys("\n\n", no_issues="w"), 0, self.output)
+        self.assertIn("cannot write Issues", self.output)
+        self.assertEqual((self.state / "github-write.token").read_text().strip(), "w")
 
     def test_minty_asleep_keeps_the_old_key_and_still_takes_tokens(self):
         self.keys("\n\n")

@@ -96,7 +96,7 @@ let
     name = "openhands-keys";
     runtimeInputs = with pkgs; [
       coreutils
-      curl
+      gh
       gnugrep
       openssh
       systemd
@@ -106,7 +106,8 @@ let
       OPENHANDS_STATE = stateDir;
       OWNER_USER = user;
     };
-    text = builtins.readFile ./keys.sh;
+    # The token checks the night's preflight makes, so both agree.
+    text = builtins.readFile ./overnight/token.sh + builtins.readFile ./keys.sh;
   };
 
   # The night script and what it needs (see overnight/overnight.sh).

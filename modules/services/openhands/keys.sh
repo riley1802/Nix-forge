@@ -29,17 +29,17 @@ else
   exit 1
 fi
 
-# True if GitHub lets the token see both repos.
-works() {
-  local repo code
-  for repo in riley1802/Nix-forge riley1802/Cassini; do
-    code="$(printf 'header = "Authorization: Bearer %s"\n' "$1" |
-      curl -s -m 30 -o /dev/null -w '%{http_code}' -K - "https://api.github.com/repos/$repo")"
-    if [ "$code" != 200 ]; then
-      echo "GitHub answered $code for $repo: the token was not saved." >&2
-      return 1
-    fi
-  done
+# Does the token have exactly the permissions it needs, on both repos? (See
+# overnight/token.sh, which Nix puts in front of this.) Says what is wrong.
+suits() { # night|day, token
+  local repo problems
+  problems="$(for repo in riley1802/Nix-forge riley1802/Cassini; do
+    GH_TOKEN="$2" token_problems "$repo" "$1"
+  done)"
+  [ -z "$problems" ] && return 0
+  printf '%s\n' "$problems" >&2
+  echo "Fix the token on github.com (Edit, then Add permissions) and run this again." >&2
+  return 1
 }
 
 # Waits for a paste. Sets "token"; empty means keep what is there.
@@ -53,31 +53,40 @@ ask() {
 }
 
 failed=0
+# Enter keeps the saved token, so that one has to pass the same test.
+saved="$(cat "$write_token" 2>/dev/null || true)"
 ask "NIGHT token (openhands-overnight: read and write)."
-if [ -n "$token" ]; then
-  if works "$token"; then
-    printf '%s\n' "$token" >"$state/.write.new"
-    chown openhands:openhands "$state/.write.new"
-    mv "$state/.write.new" "$write_token"
-    echo "Night token saved."
-  else
-    failed=1
-  fi
+if [ -z "${token:-$saved}" ]; then
+  echo "No night token saved yet."
+elif ! suits night "${token:-$saved}"; then
+  echo "Night token not accepted; nothing about it was changed." >&2
+  failed=1
+elif [ -n "$token" ]; then
+  printf '%s\n' "$token" >"$state/.write.new"
+  chown openhands:openhands "$state/.write.new"
+  mv "$state/.write.new" "$write_token"
+  echo "Night token saved."
+else
+  echo "Night token already saved: it passes."
 fi
 
+saved="$(sed -n 's/^GH_TOKEN=//p' "$day_env" 2>/dev/null | head -n 1)"
 ask "DAY token (openhands-day-read: read only)."
-if [ -n "$token" ]; then
-  if works "$token"; then
-    {
-      grep -v '^GH_TOKEN=' "$day_env"
-      printf 'GH_TOKEN=%s\n' "$token"
-    } >"$day_env.new"
-    mv "$day_env.new" "$day_env"
-    echo "Day token saved. Restarting the day copy (a running chat stops)..."
-    systemctl restart podman-openhands-day.service
-  else
-    failed=1
-  fi
+if [ -z "${token:-$saved}" ]; then
+  echo "No day token saved yet."
+elif ! suits day "${token:-$saved}"; then
+  echo "Day token not accepted; nothing about it was changed." >&2
+  failed=1
+elif [ -n "$token" ]; then
+  {
+    grep -v '^GH_TOKEN=' "$day_env"
+    printf 'GH_TOKEN=%s\n' "$token"
+  } >"$day_env.new"
+  mv "$day_env.new" "$day_env"
+  echo "Day token saved. Restarting the day copy (a running chat stops)..."
+  systemctl restart podman-openhands-day.service
+else
+  echo "Day token already saved: it passes."
 fi
 
 echo "Setting up the day copy..."
