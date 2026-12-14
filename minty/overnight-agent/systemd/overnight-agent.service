@@ -1,10 +1,11 @@
-# The night's work, as Riley's user. Started by overnight-agent-wake.service,
-# or by hand: systemctl --user start overnight-agent
+# Minty's part of the night, as Riley's user: wait until idle, tell the desktop
+# to start, stay until it is done. Started by overnight-agent-wake.service, or
+# by hand: systemctl --user start overnight-agent
 # Installed to ~/.config/systemd/user by install.sh.
 [Unit]
-Description=Overnight agent: GitHub issues, then Cassini's plan
+Description=Overnight agent: start the night's work on the desktop
 
 [Service]
 Type=oneshot
-ExecStart=%h/.local/lib/overnight-agent/overnight-agent.sh
-TimeoutStartSec=6h15min
+ExecStart=%h/.local/lib/overnight-agent/overnight-trigger.sh
+TimeoutStartSec=9h15min

@@ -11,5 +11,5 @@ Wants=network-online.target
 Type=oneshot
 Environment=OVERNIGHT_USER=@USER@
 ExecStart=/usr/local/lib/overnight-agent/overnight-agent-wake.sh
-# 2 AM to 8 AM plus a margin for the last report.
-TimeoutStartSec=6h20min
+# 2 AM to 8 AM plus a margin for the last report (the desktop stops at 8).
+TimeoutStartSec=9h20min

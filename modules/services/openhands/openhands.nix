@@ -42,6 +42,8 @@ let
   modelHostIp = "100.117.150.108";
   modelUrl = "https://${modelHost}:8090/v1";
   modelKey = "${stateDir}/polystrata.key";
+  # GitHub write access: the night script and the PR helper only.
+  writeToken = "${stateDir}/github-write.token";
   dayUrl = "http://127.0.0.1:${toString cfg.day.port}";
 
   python = "${pkgs.python3}/bin/python3";
@@ -57,28 +59,71 @@ let
     name = "openhands-keys";
     runtimeInputs = with pkgs; [
       coreutils
+      curl
+      gnugrep
+      openssh
+      systemd
+      util-linux
+    ];
+    runtimeEnv = {
+      OPENHANDS_STATE = stateDir;
+      OWNER_USER = user;
+    };
+    text = builtins.readFile ./keys.sh;
+  };
+
+  # The night script and what it needs (see overnight/overnight.sh).
+  nightDir = "${stateDir}/overnight";
+  triggerDir = "${stateDir}/trigger";
+  gate = pkgs.writeShellApplication {
+    name = "overnight-gate";
+    runtimeInputs = with pkgs; [
+      coreutils
       systemd
     ];
-    text = ''
-      # Copies PolyStrata's key from Minty for OpenHands, without showing it,
-      # then saves the day copy's settings. Run: pkexec openhands-keys
-      if [ "$(id -u)" != 0 ]; then
-        echo "Run it as: pkexec openhands-keys" >&2
-        exit 1
-      fi
-      umask 077
-      tmp=$(mktemp ${modelKey}.XXXXXX)
-      trap 'rm -f "$tmp"' EXIT
-      if ! ${pkgs.util-linux}/bin/runuser -u ${user} -- ${pkgs.openssh}/bin/ssh -o BatchMode=yes -o ConnectTimeout=8 laptop cat .config/polystrata/api-key > "$tmp" || [ ! -s "$tmp" ]; then
-        echo "Could not copy the key from Minty. Is Minty awake? Nothing changed." >&2
-        exit 1
-      fi
-      chown openhands:openhands "$tmp"
-      mv "$tmp" ${modelKey}
-      echo "Key saved. Setting up the day copy..."
-      systemctl restart openhands-day-configure.service
-      echo "Done: ${dayUrl}/canvas/"
-    '';
+    runtimeEnv.TRIGGER_DIR = triggerDir;
+    text = builtins.readFile ./overnight/gate.sh;
+  };
+  nightService = description: arguments: {
+    inherit description;
+    path = with pkgs; [
+      bash
+      coreutils
+      curl
+      findutils
+      gawk
+      gh
+      git
+      gnugrep
+      gnused
+      jq
+      python3
+      util-linux
+    ];
+    environment = {
+      HOME = nightDir;
+      OVERNIGHT_STATE = nightDir;
+      OVERNIGHT_WORK = nightWork;
+      SKILL_FILE = "${../../../agent-skills/skills/overnight-agent/SKILL.md}";
+      GITHUB_TOKEN_FILE = writeToken;
+      LLM_KEY_FILE = modelKey;
+      LLM_BASE_URL = modelUrl;
+      CODE_MODEL = model;
+      REPORT_URL = "https://${modelHost}:8090";
+      OPENHANDS_URL = "http://127.0.0.1:${toString cfg.night.port}";
+    };
+    # A merge during the night must not restart the run.
+    restartIfChanged = false;
+    serviceConfig = {
+      Type = "oneshot";
+      User = "openhands";
+      # The night container's sign-in key.
+      EnvironmentFile = envFile "night";
+      LoadCredential = "ntfy:${cfg.overnight.ntfyTokenFile}";
+      ExecStart = "${pkgs.bash}/bin/bash ${./overnight}/overnight.sh ${arguments}";
+      # The script stops itself at 8 AM; this only catches a hang.
+      TimeoutStartSec = "23h";
+    };
   };
 
   instances = {
@@ -106,6 +151,12 @@ let
       GIT_CONFIG_COUNT = "1";
       GIT_CONFIG_KEY_0 = "safe.directory";
       GIT_CONFIG_VALUE_0 = "*";
+    }
+    # The day agent pulls with its read-only token (GH_TOKEN, in its env file).
+    // lib.optionalAttrs (name == "day") {
+      GIT_CONFIG_COUNT = "2";
+      GIT_CONFIG_KEY_1 = "credential.https://github.com.helper";
+      GIT_CONFIG_VALUE_1 = ''!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f'';
     };
     volumes = [
       "openhands-${name}-data:/home/openhands/.openhands"
@@ -168,6 +219,22 @@ in
       };
     };
     night.port = portOption 8101;
+    overnight = {
+      triggerKeys = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+        example = [ "ssh-ed25519 AAAA... overnight-start" ];
+        description = ''
+          SSH public keys that may start the night's run and ask whether it is
+          still going, and nothing else (command="overnight-gate",restrict).
+        '';
+      };
+      ntfyTokenFile = lib.mkOption {
+        type = lib.types.str;
+        default = "/run/agenix/ntfy-passwords";
+        description = "File with the apps user's line `apps_token = ...`, for failure alerts.";
+      };
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -176,9 +243,17 @@ in
         assertion = config.my.services.podman.enable;
         message = "services/openhands runs in Podman; enable services/podman too";
       }
+      {
+        assertion = cfg.overnight.triggerKeys == [ ] || config.services.openssh.enable;
+        message = "services/openhands: overnight.triggerKeys needs the SSH server";
+      }
     ];
 
     # The same numbers as the user inside the image, so file ownership lines up.
+    users.users.${user}.openssh.authorizedKeys.keys = map (
+      key: ''command="${gate}/bin/overnight-gate",restrict ${key}''
+    ) cfg.overnight.triggerKeys;
+
     users.users.openhands = {
       isSystemUser = true;
       inherit uid;
@@ -198,6 +273,10 @@ in
         "d ${stateDir}/day 0700 root root -"
         "d ${stateDir}/night 0755 root root -"
         "d ${nightWork} 0750 openhands openhands -"
+        # The night script's clones and logs; Riley can read them.
+        "d ${nightDir} 0750 openhands users -"
+        # overnight-gate (as Riley) leaves the start signal here.
+        "d ${triggerDir} 0770 openhands users -"
         # Both Riley and the day agent can write everything in the agent's
         # folder, whichever of them made it.
         "d ${cfg.day.projectsDir} - ${user} users -"
@@ -208,6 +287,11 @@ in
         podman-openhands-night = unit "night" // {
           restartIfChanged = false;
         };
+
+        openhands-overnight = lib.recursiveUpdate (nightService "OpenHands: the night's work" "") {
+          serviceConfig.ExecStartPre = "-${pkgs.coreutils}/bin/rm -f ${triggerDir}/start";
+        };
+        openhands-overnight-check = nightService "OpenHands: list tonight's work, run nothing" "--check";
 
         # Skipped until openhands-keys has fetched the model's key.
         openhands-day-configure = {
@@ -245,6 +329,10 @@ in
             ExecStart = "${python} ${recover}";
           };
         };
+      };
+      paths.openhands-overnight = {
+        wantedBy = [ "paths.target" ];
+        pathConfig.PathExists = "${triggerDir}/start";
       };
       timers.openhands-day-recover = {
         wantedBy = [ "timers.target" ];

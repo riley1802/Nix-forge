@@ -43,8 +43,9 @@ here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 : "${NTFY_URL:=https://nixos.taile9f484.ts.net:2586}"
 : "${NTFY_TOPIC:=overnight}"
 : "${PROMPTS_DIR:=$here/prompts}"
-: "${OVERNIGHT_STATE:?}" "${OVERNIGHT_WORK:?}" "${SKILL_FILE:?}" "${NTFY_TOKEN_FILE:?}"
-: "${GITHUB_TOKEN_FILE:?}" "${LLM_KEY_FILE:?}" "${OPENHANDS_KEY_FILE:?}"
+: "${NTFY_TOKEN_FILE:=${CREDENTIALS_DIRECTORY:-}/ntfy}"
+: "${OVERNIGHT_STATE:?}" "${OVERNIGHT_WORK:?}" "${SKILL_FILE:?}"
+: "${GITHUB_TOKEN_FILE:?}" "${LLM_KEY_FILE:?}"
 
 STATE="$OVERNIGHT_STATE"
 WORK="$OVERNIGHT_WORK"
@@ -95,11 +96,15 @@ fail() { # message: report a whole-run failure and stop
 
 GH_TOKEN="$(read_key "$GITHUB_TOKEN_FILE")" || true
 llm_key="$(read_key "$LLM_KEY_FILE")" || true
-night_key="$(read_key "$OPENHANDS_KEY_FILE")" || true
+# The night container's sign-in key: a file, or (in the unit) its env file.
+night_key="$(read_key "${OPENHANDS_KEY_FILE:-/dev/null}")" || true
+night_key="${night_key:-${LOCAL_BACKEND_API_KEY:-}}"
+unset LOCAL_BACKEND_API_KEY OH_SESSION_API_KEYS_0 OH_SECRET_KEY
 [[ -n "$GH_TOKEN" ]] || fail "no GitHub token. Run: pkexec openhands-keys"
 [[ -n "$llm_key" ]] || fail "no PolyStrata key. Run: pkexec openhands-keys"
 [[ -n "$night_key" ]] || fail "no sign-in key for the night copy"
 export GH_TOKEN
+trap 'rm -f "$STATE/run/"{secrets,llm-key,night-key,report.json}' EXIT
 (
   umask 077
   printf '%s\n' "$GH_TOKEN" "$llm_key" "$night_key" ${ntfy_token:+"$ntfy_token"} >"$STATE/run/secrets"
@@ -555,5 +560,4 @@ for phase in $OVERNIGHT_PHASES; do
 done
 
 log "night done: $done_count task(s) finished, $failed_count failed"
-rm -f "$STATE/run/report.json" "$STATE/run/secrets" "$STATE/run/llm-key" "$STATE/run/night-key"
 exit 0
