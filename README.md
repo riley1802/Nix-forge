@@ -195,6 +195,9 @@ The NixOS firewall stays enabled.
   purpose, so a phone or another player on the home Wi-Fi can use
   `http://192.168.50.101:8096`, and any device on the tailnet can play
   video and music. That port is not accepted on the VPN interface.
+- What's running accepts TCP port 8098 on `tailscale0` only; it listens on
+  `127.0.0.1:8098` and Tailscale Serve presents it (a read-only page, see
+  `docs/guides/whats-running.md`).
 - Uptime Kuma accepts TCP port 3001 on `tailscale0` only. The process listens
   on `127.0.0.1:3001`. Tailscale Serve presents HTTPS for
   `nixos.taile9f484.ts.net:3001` and proxies to that port. This computer can

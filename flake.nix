@@ -69,6 +69,12 @@
           pkgs = nixpkgs.legacyPackages.x86_64-linux;
         };
         # The backup module in a test VM: backs up, prunes, restores.
+        whats-running = import ./checks/whats-running.nix {
+          pkgs = nixpkgs.legacyPackages.x86_64-linux;
+        };
+        whats-running-unit = import ./checks/whats-running-unit.nix {
+          pkgs = nixpkgs.legacyPackages.x86_64-linux;
+        };
         backup = import ./checks/backup.nix {
           pkgs = nixpkgs.legacyPackages.x86_64-linux;
         };

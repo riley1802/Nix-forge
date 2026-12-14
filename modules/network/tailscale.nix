@@ -113,6 +113,12 @@ let
       port = 19531;
       on = config.my.services.status-pages.enable;
     }
+    # What's running: tailnet only, no sign-in, read-only
+    # (services/whats-running).
+    {
+      port = 8098;
+      on = config.my.services.whats-running.enable;
+    }
   ];
   # The one public route: Funnel on 443 serves only Cassini's passkey file
   # (assetlinks.py on 127.0.0.1, port hub.passkey.filePort), and only once

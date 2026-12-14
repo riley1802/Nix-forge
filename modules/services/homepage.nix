@@ -95,6 +95,7 @@ let
     "cellphone-text"
     "connection"
     "weather-night"
+    "format-list-checks"
   ];
   icon = name: "/icons/white/${name}.svg";
   package = pkgs.homepage-dashboard.overrideAttrs (old: {
@@ -299,6 +300,18 @@ in
               href = "${serve 3100}/services";
               description = "Log store behind Grafana (status list only)";
               siteMonitor = local 3100 "/ready";
+            })
+            (card "What's running" {
+              icon = icon "format-list-checks";
+              href = serve 8098;
+              description = "Services, programs and who started them";
+              siteMonitor = local 8098 "/state.json";
+            })
+            (card "What's running on Minty" {
+              icon = icon "format-list-checks";
+              href = "https://${mintyHost}:8098";
+              description = "The same page for the laptop";
+              siteMonitor = "https://${mintyHost}:8098/state.json";
             })
             (card "Uptime Kuma" {
               icon = icon "heart-pulse";

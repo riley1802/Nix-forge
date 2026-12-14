@@ -38,6 +38,8 @@ Sources: `modules/services/homepage.nix`, `modules/network/tailscale.nix`, the "
 | Infra | Grafana | https://nixos.taile9f484.ts.net:3000 | `127.0.0.1:3000/api/health` |
 | Infra | Prometheus | https://nixos.taile9f484.ts.net:9090 | `127.0.0.1:9090/-/ready` |
 | Infra | Loki (plain text status list; read logs in Grafana) | https://nixos.taile9f484.ts.net:3100/services | `127.0.0.1:3100/ready` |
+| Infra | What's running | https://nixos.taile9f484.ts.net:8098 | `127.0.0.1:8098` |
+| Infra | What's running on Minty | https://rileys-minty.taile9f484.ts.net:8098 | that address |
 | Infra | Uptime Kuma | https://nixos.taile9f484.ts.net:3001 | `127.0.0.1:3001` |
 | Infra | Portainer | https://nixos.taile9f484.ts.net:9443 | `127.0.0.1:9000` |
 | Infra | ntfy | https://nixos.taile9f484.ts.net:2586 | `127.0.0.1:2586/v1/health` |
