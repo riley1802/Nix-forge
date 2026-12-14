@@ -98,6 +98,10 @@
   my.services.homepage.enable = true; # Homepage: start page for every tailnet service, HTTPS on :3010 through Tailscale Serve
   my.services.searxng.enable = true; # SearXNG: private search for agents, HTTPS on :8888 through Tailscale Serve, JSON on
   my.services.openhands.enable = true; # OpenHands: coding agent, day (8100) and night (8101) copies, Podman, tailnet only
+  # Minty's start key: it may only start the night's run and ask if it is still going.
+  my.services.openhands.overnight.triggerKeys = [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHlKh/i3it6IladzjVXNdsCXhbM/i+KS9B1I5RGq/F5s overnight-start"
+  ];
   my.services.crawl4ai.enable = true; # Crawl4AI: web pages to Markdown for agents, Podman, HTTPS on :11235 through Tailscale Serve, token sign-in
 
   # Set once at install. Never change it.
