@@ -47,7 +47,7 @@
 - Modify: `modules/network/tailscale.nix` (routes), `modules/services/homepage.nix` (two cards), `hosts/nixos/default.nix`
 
 **Interfaces:**
-- Produces: options `my.services.openhands.{enable, day.port = 8100, day.projectsDir = "/home/rileyt/projects", night.port = 8101}`; units `podman-openhands-day.service`, `podman-openhands-night.service`; host system user `openhands` whose uid equals the image's; `/var/lib/openhands/{day,night}/env` holding `LOCAL_BACKEND_API_KEY` and `OH_SECRET_KEY`; night work folders in `/var/lib/openhands/night/work`.
+- Produces: options `my.services.openhands.{enable, day.port = 8100, day.projectsDir = "/home/rileyt/agent-projects", night.port = 8101}`; units `podman-openhands-day.service`, `podman-openhands-night.service`; host system user `openhands` whose uid equals the image's; `/var/lib/openhands/{day,night}/env` holding `LOCAL_BACKEND_API_KEY` and `OH_SECRET_KEY`; night work folders in `/var/lib/openhands/night/work`.
 
 - [ ] **Step 1: Get the image's uid.** Run `podman run --rm --entrypoint id <image>` (needs the podman group). Record `uid=` and use it for the host user. If the uid is taken on the host, stop and report.
 - [ ] **Step 2: Write the module** on the pattern of `modules/services/crawl4ai.nix` (digest pin, `preStart` makes the env file once, `requires = [ "podman.socket" ]`). Container port 8000. Env: `AGENT_CANVAS_DISABLE_TELEMETRY=1`, `OH_ENABLE_VSCODE=false`. Do not set `AGENT_CANVAS_ALLOW_LAN_SESSION_KEY`. Volumes: named volume `openhands-<instance>-data:/home/openhands/.openhands`; `/projects` is `projectsDir` (day) or the night work folder. Give `projectsDir` default ACLs so both `rileyt` and `openhands` can write. Night container: `systemd.services.<unit>.restartIfChanged = false`.

@@ -2,7 +2,9 @@
 # agent server in one container, the agent running inside it). His picks,
 # Dec 13 2026; design: docs/superpowers/specs/2026-12-09-openhands-design.md.
 #
-# - Day copy (8100): works in his projects folder.
+# - Day copy (8100): works in its own folder, ~/agent-projects, on its own
+#   clones. Not his projects folder: the agent can plant git hooks, and his own
+#   git would run them as him (his pick, Dec 13 2026).
 # - Night copy (8101): sees only the night's work folders. Nothing starts it
 #   yet; the night script is a later change.
 # - Both are published on 127.0.0.1 only, with Tailscale Serve for the tailnet
@@ -98,8 +100,8 @@ let
     environment = {
       AGENT_CANVAS_DISABLE_TELEMETRY = "1";
       OH_ENABLE_VSCODE = "false";
-      # Git inside the container runs as openhands, and the repos Riley puts in
-      # his projects folder belong to him. Without this git refuses them.
+      # Git inside the container runs as openhands, and the repos Riley clones
+      # into the agent's folder belong to him. Without this git refuses them.
       GIT_CONFIG_COUNT = "1";
       GIT_CONFIG_KEY_0 = "safe.directory";
       GIT_CONFIG_VALUE_0 = "*";
@@ -157,8 +159,11 @@ in
       port = portOption 8100;
       projectsDir = lib.mkOption {
         type = lib.types.str;
-        default = "/home/${user}/projects";
-        description = "The folder the day agent can read and write.";
+        default = "/home/${user}/agent-projects";
+        description = ''
+          The folder the day agent can read and write. Keep it apart from
+          folders where git or scripts are run on the host.
+        '';
       };
     };
     night.port = portOption 8101;
@@ -192,7 +197,7 @@ in
         "d ${stateDir}/day 0700 root root -"
         "d ${stateDir}/night 0755 root root -"
         "d ${nightWork} 0750 openhands openhands -"
-        # Both Riley and the day agent can write everything in the projects
+        # Both Riley and the day agent can write everything in the agent's
         # folder, whichever of them made it.
         "d ${cfg.day.projectsDir} - ${user} users -"
         "A+ ${cfg.day.projectsDir} - - - - u:openhands:rwX,u:${user}:rwX,d:u:openhands:rwX,d:u:${user}:rwX"

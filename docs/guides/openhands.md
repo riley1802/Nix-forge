@@ -14,7 +14,7 @@ OpenHands is your coding agent with a web page. You give it a task in a chat; it
 | Config | `modules/services/openhands/openhands.nix` |
 | Image | `ghcr.io/openhands/agent-canvas:1.54.0`, pinned by digest, about 6.6 GB |
 | Model | `qwen4-35b-a3b-ista-iq3xxs-q8t-256k` on Minty (PolyStrata, port 8090) |
-| Day agent's files | `/home/rileyt/projects` (it sees this as `/projects`) |
+| Day agent's files | `/home/rileyt/agent-projects`, its own clones (it sees this as `/projects`) |
 | Chats and settings | Podman volumes `openhands-day-data`, `openhands-night-data` |
 | Secrets | `/var/lib/openhands/day/env`, `/var/lib/openhands/night/env`, `/var/lib/openhands/polystrata.key` (not in git) |
 
@@ -55,13 +55,32 @@ Do these once, on the desktop, with Minty awake and PolyStrata running.
 
 ## Use it
 ### Open a project
-A new chat starts in a private scratch folder unless you pick one.
+The agent works only in its own folder, `/home/rileyt/agent-projects`. It cannot see your `/home/rileyt/projects`. A new chat starts in a private scratch folder unless you pick a project.
 
-1. Put the project in `/home/rileyt/projects`.
-2. On the page: **Open Workspace** → **Select a workspace** → **+ Add Workspace** → **/projects** → **Add all subdirectories** (first time, or after adding a project).
-3. Choose the project in the list and press **Confirm**.
+1. **Give it its own clone** (once per project).
+   Why: the agent needs a copy that is not the one you work in.
+   ```sh
+   git clone https://github.com/riley1802/Nix-forge.git /home/rileyt/agent-projects/Nix-forge
+   ```
+   ```sh
+   git clone https://github.com/riley1802/Cassini.git /home/rileyt/agent-projects/Cassini
+   ```
+   Check: `ls /home/rileyt/agent-projects` lists both.
+   Always clone from GitHub. A clone or hard-link copy made from your own folder shares files with it, and the agent could change them.
+2. **Add it to the page.**
+   **Open Workspace** → **Select a workspace** → **+ Add Workspace** → **/projects** → **Add all subdirectories**.
+   Check: the list shows the project names.
+3. **Pick one.**
+   Choose it in the list and press **Confirm**.
+   Check: the project's name shows under the message box.
 
-Check: the project's name shows under the message box.
+### Treat that folder as the agent's, not yours
+The agent can write anything in it, including a project's `.git` folder. Git or a script **you** run there would run its code as you, with your GitHub login.
+
+- Don't run git, scripts or builds in `agent-projects`. Cloning into a new folder, as above, is the one safe git command.
+- Don't open it in an editor or Claude Code (they run git on their own).
+- To see what it changed, ask it in the chat to show you the diff.
+- It can't pull or push yet (no GitHub token until a later change). For a fresh copy, clone into a new folder name.
 
 ### Approve or refuse
 Before each command or file change the page asks **Do you want to continue with this action?**
@@ -70,9 +89,8 @@ Before each command or file change the page asks **Do you want to continue with 
 - **Continue** (Ctrl+Enter) runs it. **Cancel** stops it.
 
 ### What the agent can and can't do
-- It can read and change anything in `/home/rileyt/projects`, and use the internet and your tailnet from inside its container.
-- It cannot become root, and only the projects folder is mounted from your home folder.
-- **That folder is not a sandbox against your own computer.** The agent can write a project's `.git/hooks` and `.git/config`, and scripts you run. The next time you (or Claude Code) run git or those scripts there, that code runs as you, outside the container, with your GitHub login. Don't approve a change under `.git/` that you did not ask for.
+- It can read and change anything in `/home/rileyt/agent-projects`, and use the internet and your tailnet from inside its container.
+- It cannot become root, and nothing else in your home folder is shared with it.
 - It can read this page's sign-in key from its own terminal. A command that used it could switch ask-first off. Don't approve a command that mentions `API_KEY`, `/api/settings` or `confirmation_mode` unless you asked for exactly that. A disguised command could do it without those words, so cancel anything you can't follow.
 - It has no GitHub token yet, so it cannot push or open PRs. That comes with a later change.
 
@@ -123,7 +141,7 @@ In `hosts/nixos/default.nix`:
 | Option | Default |
 |---|---|
 | `my.services.openhands.day.port` | `8100` |
-| `my.services.openhands.day.projectsDir` | `/home/rileyt/projects` |
+| `my.services.openhands.day.projectsDir` | `/home/rileyt/agent-projects` (keep it apart from folders where you run git) |
 | `my.services.openhands.night.port` | `8101` |
 
 The model name and Minty's address are at the top of `openhands.nix`.
@@ -159,4 +177,4 @@ That is normal on a new browser or device. Run step 4 again.
    ```
 
 ## Tested
-Not run on your desktop yet. On Dec 13, 2026 the same pinned image was run with Docker in a test machine, with a stand-in in place of Qwen4: the settings saved, the page stopped to ask before a command, an approved 200-second command finished, a full-context error was resumed, and the API refused calls without the key. Still unchecked: Podman, the route to Minty, fetching the key over ssh, the real Qwen4, and the tailnet addresses.
+Not run on your desktop yet. On Dec 13, 2026 the same pinned image was run with Docker in a test machine, with a stand-in in place of Qwen4: the settings saved, the page stopped to ask before a command, an approved 200-second command finished, a full-context error was resumed, the API refused calls without the key, and links planted in the agent's folder gave it nothing in `/home/rileyt/projects`. Still unchecked: Podman, the route to Minty, fetching the key over ssh, the real Qwen4, and the tailnet addresses.
