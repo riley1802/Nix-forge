@@ -64,6 +64,10 @@
           pkgs = nixpkgs.legacyPackages.x86_64-linux;
           postgresql = inputs.self.nixosConfigurations.nixos.config.services.postgresql.package;
         };
+        # The OpenHands night script's.
+        openhands-overnight = import ./checks/openhands-overnight.nix {
+          pkgs = nixpkgs.legacyPackages.x86_64-linux;
+        };
         # The backup module in a test VM: backs up, prunes, restores.
         backup = import ./checks/backup.nix {
           pkgs = nixpkgs.legacyPackages.x86_64-linux;

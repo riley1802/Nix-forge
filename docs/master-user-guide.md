@@ -82,7 +82,7 @@ A full Android testing kit on the desktop: one Android SDK, a test emulator (`ca
 - **Unit:** none (commands you run: `android-emu`, `android-agents-setup`)
 - **Restart:** `android-emu start`
 - **Health:** `android-emu status`
-- **Night tests:** the overnight agent on Minty uses these tools with its phone-tools key (`~/.ssh/overnight-phone`), which can only start the phone tools: `phone-tools devices`, `phone-tools emu start|stop`
+- **From Minty:** daytime agents there use these tools with its phone-tools key (`~/.ssh/overnight-phone`), which can only start the phone tools: `phone-tools devices`, `phone-tools emu start|stop`
 - **Key file:** none (the phone-tools key's public half is in `hosts/nixos/default.nix`)
 - **Full guide:** [guides/android-testing.md](guides/android-testing.md)
 
@@ -458,14 +458,15 @@ The desktop has two NVIDIA cards (6 GB each) plus Intel's built-in graphics.
 - **Full guide:** [guides/nvidia-and-gpus.md](guides/nvidia-and-gpus.md)
 
 ### OpenHands
-OpenHands is your coding agent with a web page, running Qwen4 on Minty. The day copy asks only before actions it rates high-risk. A night copy also runs, but nothing drives it yet.
+OpenHands is your coding agent with a web page, running Qwen4 on Minty. The day copy asks only before actions it rates high-risk. The night copy is for the [overnight agent](guides/overnight-agent.md). Neither can push to GitHub: the day agent asks a helper to open pull requests.
 
 - **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:8100 (day) and :8101 (night), tailnet only
 - **Files:** `/home/rileyt/agent-projects`, the day agent's own clones. Don't run git or scripts in there yourself
 - **Unit:** `podman-openhands-day.service`, `podman-openhands-night.service`
 - **Restart:** `pkexec systemctl restart podman-openhands-day.service`
 - **Health:** `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8100/canvas/`
-- **Key file:** `/var/lib/openhands/day/env` (root only, not in git): the page's sign-in key. First-time setup: `pkexec openhands-keys`
+- **Key file:** `/var/lib/openhands/day/env` (root only, not in git): the page's sign-in key. First-time setup: `pkexec openhands-keys` (model key and two GitHub tokens)
+- **Pull requests from the day agent:** ask it in the chat; if none appears, `journalctl -u openhands-pr-helper.service -n 20 --no-pager`
 - **Full guide:** [guides/openhands.md](guides/openhands.md)
 
 ### OpenLogi
@@ -742,16 +743,16 @@ opencode is a terminal and web coding agent, hooked to your own models on PolySt
 - **Full guide:** [guides/opencode.md](guides/opencode.md)
 
 ### Overnight agent
-The overnight agent works through your `overnight` GitHub issues, then Cassini's build plan, while you sleep: Qwen4 codes and opens a PR, Qwen3.6 posts a short report on it, and you merge or reply with changes. Problems it finds become `overnight-found` issues that wait for your OK.
+The overnight agent works through your `overnight` GitHub issues, then Cassini's build plan, while you sleep: Minty wakes and signals the desktop, Qwen4 codes in the night copy of OpenHands, a script opens the PR, Qwen3.6 posts a short report, and you merge or reply with changes. Problems it finds become `overnight-found` issues that wait for your OK.
 
-- **Where:** Minty; wakes at 2:00, starts after 30 idle minutes, stops starting work at 8:00, 2 h per task. Settings `~/.config/overnight-agent/agent.env`
-- **Unit:** `overnight-agent-wake.timer` and `.service` (system), `overnight-agent.service` (user: use `systemctl --user`)
-- **Use:** add an issue labeled `overnight` (Nix-forge or Cassini); approve one of its finds by adding `overnight` to an `overnight-found` issue, or close it to say no; comment on its PR to ask for changes; run now with `OVERNIGHT_SKIP_IDLE=1 ~/.local/lib/overnight-agent/overnight-agent.sh`
-- **Stop:** `systemctl --user stop overnight-agent`; timer off: `pkexec systemctl disable --now overnight-agent-wake.timer`
-- **Health:** `~/.local/lib/overnight-agent/overnight-agent.sh --check`; logs `~/overnight/logs/<date>/run.log`
-- **Approvals:** YOLO mode (since Dec 9): no check before commands; deny rules in its own Qwen Code settings refuse sudo/pkexec, ssh, pushes to main or staging, merges and `gh api`. Your daytime Qwen Code stays in auto mode
-- **Alerts:** ntfy topic `overnight`, only when a task fails (a run that hangs after answering is stopped 3 min after its result and isn't a failure)
-- **Phone tests:** the desktop's emulator (and the Fold, only when plugged in) through `phone-tools`; it stops the emulator when the night ends
+- **Where:** NixOS desktop (the work), Minty (2:00 wake, start signal, the model). Starts after 30 idle minutes on Minty, stops at 8:00, 2 h per task
+- **Unit:** desktop `openhands-overnight.service` and `.path`; Minty `overnight-agent-wake.timer` and `.service` (system), `overnight-agent.service` (user: use `systemctl --user`)
+- **Use:** add an issue labeled `overnight` (Nix-forge or Cassini); approve one of its finds by adding `overnight`, or close it to say no; comment on its PR to ask for changes; run now with `pkexec systemctl start --no-block openhands-overnight.service` on the desktop
+- **Watch:** https://nixos.taile9f484.ts.net:8101, or `journalctl -u openhands-overnight.service -f`
+- **Stop:** `pkexec systemctl stop openhands-overnight.service`, then `pkexec systemctl restart podman-openhands-night.service`; timer off (on Minty): `pkexec systemctl disable --now overnight-agent-wake.timer`
+- **Health:** `pkexec systemctl start openhands-overnight-check.service`; logs `/var/lib/openhands/overnight/logs/<date>/run.log`
+- **Alerts:** ntfy topic `overnight`, only when something fails
+- **Screen tests:** not connected yet
 - **Full guide:** [guides/overnight-agent.md](guides/overnight-agent.md)
 
 ### PolyStrata

@@ -2,7 +2,7 @@
 
 Skills that teach Riley's local agents who he is and how he wants to work, so they can stand in when his Claude usage runs out. Written Dec 5 2026 from `soul.md`, `nix-agent.md`, his saved preferences and his December rules. Health and other sensitive details are left out on purpose.
 
-On Minty, Qwen Code (`~/.qwen/skills`), opencode (`~/.config/opencode/skills`) and the overnight agent load them through links into the Nix-forge clone; `bash minty/agent-skills/link-skills.sh` makes the links. Guide: `docs/guides/agent-skills.md`.
+On Minty, Qwen Code (`~/.qwen/skills`) and opencode (`~/.config/opencode/skills`) load them through links into the Nix-forge clone; `bash minty/agent-skills/link-skills.sh` makes the links. Guide: `docs/guides/agent-skills.md`.
 
 Since Dec 8 2026 the setup skills below each cover one area of Riley's machines and services, about 1,000 tokens each, so a model loads only the area a task needs. `my-setup` is the index.
 
@@ -12,7 +12,7 @@ Since Dec 8 2026 the setup skills below each cover one area of Riley's machines 
 | `nod-memory-import.md` | The same core facts in Nod's Settings > Memory > Import format | always (Nod's memory index) | ~800 |
 | `skills/working-with-riley/SKILL.md` | `soul.md` plus his December 2026 rules | on demand | ~6,650 |
 | `skills/task-workflow/SKILL.md` | From his ask to a verified result: talk first, one topic at a time, verify, report, overnight runs, notes | on demand | ~1,070 |
-| `skills/overnight-agent/SKILL.md` | How the overnight agent on Minty works and how it files what it finds (waits for his OK) | every night prompt; on demand by day | ~1,200 |
+| `skills/overnight-agent/SKILL.md` | How the overnight agent works and how it files what it finds (waits for his OK) | every night prompt; on demand by day | ~1,200 |
 | `skills/pr-merge-flow/SKILL.md` | Branches, PRs, merging only on his "merge", deploy check, rollback | on demand | ~720 |
 | `../pi/skills/nixos-managing/SKILL.md` | The existing NixOS skill (kept where it is, not copied); `nixctl`, on the desktop only | on demand | ~1,550 |
 | `skills/my-setup/SKILL.md` | Index: every skill and what it covers | on demand | ~670 |
