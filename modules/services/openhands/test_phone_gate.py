@@ -85,6 +85,37 @@ class Gate(unittest.TestCase):
         self.assertEqual(answers[1]["result"], "ran")
         self.assertNotIn("uninstall", self.seen.read_text())
 
+    def test_a_command_with_a_control_character_is_refused(self):
+        # The gate reads only the first line, so it would take these as "mobile".
+        for command in ("mobile\nx", "maestro\nx", "mobile\r", "devices\n;x", "mobile\x0bx"):
+            done, _ = self.gate(command, json.dumps(call(1, "mobile_uninstall_app")))
+            self.assertNotEqual(done.returncode, 0, repr(command))
+            self.assertFalse(self.seen.exists(), repr(command))
+
+    def test_maestro_is_not_for_the_night_copy(self):
+        # Its flows can read any file of the desktop user's.
+        for command in ("maestro", "  maestro  "):
+            done, _ = self.gate(command)
+            self.assertNotEqual(done.returncode, 0)
+            self.assertIn("maestro", done.stderr)
+            self.assertFalse(self.seen.exists())
+
+    def test_the_gate_gets_the_command_as_it_was_checked(self):
+        self.gate("  logcat   192.168.1.5:5555  crash ")
+        self.assertEqual(self.seen.read_text(), "cmd logcat 192.168.1.5:5555 crash\n")
+
+    def test_only_listed_tools_get_through(self):
+        steps = {"steps": [{"name": "mobile_uninstall_app", "arguments": {"packageName": "a.b"}}]}
+        batch = call(1, "mobile_batch_commands")
+        batch["params"]["arguments"] = steps
+        refused = [batch, call(2, "get_more_tools"), call(3, "mobile_a_tool_added_later"), call(4, ["x"])]
+        done, answers = self.gate("mobile", *map(json.dumps, refused), json.dumps(call(9, "mobile_list_apps")))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        for number in (1, 2, 3, 4):
+            self.assertIn("not allowed", answers[number]["error"]["message"])
+        self.assertEqual(answers[9]["result"], "ran")
+        self.assertNotIn("uninstall", self.seen.read_text())
+
     def test_other_commands_go_straight_to_the_gate(self):
         done, _ = self.gate("devices")
         self.assertEqual((done.returncode, done.stdout), (3, "plain\n"))

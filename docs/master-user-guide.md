@@ -752,7 +752,7 @@ The overnight agent works through your `overnight` GitHub issues, then Cassini's
 - **Stop:** `pkexec systemctl stop openhands-overnight.service`, then `pkexec systemctl restart podman-openhands-night.service`; timer off (on Minty): `pkexec systemctl disable --now overnight-agent-wake.timer`
 - **Health:** `pkexec systemctl start openhands-overnight-check.service`; logs `/var/lib/openhands/overnight/logs/<date>/run.log`
 - **Alerts:** ntfy topic `overnight`, only when something fails
-- **Screen tests:** Cassini work tests on the desktop's emulator (the Fold only while plugged in), with a key that can only run the phone tools. Uninstall and wipe tools are refused
+- **Screen tests:** Cassini work tests on the desktop's emulator (the Fold only while plugged in), with a key that can only run the phone tools. Uninstall and wipe tools are refused, and Maestro is left out. A plugged-in Fold is fully usable by the night copy (install, open apps, tap), so unplug it at night unless you want that
 - **Blocked changes:** a change to protected files is posted as an issue "Needs your ok: ..."; nothing is applied
 - **Full guide:** [guides/overnight-agent.md](guides/overnight-agent.md)
 

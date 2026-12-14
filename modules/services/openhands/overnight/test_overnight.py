@@ -462,6 +462,20 @@ class Night(Stage):
         self.assertEqual(len(fence), 2, held["body"])
         self.assertGreater(len(fence[0].rstrip("diff")), 8)
 
+    def test_a_very_long_title_is_cut_to_what_github_takes(self):
+        # GitHub refuses a title over 256 characters, and the change would be lost.
+        self.add_issue(1)
+        self.add_issue(2)
+        self.stand.behaviours = [
+            does_the_task(path="flake.nix", title="x" * 400),
+            does_the_task(title="y" * 400),
+        ]
+        self.night()
+        [held] = [i for i in self.repo()["issues"] if i["title"].startswith("Needs your ok")]
+        [pull] = self.repo()["pulls"]
+        for title in (held["title"], pull["title"]):
+            self.assertLessEqual(len(title), 256, title)
+
     def test_a_short_model_outage_does_not_end_the_night(self):
         self.add_issue(1)
         self.add_issue(2)
@@ -500,11 +514,11 @@ class Night(Stage):
             app["mcp_config"],
             {
                 "mobile": {"command": "ssh", "args": ["phone-host", "mobile"]},
-                "maestro": {"command": "ssh", "args": ["phone-host", "maestro"]},
             },
         )
         hidden = re.compile(app["filter_tools_regex"])
-        self.assertIsNone(hidden.match("mobile_uninstall_app"))
+        for gone in ("mobile_uninstall_app", "mobile_batch_commands", "get_more_tools"):
+            self.assertIsNone(hidden.match(gone), gone)
         for kept in ("terminal", "file_editor", "mobile_list_apps", "run"):
             self.assertTrue(hidden.match(kept), kept)
 

@@ -163,6 +163,8 @@ $box" '{title: $t, body: $b}' | gh api -X POST "repos/$repo/issues" --input - | 
 publish() { # repo, branch, prefix, base, title, body
   local repo="$1" branch="$2" prefix="$3" base="$4" title body paths rc number url
   title="$(redact "$5")"
+  # GitHub refuses a title over 256 characters, "Needs your ok: " included.
+  title="${title:0:200}"
   body="$(redact "$6")"
   if [[ "$branch" != "$prefix"/* ]] || ! cgit check-ref-format "refs/heads/$branch"; then
     echo "the branch $branch is not a $prefix/ branch"

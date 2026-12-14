@@ -1,25 +1,32 @@
 """What the night copy's phone key runs on the desktop, in front of
 android-remote-gate (the first argument).
 
-Every command but `mobile` goes straight to the gate. For `mobile` (the
-mobile-mcp server) requests are read here first, and the ones that would wipe or
-reach beyond the test devices are refused. The agent holds the key, so a filter
-inside its container could be stepped around; this one cannot.
+`maestro` is refused: its flows can read any file of the desktop user's. For
+`mobile` (the mobile-mcp server) requests are read here first and only the tools
+listed below are passed on. Every other command goes to the gate as checked. The
+agent holds the key, so a filter inside its container could be stepped around;
+this one cannot.
 """
 
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
 
-BLOCKED = {
-    "mobile_uninstall_app",
-    "mobile_clear_app_data",
-    "mobile_login_to_cloud_provider",
-    "mobile_allocate_remote_device",
-    "mobile_list_remote_devices",
-    "mobile_release_remote_device",
+# Listed rather than the refused ones: mobile-mcp 1.0.21 has a tool that runs
+# other tools by name (mobile_batch_commands), and a newer version may add more.
+ALLOWED = {
+    "mobile_" + name
+    for name in (
+        "list_available_devices list_apps get_foreground_app launch_app terminate_app install_app "
+        "get_screen_size click_on_screen_at_coordinates double_tap_on_screen drag_on_screen "
+        "long_press_on_screen_at_coordinates list_elements_on_screen press_button open_url "
+        "swipe_on_screen type_keys save_screenshot take_screenshot set_orientation fold_device "
+        "set_location clipboard get_device_logs get_orientation start_screen_recording "
+        "stop_screen_recording list_crashes get_crash"
+    ).split()
 }
 
 
@@ -28,12 +35,21 @@ def blocked(message):
         return False
     params = message.get("params")
     name = params.get("name") if isinstance(params, dict) else None
-    return not isinstance(name, str) or name in BLOCKED
+    return not isinstance(name, str) or name not in ALLOWED
 
 
 def main():
     gate = sys.argv[1]
-    if os.environ.get("SSH_ORIGINAL_COMMAND", "").split() != ["mobile"]:
+    command = os.environ.get("SSH_ORIGINAL_COMMAND", "")
+    # The gate reads only the first line, so anything odd could pass here as one
+    # command and run there as another.
+    if not re.fullmatch(r"[A-Za-z0-9._: -]*", command):
+        sys.exit("the overnight phone key takes only letters, digits, spaces and . _ : -")
+    words = command.split()
+    if words[:1] == ["maestro"]:
+        sys.exit("maestro is not available to the overnight phone key")
+    os.environ["SSH_ORIGINAL_COMMAND"] = " ".join(words)
+    if words != ["mobile"]:
         os.execv(gate, [gate])
 
     server = subprocess.Popen([gate], stdin=subprocess.PIPE, stdout=subprocess.PIPE)

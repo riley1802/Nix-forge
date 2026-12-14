@@ -22,7 +22,8 @@
 # - openhands-day-recover resumes a chat that filled the model's context.
 # - The night copy runs its own build of the image (night-image: ssh added), so
 #   it can use the phone tools on this desktop for Cassini. Its key runs
-#   phone-gate.py and nothing else, from a container only.
+#   phone-gate.py and nothing else, from a container only. No Maestro there:
+#   its flows can read any file of rileyt's.
 # - After changing the image line, run test-image.sh: the build refuses an
 #   image the pull request instructions were not checked against.
 # - Each copy makes its sign-in key and settings key once, in
@@ -60,7 +61,11 @@ let
   # ---------- the night copy's phone tools ----------
   phone = cfg.night.phoneTools;
   # Base image without its tag: a build takes a tag or a digest, not both.
-  baseImage = builtins.replaceStrings [ ":1.54.0@" ] [ "@" ] image;
+  baseImage =
+    let
+      parts = builtins.match "([^:@]+):[^@]+(@.*)" image;
+    in
+    lib.concatStrings parts;
   containerfile = pkgs.writeText "Containerfile" ''
     FROM ${baseImage}
     USER 0
@@ -307,6 +312,10 @@ in
       {
         assertion = lib.trim (builtins.readFile ./tested-image) == image;
         message = "services/openhands: the image changed since it was checked; run bash modules/services/openhands/test-image.sh";
+      }
+      {
+        assertion = builtins.match "[^:@]+@sha256:[0-9a-f]{64}" baseImage != null;
+        message = "services/openhands: the night image's base still has a tag or has no digest: ${baseImage}";
       }
       {
         assertion = !phone || (config.my.dev.android-testing.enable && config.services.openssh.enable);

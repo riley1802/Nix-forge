@@ -27,6 +27,8 @@ PHONE_BLOCKED = (
     "mobile_allocate_remote_device",
     "mobile_list_remote_devices",
     "mobile_release_remote_device",
+    "mobile_batch_commands",
+    "get_more_tools",
 )
 # Polls in a row the server may fail to answer.
 LOST = 6
@@ -50,10 +52,8 @@ def llm_settings(model, base_url, api_key, usage_id):
 
 
 def add_phone_tools(body, host):
-    """mobile-mcp and Maestro, run on the desktop and spoken to over ssh."""
-    body["agent"]["mcp_config"] = {
-        name: {"command": "ssh", "args": [host, name]} for name in ("mobile", "maestro")
-    }
+    """mobile-mcp, run on the desktop and spoken to over ssh."""
+    body["agent"]["mcp_config"] = {"mobile": {"command": "ssh", "args": [host, "mobile"]}}
     body["agent"]["filter_tools_regex"] = f"^(?!(?:{'|'.join(PHONE_BLOCKED)})$).*"
 
 

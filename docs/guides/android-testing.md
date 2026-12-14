@@ -27,7 +27,7 @@ Sources: `modules/dev/android-testing.nix`, `modules/dev/android-testing-guide.m
 - `rileyt` is added to the `kvm` group for the emulator.
 - USB: NixOS 26.05 removed `programs.adb`; systemd's uaccess rules give the logged-in user the phone. No wireless debugging.
 - Turning the module on accepts Google's Android SDK licence (`nixpkgs.config.android_sdk.accept_license = true`).
-- `android-remote-gate` and `my.dev.android-testing.remoteAgentKeys`: SSH keys listed there may use the phone tools and nothing else. Each is written into `rileyt`'s authorized keys as `command="…/android-remote-gate",restrict ssh-ed25519 …`, so sshd runs the gate whatever the key asks for, with no shell, no terminal and no forwarding. The one key today is the overnight agent's (`overnight-phone`, Dec 8 2026).
+- `android-remote-gate` and `my.dev.android-testing.remoteAgentKeys`: SSH keys listed there may use the phone tools and nothing else. Each is written into `rileyt`'s authorized keys as `command="…/android-remote-gate",restrict ssh-ed25519 …`, so sshd runs the gate whatever the key asks for, with no shell, no terminal and no forwarding. It is not a sandbox, though: a Maestro flow can read any file of `rileyt`'s, so treat these keys as able to read your files. The one key today is the overnight agent's (`overnight-phone`, Dec 8 2026).
 
 ## Hook it up
 
@@ -101,7 +101,7 @@ Rules for the agents on the real Fold (never uninstall, clear data, send, pay or
 
 ## Night tests from Minty
 
-**Dec 13, 2026:** the night's work moved to OpenHands on this desktop. Its container reaches these tools through the same gate with its own key, made by `openhands-phone-key.service`, with uninstall and wipe refused by the gate: see [Screen tests](overnight-agent.md#screen-tests). What follows still works for daytime sessions on Minty; the Qwen Code night settings in it are no longer used.
+**Dec 13, 2026:** the night's work moved to OpenHands on this desktop. Its container reaches these tools through the same gate with its own key, made by `openhands-phone-key.service`, where only a fixed list of mobile-mcp tools gets through (no uninstall, no wipe) and Maestro is refused: see [Screen tests](overnight-agent.md#screen-tests). What follows still works for daytime sessions on Minty; the Qwen Code night settings in it are no longer used.
 
 The [overnight agent](overnight-agent.md) on Minty tested Android apps on this desktop's emulator, and on the Fold only when it happens to be plugged in. Your picks, Dec 8 2026: the emulator runs on the desktop; the Fold too, but only when it's connected (the agent never asks you to plug it in); the agent signs in with its own phone-tools key, not Minty's full login.
 

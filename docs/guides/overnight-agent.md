@@ -105,9 +105,11 @@ journalctl -u overnight-agent-wake.service -b --no-pager
 | What the agent is told | `modules/services/openhands/overnight/prompts/` and `agent-skills/skills/overnight-agent/SKILL.md` | |
 
 ## Screen tests
-The night copy signs in to this desktop with its own key and can only run the phone tools: the emulator, mobile-mcp, Maestro, copying in an APK and reading logs. No shell. Nothing to set up: the desktop makes the key (`openhands-phone-key.service`).
+The night copy signs in to this desktop with its own key and can only run the phone tools: the emulator, mobile-mcp, copying in an APK and reading logs. No shell, and no Maestro (below). Nothing to set up: the desktop makes the key (`openhands-phone-key.service`).
 
-- Uninstalling an app, wiping app data and mobile-mcp's cloud devices are refused on the desktop itself. A Maestro flow can still clear an app's data, so unplug the Fold at night if that matters.
+- **While the Fold is plugged in, the night copy has the use of your phone:** it can install any APK on it, open any app, see the screen, read the clipboard, and tap and type anywhere. Unplug it at night unless you want that.
+- On the desktop, only a fixed list of mobile-mcp tools gets through. Uninstalling an app, wiping app data, running several tools in one call and the cloud devices are not on it.
+- Maestro is left out: a Maestro test flow can read any file of your desktop user. (The laptop agent's phone key still allows it.)
 - The key works only from containers on this desktop. Other containers can reach the SSH port too, but have no key.
 - The night copy runs its own build of the image with `ssh` added (`openhands-night-image.service`). The first build after an OpenHands change needs internet.
 - If the desktop's tools cannot be reached, the task carries on and says nothing was tested on screen.
@@ -146,4 +148,4 @@ git -C ~/Nix-forge checkout 75eef9f && bash ~/Nix-forge/minty/overnight-agent/in
 Check: it ends with `RESULT: installed`.
 
 ## Tested
-In the cloud only, Dec 13, 2026, **not yet on your machines**: the night script against stand-ins for GitHub and OpenHands (feedback, issues, Cassini, hunt, fix rounds, refusals), and the start signal, the gate and the key command against stand-ins. Screen tests: the night image and key worked against a real SSH server, and the real agent server listed and called tools over it, with stand-ins for mobile-mcp and Maestro. Not tried at all: a real night with Qwen4, ssh from Minty to the desktop, the real GitHub tokens, the image build and SSH under Podman, and the emulator or Fold from the night copy.
+In the cloud only, Dec 13, 2026, **not yet on your machines**: the night script against stand-ins for GitHub and OpenHands (feedback, issues, Cassini, hunt, fix rounds, refusals), and the start signal, the gate and the key command against stand-ins. Screen tests: the night image and key worked against a real SSH server, and the real agent server listed and called tools over it, with stand-ins for the phone servers. The filter was checked against mobile-mcp 1.0.21's real tool list. Not tried at all: a real night with Qwen4, ssh from Minty to the desktop, the real GitHub tokens, the image build and SSH under Podman, and the emulator or Fold from the night copy.
