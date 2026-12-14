@@ -172,7 +172,9 @@ let
       "${instance.projects}:/projects"
     ]
     # Loaded into every day chat: how to ask for a pull request.
-    ++ lib.optional (name == "day") "${./day-pull-requests.md}:/home/openhands/.agents/skills/pull-requests.md:ro";
+    ++ lib.optional (
+      name == "day"
+    ) "${./day-pull-requests.md}:/home/openhands/.agents/skills/pull-requests.md:ro";
     extraOptions = [
       "--security-opt=no-new-privileges"
       "--add-host=${modelHost}:${modelHostIp}"
@@ -260,17 +262,22 @@ in
       }
     ];
 
-    # The same numbers as the user inside the image, so file ownership lines up.
-    users.users.${user}.openssh.authorizedKeys.keys = map (
-      key: ''command="${gate}/bin/overnight-gate",restrict ${key}''
-    ) cfg.overnight.triggerKeys;
+    users = {
+      users = {
+        # Minty's start key: overnight-gate and nothing else.
+        ${user}.openssh.authorizedKeys.keys = map (
+          key: ''command="${gate}/bin/overnight-gate",restrict ${key}''
+        ) cfg.overnight.triggerKeys;
 
-    users.users.openhands = {
-      isSystemUser = true;
-      inherit uid;
-      group = "openhands";
+        # The same numbers as the user inside the image, so file ownership lines up.
+        openhands = {
+          isSystemUser = true;
+          inherit uid;
+          group = "openhands";
+        };
+      };
+      groups.openhands.gid = uid;
     };
-    users.groups.openhands.gid = uid;
 
     environment.systemPackages = [ openhandsKeys ];
 
