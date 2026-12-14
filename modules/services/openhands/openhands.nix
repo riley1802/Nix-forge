@@ -1,0 +1,257 @@
+# OpenHands: Riley's coding agent, in two copies of Agent Canvas (web page and
+# agent server in one container, the agent running inside it). His picks,
+# Dec 13 2026; design: docs/superpowers/specs/2026-12-09-openhands-design.md.
+#
+# - Day copy (8100): works in its own folder, ~/agent-projects, on its own
+#   clones. Not his projects folder: the agent can plant git hooks, and his own
+#   git would run them as him (his pick, Dec 13 2026).
+# - Night copy (8101): sees only the night's work folders. Nothing starts it
+#   yet; the night script is a later change.
+# - Both are published on 127.0.0.1 only, with Tailscale Serve for the tailnet
+#   (modules/network/tailscale.nix). No container socket, not privileged.
+# - The image's user is uid 10001 and may use sudo inside the container. Podman
+#   here is rootful, so that would be root: no-new-privileges switches it off.
+# - The day copy runs Qwen4 on Minty and asks before every action.
+#   `pkexec openhands-keys` fetches PolyStrata's key from Minty once;
+#   openhands-day-configure then saves the model and ask-first settings.
+# - openhands-day-recover resumes a chat that filled the model's context.
+# - Each copy makes its sign-in key and settings key once, in
+#   /var/lib/openhands/{day,night}/env (root only, not in git). A deploy does
+#   not restart the night copy, so a running night is not cut off.
+#
+# https://github.com/OpenHands/agent-canvas
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  cfg = config.my.services.openhands;
+  image = "ghcr.io/openhands/agent-canvas:1.54.0@sha256:c7ef232b8084c18e211969e050ea32c5345312c65291731330b2845bda7054c4";
+  stateDir = "/var/lib/openhands";
+  nightWork = "${stateDir}/night/work";
+  uid = 10001;
+  user = config.my.user;
+
+  # Qwen4 on Minty's PolyStrata server. A container cannot look up tailnet
+  # names (this computer's resolver is on loopback), so the name is given.
+  model = "openai/qwen4-35b-a3b-ista-iq3xxs-q8t-256k";
+  modelHost = "rileys-minty.taile9f484.ts.net";
+  modelHostIp = "100.117.150.108";
+  modelUrl = "https://${modelHost}:8090/v1";
+  modelKey = "${stateDir}/polystrata.key";
+  dayUrl = "http://127.0.0.1:${toString cfg.day.port}";
+
+  python = "${pkgs.python3}/bin/python3";
+  # Building the system runs the stand-in check for the resume script.
+  recover = pkgs.runCommand "openhands-recover.py" { } ''
+    cp ${./recover.py} recover.py
+    cp ${./test_recover.py} test_recover.py
+    ${python} -B test_recover.py
+    cp recover.py $out
+  '';
+
+  openhandsKeys = pkgs.writeShellApplication {
+    name = "openhands-keys";
+    runtimeInputs = with pkgs; [
+      coreutils
+      systemd
+    ];
+    text = ''
+      # Copies PolyStrata's key from Minty for OpenHands, without showing it,
+      # then saves the day copy's settings. Run: pkexec openhands-keys
+      if [ "$(id -u)" != 0 ]; then
+        echo "Run it as: pkexec openhands-keys" >&2
+        exit 1
+      fi
+      umask 077
+      tmp=$(mktemp ${modelKey}.XXXXXX)
+      trap 'rm -f "$tmp"' EXIT
+      if ! ${pkgs.util-linux}/bin/runuser -u ${user} -- ${pkgs.openssh}/bin/ssh -o BatchMode=yes -o ConnectTimeout=8 laptop cat .config/polystrata/api-key > "$tmp" || [ ! -s "$tmp" ]; then
+        echo "Could not copy the key from Minty. Is Minty awake? Nothing changed." >&2
+        exit 1
+      fi
+      chown openhands:openhands "$tmp"
+      mv "$tmp" ${modelKey}
+      echo "Key saved. Setting up the day copy..."
+      systemctl restart openhands-day-configure.service
+      echo "Done: ${dayUrl}/canvas/"
+    '';
+  };
+
+  instances = {
+    day = {
+      inherit (cfg.day) port;
+      projects = cfg.day.projectsDir;
+    };
+    night = {
+      inherit (cfg.night) port;
+      projects = nightWork;
+    };
+  };
+
+  envFile = name: "${stateDir}/${name}/env";
+
+  container = name: instance: {
+    inherit image;
+    ports = [ "127.0.0.1:${toString instance.port}:8000" ];
+    environmentFiles = [ (envFile name) ];
+    environment = {
+      AGENT_CANVAS_DISABLE_TELEMETRY = "1";
+      OH_ENABLE_VSCODE = "false";
+      # Git inside the container runs as openhands, and the repos Riley clones
+      # into the agent's folder belong to him. Without this git refuses them.
+      GIT_CONFIG_COUNT = "1";
+      GIT_CONFIG_KEY_0 = "safe.directory";
+      GIT_CONFIG_VALUE_0 = "*";
+    };
+    volumes = [
+      "openhands-${name}-data:/home/openhands/.openhands"
+      "${instance.projects}:/projects"
+    ];
+    extraOptions = [
+      "--security-opt=no-new-privileges"
+      "--add-host=${modelHost}:${modelHostIp}"
+    ];
+  };
+
+  # The oci-containers unit: "<backend>-<name>".
+  unit = name: {
+    # Makes the sign-in key and the settings key once, before Podman reads the
+    # env file. The sign-in key goes in under both names: Agent Canvas 1.54.0
+    # only hands it to the agent server (OH_SESSION_API_KEYS_0) when it made
+    # the key itself, so with LOCAL_BACKEND_API_KEY alone the API takes
+    # requests with no key at all.
+    preStart = lib.mkBefore ''
+      if [ ! -s ${envFile name} ]; then
+        (
+          umask 077
+          key="$(${pkgs.openssl}/bin/openssl rand -hex 32)"
+          printf 'LOCAL_BACKEND_API_KEY=%s\nOH_SESSION_API_KEYS_0=%s\nOH_SECRET_KEY=%s\n' \
+            "$key" "$key" \
+            "$(${pkgs.openssl}/bin/openssl rand -hex 32)" > ${envFile name}.new
+          mv ${envFile name}.new ${envFile name}
+        )
+      fi
+    '';
+    requires = [ "podman.socket" ];
+    after = [
+      "podman.socket"
+      "network-online.target"
+    ];
+    # The first start pulls about 6.6 GB.
+    wants = [ "network-online.target" ];
+  };
+
+  portOption =
+    default:
+    lib.mkOption {
+      type = lib.types.port;
+      inherit default;
+      description = "Port on 127.0.0.1. Tailscale Serve uses the same port on the tailnet.";
+    };
+in
+{
+  options.my.services.openhands = {
+    enable = lib.mkEnableOption "OpenHands, the day and night coding agent";
+    day = {
+      port = portOption 8100;
+      projectsDir = lib.mkOption {
+        type = lib.types.str;
+        default = "/home/${user}/agent-projects";
+        description = ''
+          The folder the day agent can read and write. Keep it apart from
+          folders where git or scripts are run on the host.
+        '';
+      };
+    };
+    night.port = portOption 8101;
+  };
+
+  config = lib.mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = config.my.services.podman.enable;
+        message = "services/openhands runs in Podman; enable services/podman too";
+      }
+    ];
+
+    # The same numbers as the user inside the image, so file ownership lines up.
+    users.users.openhands = {
+      isSystemUser = true;
+      inherit uid;
+      group = "openhands";
+    };
+    users.groups.openhands.gid = uid;
+
+    environment.systemPackages = [ openhandsKeys ];
+
+    virtualisation.oci-containers.containers = lib.mapAttrs' (
+      name: instance: lib.nameValuePair "openhands-${name}" (container name instance)
+    ) instances;
+
+    systemd = {
+      tmpfiles.rules = [
+        "d ${stateDir} 0755 root root -"
+        "d ${stateDir}/day 0700 root root -"
+        "d ${stateDir}/night 0755 root root -"
+        "d ${nightWork} 0750 openhands openhands -"
+        # Both Riley and the day agent can write everything in the agent's
+        # folder, whichever of them made it.
+        "d ${cfg.day.projectsDir} - ${user} users -"
+        "A+ ${cfg.day.projectsDir} - - - - u:openhands:rwX,u:${user}:rwX,d:u:openhands:rwX,d:u:${user}:rwX"
+      ];
+      services = {
+        podman-openhands-day = unit "day";
+        podman-openhands-night = unit "night" // {
+          restartIfChanged = false;
+        };
+
+        # Skipped until openhands-keys has fetched the model's key.
+        openhands-day-configure = {
+          description = "OpenHands day copy: model and ask-first settings";
+          wantedBy = [ "podman-openhands-day.service" ];
+          partOf = [ "podman-openhands-day.service" ];
+          after = [ "podman-openhands-day.service" ];
+          unitConfig.ConditionPathExists = modelKey;
+          environment = {
+            OPENHANDS_URL = dayUrl;
+            MODEL = model;
+            MODEL_BASE_URL = modelUrl;
+            MODEL_KEY_FILE = modelKey;
+          };
+          serviceConfig = {
+            Type = "oneshot";
+            # Stays active, so a deploy that changes these settings runs it again.
+            RemainAfterExit = true;
+            User = "openhands";
+            EnvironmentFile = envFile "day";
+            ExecStart = "${python} ${./configure.py}";
+          };
+        };
+
+        openhands-day-recover = {
+          description = "OpenHands day copy: resume a chat that filled the context";
+          environment.OPENHANDS_URL = dayUrl;
+          serviceConfig = {
+            Type = "oneshot";
+            User = "openhands";
+            EnvironmentFile = envFile "day";
+            StateDirectory = "openhands-recover";
+            # Once a minute: keep "Starting..." lines out of the journal.
+            LogLevelMax = "notice";
+            ExecStart = "${python} ${recover}";
+          };
+        };
+      };
+      timers.openhands-day-recover = {
+        wantedBy = [ "timers.target" ];
+        timerConfig = {
+          OnActiveSec = "2min";
+          OnUnitActiveSec = "1min";
+        };
+      };
+    };
+  };
+}

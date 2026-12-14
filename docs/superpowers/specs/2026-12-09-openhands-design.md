@@ -22,7 +22,7 @@ Two instances of one module, `my.services.openhands`, each running Agent Canvas 
 | Purpose | Interactive development | Overnight build agent |
 | Approval | Asks before every action | Runs unattended; the container is the boundary |
 | Started by | Riley, in the web page | The night script, through the agent server API |
-| Folders | His projects folder | Only the night's work folders |
+| Folders | Its own folder of clones (`~/agent-projects`) | Only the night's work folders |
 | GitHub | Read-only token; opens PRs through the PR helper | None inside the container; the night script holds the token |
 | Port | 8100 | 8101 |
 
@@ -83,6 +83,6 @@ Agent server 1.69.0 (the version inside Agent Canvas 1.54.0), with a stand-in mo
 - The day copy asks before every action.
 - The day copy reads GitHub with a read-only token and opens PRs through the PR helper.
 - Ports 8100/8101, Qwen4 256K, 2 hours per task, stop at 8 AM, 2 check-fix rounds, wait up to 60 minutes for checks.
-- Day projects folder `/home/rileyt/projects`; the day agent reads Nix-forge and Cassini.
+- Day projects folder `/home/rileyt/agent-projects`, holding its own clones; the day agent reads Nix-forge and Cassini. (First picked as `/home/rileyt/projects`; changed the same day, because a git hook the agent writes there would run as Riley on the desktop.)
 - It must compact well and not time out the way the Qwen Code nights did.
 - Compact at 200,000 tokens (not 150,000).

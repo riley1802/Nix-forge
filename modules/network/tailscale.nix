@@ -94,6 +94,15 @@ let
       port = 11235;
       on = config.my.services.crawl4ai.enable;
     }
+    # OpenHands, day and night: tailnet only, key sign-in (services/openhands).
+    {
+      port = config.my.services.openhands.day.port;
+      on = config.my.services.openhands.enable;
+    }
+    {
+      port = config.my.services.openhands.night.port;
+      on = config.my.services.openhands.enable;
+    }
     # Desktop node exporter and journal gateway: tailnet only, no sign-in,
     # read-only (services/status-pages.nix); Homepage cards, like Minty's.
     {

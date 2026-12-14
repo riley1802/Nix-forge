@@ -457,6 +457,17 @@ The desktop has two NVIDIA cards (6 GB each) plus Intel's built-in graphics.
 - **Key file:** none
 - **Full guide:** [guides/nvidia-and-gpus.md](guides/nvidia-and-gpus.md)
 
+### OpenHands
+OpenHands is your coding agent with a web page, running Qwen4 on Minty. The day copy asks before every action. A night copy also runs, but nothing drives it yet.
+
+- **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:8100 (day) and :8101 (night), tailnet only
+- **Files:** `/home/rileyt/agent-projects`, the day agent's own clones. Don't run git or scripts in there yourself
+- **Unit:** `podman-openhands-day.service`, `podman-openhands-night.service`
+- **Restart:** `pkexec systemctl restart podman-openhands-day.service`
+- **Health:** `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8100/canvas/`
+- **Key file:** `/var/lib/openhands/day/env` (root only, not in git): the page's sign-in key. First-time setup: `pkexec openhands-keys`
+- **Full guide:** [guides/openhands.md](guides/openhands.md)
+
 ### OpenLogi
 OpenLogi is the local manager for the Logitech MX Master 4 mouse: it sets the extra buttons and gestures, and shows the Actions Ring overlay.
 
