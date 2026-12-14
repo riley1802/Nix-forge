@@ -70,8 +70,27 @@ def done(value):
 def issue(n):
     return next(i for i in r["issues"] if i["number"] == n)
 
+def refuse(message):
+    json.dump(state, open(state_file, "w"))
+    sys.stderr.write("gh: " + message + "\n")
+    sys.exit(1)
+
+if rest:
+    area = "contents" if rest[0] == "git" else rest[0]
+    verb = "read" if method == "GET" else "write"
+    if f"{verb} {area}" in state.get("denied", []):
+        refuse("Resource not accessible by personal access token (HTTP 403)")
+    if f"{verb} {area}" in state.get("odd", []):
+        refuse("Server Error (HTTP 500)")
+    if "labels" in query and state.get("listing_broken"):
+        refuse("Server Error (HTTP 502)")
+    if method == "POST" and (body == {} or str(body.get("sha", "")).strip("0") == "" and rest[0] == "git"):
+        refuse("Validation Failed (HTTP 422)")
+
 if not rest:
     done({"default_branch": r["default_branch"]})
+if rest == ["contents"]:
+    done([])
 if rest == ["labels"]:
     if method == "POST":
         r["labels"].append(body["name"])
@@ -125,6 +144,10 @@ if rest[0] == "pulls" and rest[2:] in (["reviews"], ["comments"]):
     done(pull["reviews" if rest[2] == "reviews" else "review_comments"])
 if rest == ["actions", "runs"]:
     # "checks": one entry per head pushed, in order; the last one repeats.
+    if "head_sha" not in query:
+        done({"workflow_runs": []})
+    if "head_sha" not in query:
+        done({"workflow_runs": []})
     seen = state.setdefault("shas", [])
     sha = query["head_sha"]
     if sha not in seen:
@@ -840,6 +863,44 @@ class Night(Stage):
         self.assertEqual(self.night("--check"), 0, self.output)
         self.assertIn(f"{NIX}#3", self.output)
         self.assertEqual(self.stand.conversations, [])
+
+    def test_check_fails_when_the_token_is_not_enough(self):
+        for denied, named in (
+            ("write contents", "write Contents"),
+            ("write issues", "write Issues"),
+            ("write pulls", "write Pull requests"),
+            ("read issues", "read Issues"),
+            ("read actions", "read Actions"),
+        ):
+            self.github["denied"] = [denied]
+            self.assertNotEqual(self.night("--check"), 0, denied)
+            self.assertIn(named, self.output)
+            self.assertNotIn("preflight ok", self.output)
+
+    def test_an_unclear_answer_is_reported_but_does_not_stop_the_night(self):
+        # Only proof of a missing permission stops it.
+        self.github["odd"] = ["write contents"]
+        self.assertEqual(self.night("--check"), 0, self.output)
+        self.assertIn("could not test Contents (GitHub answered 500)", self.output)
+        self.assertIn("preflight ok", self.output)
+
+    def test_the_permission_test_changes_nothing(self):
+        self.assertEqual(self.night("--check"), 0, self.output)
+        self.assertEqual((self.repo()["issues"], self.repo()["pulls"]), ([], []))
+        self.assertEqual(self.branches(), {"main", "staging"})
+
+    def test_a_weak_token_stops_the_night_before_any_task(self):
+        self.add_issue()
+        self.github["denied"] = ["write contents"]
+        self.assertNotEqual(self.night(), 0, self.output)
+        self.assertEqual(self.stand.conversations, [])
+        self.assertIn("Overnight agent failed", [a[0] for a in self.stand.alerts])
+
+    def test_check_fails_when_the_task_list_cannot_be_read(self):
+        self.add_issue()
+        self.github["listing_broken"] = True
+        self.assertNotEqual(self.night("--check"), 0, self.output)
+        self.assertIn("could not list", self.output)
 
 
 class Helper(Stage):

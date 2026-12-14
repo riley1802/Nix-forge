@@ -18,6 +18,8 @@ shopt -u patsub_replacement 2>/dev/null || true
 here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 # shellcheck source=lib.sh
 . "$here/lib.sh"
+# shellcheck source=token.sh
+. "$here/token.sh"
 
 # ---------- settings ----------
 : "${TASK_REPO:=riley1802/nix-forge}"
@@ -138,6 +140,13 @@ wait_for model_up || fail "PolyStrata does not answer at $REPORT_URL. Is Minty a
 wait_for server_up || fail "the night copy of OpenHands does not answer at $OPENHANDS_URL"
 default_branch "$TASK_REPO" >/dev/null || fail "GitHub refused the token for $TASK_REPO"
 default_branch "$CASSINI_REPO" >/dev/null || fail "GitHub refused the token for $CASSINI_REPO"
+problems="$(token_problems "$TASK_REPO" night && token_problems "$CASSINI_REPO" night)"
+# Only proof of a missing permission stops the night; an unclear answer is
+# logged, and the night goes on.
+missing="$(grep -v ': could not test ' <<<"$problems" || true)"
+[[ -z "$problems" || -n "$missing" ]] || log "$problems"
+[[ -z "$missing" ]] ||
+  fail "the night token is not enough ($(paste -sd';' <<<"$missing")). Fix it on github.com, then run: pkexec openhands-keys"
 [[ -r "$SKILL_FILE" ]] || fail "no overnight-agent skill at $SKILL_FILE"
 log "preflight ok, stop at $(date -d "@$STOP_EPOCH" '+%F %R')"
 
@@ -148,15 +157,17 @@ list_issues() { # oldest first, both repos: repo<TAB>number<TAB>title
   local r
   for r in "$TASK_REPO" "$CASSINI_REPO"; do
     pages "repos/$r/issues?labels=$TASK_LABEL&state=open&per_page=100" |
-      jq -c --arg r "$r" '.[] | select(.pull_request == null) | {repo: $r, number, title, created_at}'
+      jq -c --arg r "$r" '.[] | select(.pull_request == null) | {repo: $r, number, title, created_at}' ||
+      exit 1
   done | jq -rs 'sort_by(.created_at, .number)[] | [.repo, .number, .title] | @tsv'
 }
 
 open_pulls() { pages "repos/$1/pulls?state=open&per_page=100"; }
 
 if [[ "$mode" == "check" ]]; then
+  tasks="$(list_issues)" || fail "could not list the tasks on GitHub"
   echo "Tonight's issues labeled $TASK_LABEL, oldest first:"
-  list_issues | awk -F'\t' '{print "  " $1 "#" $2 "\t" $3}'
+  printf '%s\n' "$tasks" | awk -F'\t' 'NF {print "  " $1 "#" $2 "\t" $3}'
   echo "Then feedback on open overnight/ pull requests, Cassini's plan, and the hunt."
   exit 0
 fi

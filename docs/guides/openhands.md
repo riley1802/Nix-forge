@@ -41,7 +41,7 @@ Do these once, on the desktop, with Minty awake and PolyStrata running.
    4. **Token name** and **Description**: from the table below.
    5. **Expiration**: your pick. When it runs out, make a new one and run step 4 again.
    6. **Repository access**: **Only select repositories**, then pick `Nix-forge` and `Cassini`.
-   7. **Permissions**: add the ones in the table, with the access shown.
+   7. **Permissions**: press **Add permissions**, tick the ones in the table, then set the access shown. Picking the repositories alone grants none of them.
    8. **Generate token**. Keep the page open: GitHub shows the token only once.
 
    | Token name | Description | Permissions |
@@ -56,7 +56,11 @@ Do these once, on the desktop, with Minty awake and PolyStrata running.
    pkexec openhands-keys
    ```
    When it says `NIGHT token`, copy the night token, paste it into the waiting command and press Enter. Do the same when it says `DAY token`. Never paste a token into a chat.
-   Check: it prints `Night token saved.`, `Day token saved.` and `Done:`. Then:
+   The command tests each token on both repos without changing anything: the night token must be able to write, the day token must not. A token that fails is not saved, and the command names what is wrong.
+
+   To test the saved tokens again later, run it and only press Enter at both questions.
+
+   Check: it prints `Night token saved.`, `Day token saved.` and `Done:` (`already saved: it passes.` if you pressed Enter). Then:
    ```sh
    journalctl -u openhands-day-configure.service -n 5 --no-pager
    ```
@@ -193,8 +197,12 @@ ssh -o BatchMode=yes laptop true && echo ok
 ```
 If it does not print `ok`, run `ssh laptop` once and answer what it asks, then see [ssh.md](ssh.md).
 
-**`openhands-keys` says GitHub answered 401, 403 or 404**
-The token was mistyped, has expired, or misses a repository. Make it again (step 3) and run step 4.
+**`openhands-keys` says a token was not accepted**
+The lines above name the repo and what is wrong:
+- `cannot see it`: the token was mistyped, has expired, or misses that repository. Make it again (step 3).
+- `cannot read` or `cannot write` a permission: on github.com open the token, **Edit**, **Add permissions**, set the access from step 3's table, **Update token**. The token stays the same: run step 4 and only press Enter.
+- `can write ..., and must be read only` (day token): set that permission to **Read-only**, the same way.
+- `could not test`: GitHub gave an unexpected answer. Try again in a minute.
 
 **A pull request never appears**
 Read the `.result` file in `agent-projects/.pr-requests/`, or the journal above. If neither exists:
@@ -234,4 +242,4 @@ That is normal on a new browser or device. Run step 5 again.
 ## Tested
 Run on your desktop on Dec 13, 2026 (the day copy before this change): the page loads, the container reaches Minty, a real Qwen4 chat ran a command without asking, a high-risk one stopped to ask, and a 200-second command finished.
 
-Checked in the cloud only, Dec 13, 2026, not yet on your desktop: the two tokens, and the pull request helper (stand-in cases, and one run under a real systemd where it opened a stand-in PR out of a locked home folder). After the deploy: ask a day chat for a test PR, and ask it to `git push`, which GitHub should refuse.
+Run on your desktop, Dec 13, 2026: both tokens saved, and the night token could list issues. The permission test added after that: stand-ins, plus its issue and pull request parts against the real GitHub; its branch part has not run against the real GitHub yet. Checked in the cloud only, not yet on your desktop: the pull request helper (stand-in cases, and one run under a real systemd where it opened a stand-in PR out of a locked home folder). After the deploy: ask a day chat for a test PR, and ask it to `git push`, which GitHub should refuse.

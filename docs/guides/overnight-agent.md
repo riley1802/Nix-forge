@@ -38,7 +38,7 @@ Do [the OpenHands guide](openhands.md#hook-it-up) first: its steps 3 and 4 make 
    Why: the desktop only accepts keys written in Nix-forge. Add the line to `hosts/nixos/default.nix` as `my.services.openhands.overnight.triggerKeys = [ "ssh-ed25519 ... overnight-start" ];` in a PR (or ask an agent to), and merge it.
    Check: after the deploy, run step 1's command again. It ends with `RESULT: installed. The night now runs on the desktop.`
 3. **Check the desktop is ready.**
-   Why: proves the model, the night copy and both GitHub tokens answer, and lists tonight's work without doing any. On the desktop, with Minty awake:
+   Why: proves the model and the night copy answer and the night token has the permissions it needs (nothing is changed on GitHub), and lists tonight's work without doing any. The day token is tested by `pkexec openhands-keys`. On the desktop, with Minty awake:
    ```sh
    pkexec systemctl start openhands-overnight-check.service
    ```
@@ -128,6 +128,7 @@ pkexec git --git-dir=/var/lib/openhands/overnight/clones/riley1802__nix-forge.gi
 | Alert "PolyStrata does not answer" | Minty asleep or PolyStrata stopped | on Minty, `systemctl --user status polystrata` | `systemctl --user restart polystrata` |
 | Alert "night copy does not answer" | its container is down | `systemctl is-active podman-openhands-night.service` | `pkexec systemctl restart podman-openhands-night.service` |
 | Alert "GitHub refused the token" | the night token expired or misses a repo | github.com, Fine-grained tokens | make it again, then `pkexec openhands-keys` |
+| Alert "the night token is not enough" | a permission is missing; the alert names it | github.com, the token, **Add permissions** | then `pkexec openhands-keys`, pressing Enter at both questions |
 | Report says "Not published (blocked)" | the change touches a protected path or holds a key | the report names it | for a protected path, read the "Needs your ok" issue and have a daytime agent apply it |
 | Alert "night copy does not answer" after an update | its image did not build (no internet) | `journalctl -u openhands-night-image.service -n 30 --no-pager` | `pkexec systemctl restart podman-openhands-night.service` once online |
 | Cassini reports always say nothing was tested on screen | the key or the desktop's SSH | `journalctl -u openhands-phone-key.service -n 10 --no-pager` | `pkexec systemctl restart openhands-phone-key.service` |
@@ -148,4 +149,6 @@ git -C ~/Nix-forge checkout 75eef9f && bash ~/Nix-forge/minty/overnight-agent/in
 Check: it ends with `RESULT: installed`.
 
 ## Tested
-In the cloud only, Dec 13, 2026, **not yet on your machines**: the night script against stand-ins for GitHub and OpenHands (feedback, issues, Cassini, hunt, fix rounds, refusals), and the start signal, the gate and the key command against stand-ins. Screen tests: the night image and key worked against a real SSH server, and the real agent server listed and called tools over it, with stand-ins for the phone servers. The filter was checked against mobile-mcp 1.0.21's real tool list. Not tried at all: a real night with Qwen4, ssh from Minty to the desktop, the real GitHub tokens, the image build and SSH under Podman, and the emulator or Fold from the night copy.
+In the cloud only, Dec 13, 2026, **not yet on your machines**: the night script against stand-ins for GitHub and OpenHands (feedback, issues, Cassini, hunt, fix rounds, refusals), and the start signal, the gate and the key command against stand-ins. Screen tests: the night image and key worked against a real SSH server, and the real agent server listed and called tools over it, with stand-ins for the phone servers. The filter was checked against mobile-mcp 1.0.21's real tool list. Not tried at all: a real night with Qwen4, ssh from Minty to the desktop, the real GitHub tokens, the emulator from the night copy.
+
+Since then, on your machines (Dec 13): Minty's start key, the night image with the Fold listed by the night copy, and the check in step 3 reading both repos. A real night has still not run.
