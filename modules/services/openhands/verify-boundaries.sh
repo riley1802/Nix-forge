@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Proves, from inside the RUNNING day and night containers, what each can and
-# cannot reach. Run it on the desktop after a deploy, as root:
+# cannot reach. openhands-verify.service runs the deployed copy after each
+# deploy (verify-run.sh; log /var/log/openhands-verify/latest.log). By hand,
+# on the desktop, as root:
 #   pkexec env "PATH=$PATH" bash "$PWD/modules/services/openhands/verify-boundaries.sh" [logfile]
 # It changes nothing that stays except a few empty marker files it removes again.
 # The log (default /var/tmp/openhands-boundaries.log, readable by everyone) is

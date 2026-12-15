@@ -17,6 +17,7 @@ let
     "openhands-tailnet-alert"
     "openhands-repo-copies"
     "openhands-phone-key"
+    "openhands-verify"
   ];
   arg = lib.escapeShellArg;
   check =
@@ -31,6 +32,7 @@ let
 in
 pkgs.runCommand "openhands-unit-path" { } ''
   stub_shell=${pkgs.bash}/bin/bash
+  stub_cat=${pkgs.coreutils}/bin/cat
   failed=0
 
   # name, the unit's PATH, its ExecStart, then its environment as K=V.
@@ -46,7 +48,8 @@ pkgs.runCommand "openhands-unit-path" { } ''
       if [ -d "$d" ]; then
         for f in "$d"/*; do
           [ -x "$f" ] || continue
-          printf '#!%s\nexit 0\n' "$stub_shell" >"$work/stubs/$i/''${f##*/}"
+          # Reads its input, so a pipe into it (verify's `tee`) stays open.
+          printf '#!%s\n%s >/dev/null\nexit 0\n' "$stub_shell" "$stub_cat" >"$work/stubs/$i/''${f##*/}"
           chmod +x "$work/stubs/$i/''${f##*/}"
         done
       fi
@@ -58,7 +61,7 @@ pkgs.runCommand "openhands-unit-path" { } ''
     (cd "$work" && timeout 60 env -i HOME="$work" "$@" PATH="$stubpath" \
       OPENHANDS_STATE="$work/state" HOST_KEY_FILE="$work/host_key.pub" \
       REPOS_DIR="$work/repos" NTFY_TOKEN_FILE="$work/ntfy-token" NTFY_URL=http://127.0.0.1:9 \
-      WAIT_SECONDS=0 RETRY_EVERY=0 "''${cmd[@]}") >"$work/out" 2>&1
+      WAIT_SECONDS=0 RETRY_EVERY=0 "''${cmd[@]}" </dev/null) >"$work/out" 2>&1
     rc=$?
     if [ "$rc" -eq 127 ] || grep -q "command not found" "$work/out"; then
       echo "FAILED $name: a command is not on its PATH (exit $rc)"
