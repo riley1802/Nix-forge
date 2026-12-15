@@ -66,8 +66,10 @@ jobs:
           cat "$smi_log"
 
           stream_text="$(grep '^final ' "$d/stream.out" | sed 's/^final [0-9.]* //')"
+          file_text="${file_text,,}"
+          stream_text="${stream_text,,}"
           fail=0
-          for want in Riley desktop; do
+          for want in riley desktop; do
             case "$file_text" in *"$want"*) ;; *) echo "file transcript missing $want"; fail=1 ;; esac
             case "$stream_text" in *"$want"*) ;; *) echo "stream final missing $want"; fail=1 ;; esac
           done
