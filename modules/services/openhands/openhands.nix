@@ -413,7 +413,9 @@ let
         pkgs.jq
       ];
       restartIfChanged = false;
-      script = "bash ${./network-ensure.sh} ${n.name} ${n.subnet} ${n.gateway} ${n.bridge} ${legacyNetwork}";
+      # bash by its full path: a unit's PATH has only `path` and NixOS's
+      # defaults, not bash (checks/openhands-unit-path.nix).
+      script = "${pkgs.bash}/bin/bash ${./network-ensure.sh} ${n.name} ${n.subnet} ${n.gateway} ${n.bridge} ${legacyNetwork}";
       serviceConfig.Type = "oneshot";
     }
   ) networks;
