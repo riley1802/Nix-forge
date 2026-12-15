@@ -49,6 +49,10 @@ here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 : "${NTFY_URL:=https://nixos.taile9f484.ts.net:2586}"
 : "${NTFY_TOPIC:=overnight}"
 : "${PROMPTS_DIR:=$here/prompts}"
+# The hunt's parts (hunt-parts.txt), and the share of time a hunt part gets
+# (set per part by phase_hunt; 0 = no cap beyond TASK_MAX_SECONDS).
+: "${HUNT_PARTS:=$here/hunt-parts.txt}"
+TASK_CAP_SECONDS=0
 : "${NTFY_TOKEN_FILE:=${CREDENTIALS_DIRECTORY:-}/ntfy}"
 : "${OVERNIGHT_STATE:?}" "${OVERNIGHT_WORK:?}"
 : "${GITHUB_TOKEN_FILE:?}" "${LLM_KEY_FILE:?}"
@@ -358,6 +362,7 @@ run_task() { # name, repo, branch, base, kind, prompt, issue, known PR URL
   local budget used=0 rc result pr_title pr_body pr_url="$8" refused="" sha="" checks="" rounds=0
   budget=$(($(left) - REPORT_RESERVE_SECONDS))
   ((budget > TASK_MAX_SECONDS)) && budget=$TASK_MAX_SECONDS
+  ((TASK_CAP_SECONDS > 0 && budget > TASK_CAP_SECONDS)) && budget=$TASK_CAP_SECONDS
   if ((budget < MIN_TASK_SECONDS)); then
     log "$name: too little time left before $STOP_AT; not starting"
     return 2
@@ -377,6 +382,7 @@ run_task() { # name, repo, branch, base, kind, prompt, issue, known PR URL
     # Agent time counts toward the task's two hours; waiting does not.
     budget=$(($(left) - REPORT_RESERVE_SECONDS))
     ((budget > TASK_MAX_SECONDS - used)) && budget=$((TASK_MAX_SECONDS - used))
+    ((TASK_CAP_SECONDS > 0 && budget > TASK_CAP_SECONDS - used)) && budget=$((TASK_CAP_SECONDS - used))
     ((budget < MIN_TASK_SECONDS)) && break
     failed_logs "$repo" "$sha" "$logdir/$name.checks.log"
     fresh_clone "$repo" "$branch" "$base" existing || break
@@ -592,17 +598,45 @@ phase_cassini() {
   done
 }
 
+trim() { # strips spaces at both ends
+  local s="$1"
+  s="${s#"${s%%[![:space:]]*}"}"
+  printf '%s' "${s%"${s##*[![:space:]]}"}"
+}
+
 phase_hunt() {
-  local r branch base
-  for r in "$TASK_REPO" "$CASSINI_REPO"; do
-    ((($(left)) < 1800)) && break
-    branch="overnight/hunt-$day"
+  # One task per part in hunt-parts.txt, each with an equal share of the time
+  # still left; a part that ends early leaves its time to the next.
+  local line key part checks r branch base n=0 total
+  local -a parts=()
+  while IFS= read -r line; do
+    [[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
+    IFS='|' read -r key part checks <<<"$line"
+    key="$(trim "$key")" part="$(trim "$part")" checks="$(trim "$checks")"
+    case "${key,,}" in
+      nix-forge) r="$TASK_REPO" ;;
+      cassini) r="$CASSINI_REPO" ;;
+      *) log "hunt-parts.txt: unknown repo '$key' in: $line"; continue ;;
+    esac
+    if [[ ! "$part" =~ ^[A-Za-z0-9-]+$ || -z "$checks" ]]; then
+      log "hunt-parts.txt: skipped a line that is not repo | part | checks: $line"
+      continue
+    fi
+    parts+=("$r|$part|$checks")
+  done <"$HUNT_PARTS"
+  total=${#parts[@]}
+  for line in "${parts[@]}"; do
+    IFS='|' read -r r part checks <<<"$line"
+    TASK_CAP_SECONDS=$(((($(left)) - (total - n) * REPORT_RESERVE_SECONDS) / (total - n)))
+    n=$((n + 1))
+    branch="overnight/hunt-$day-$part"
     base="$(default_branch "$r")" && fresh_clone "$r" "$branch" "$base" ||
-      { cannot_prepare "the hunt in $r"; continue; }
-    run_task "hunt-${r##*/}" "$r" "$branch" "$base" nopr \
-      "$(fill "$PROMPTS_DIR/hunt.md" "WORK_REPO=$r" "BRANCH=$branch" "BASE=$base")" "" ""
+      { cannot_prepare "the hunt's $part part in $r"; continue; }
+    run_task "hunt-${r##*/}-$part" "$r" "$branch" "$base" nopr \
+      "$(fill "$PROMPTS_DIR/hunt.md" "WORK_REPO=$r" "BRANCH=$branch" "BASE=$base" "PART=$part" "CHECKS=$checks")" "" ""
     tally $? || break
   done
+  TASK_CAP_SECONDS=0
 }
 
 for phase in $OVERNIGHT_PHASES; do

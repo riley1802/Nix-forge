@@ -17,7 +17,7 @@ Riley's overnight build agent runs in the night copy of OpenHands on his desktop
 1. **Feedback:** Riley's comments and reviews on the agent's own open pull requests (branches `overnight/...`) in Nix-forge and Cassini.
 2. **Approved issues:** open issues labeled `overnight` in riley1802/nix-forge and riley1802/cassini, oldest first. An issue that already has an open overnight PR is skipped. A `Repo: owner/name` line in the issue sends the work to that repo.
 3. **Cassini's build plan:** the next pieces of `docs/build-plan/` in riley1802/cassini, one at a time, until one is blocked or time runs short.
-4. **Hunt:** with 30 minutes or more still left, run each repo's checks and tests and file what fails (see below). Read-only.
+4. **Hunt:** with time still left, run the checks and tests and file what fails (see below). Read-only. The hunt is split into parts, one task each; your task names its part and checks only that.
 
 ## What every task leaves behind
 - Work on the task's own `overnight/...` branch. Never push to main or staging, never merge, never approve, never force-push, never change a repo's settings.
