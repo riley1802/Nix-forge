@@ -73,7 +73,7 @@ nvidia-smi
 ## Turn it on or off for good
 The full deploy flow is in [GitOps and deploys](gitops-and-deploys.md).
 
-Turning it on needs three choices with no defaults, on purpose. Both cards are already busy: the GTX 1660 SUPER runs [Jarvis's voice](jarvis-voice.md) (cap 5,000 MiB of about 5.6 GiB free) and the RTX 3050 drives the display and runs [Nemotron Speech](nemotron-speech.md) (1.75 GiB cap plus 1 GiB kept free). So decide which card gets it and how much VRAM, and whether something else turns off.
+Turning it on needs three choices with no defaults, on purpose. Both cards are already busy: the GTX 1660 SUPER runs [Jarvis's voice](jarvis-voice.md) (cap 5,000 MiB of about 5.6 GiB free) and the RTX 3050 drives the display and runs [Nemotron Speech](nemotron-speech.md) (3,072 MiB cap plus 1 GiB kept free). So decide which card gets it and how much VRAM, and whether something else turns off.
 
 1. Task: find the card ids. Why: the module wants the PCI bus id or UUID as `nvidia-smi` prints them. Check: two lines, one per card.
 ```sh

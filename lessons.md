@@ -219,6 +219,7 @@ Taken from the saved Cursor chats on this computer, 2026-06-29 through 2026-11-0
 
 - **Wrong:** ggml has no VRAM limit to set on GeForce cards, and the RTX 3050 also drives the display, so a speech model could take the compositor's memory.
   **Resolved:** `packages/gpu-vram-guard.nix` starts the server only with enough free VRAM, watches its use every 2 s, and stops it (exit 75, no restart) over its cap or when the card runs short. Nemotron's cap is 1.75 GiB, Riley's number. (2026-12-01)
+- NeMo toolkit 3.0.0 (float32, ~0.16 s chunks, 3,072 MiB cap) replaced NeMo-Speech.cpp on Dec 15 2026; bf16 crashed and the 8-bit ggml server was what we swapped out. (2026-12-15)
 
 ## Media stack and PIA
 

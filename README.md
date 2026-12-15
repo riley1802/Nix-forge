@@ -47,7 +47,7 @@ pi/                               Pi agent config (models, settings, skills, ext
 agent-skills/                     skills for Riley's local agents (Nod, coding agent);
                                   not loaded anywhere yet
 packages/                         Lidarr build, llama-cpp, agy, homelab-ask-bot, setfit,
-                                  nemo-speech-cpp, parakeet-cpp, gpu-vram-guard,
+                                  parakeet-cpp, gpu-vram-guard,
                                   llama-cpp-upstream
 packages/agy.nix
 packages/homelab-ask-bot/
@@ -460,22 +460,21 @@ path is `services/spark`.
 
 ## Speech to text (services/nemotron-speech, services/fluid-speech)
 
-Nemotron Speech Streaming EN 0.6B (Q8_0, 730 MB) is the live speech-to-text
-for the voice assistant. It runs in NeMo-Speech.cpp v0.3.0
-(`packages/nemo-speech-cpp.nix`) on the RTX 3050, unit `nemotron-speech`,
+Nemotron Speech Streaming EN 0.6B is the live speech-to-text for the voice
+assistant. It runs NeMo toolkit 3.0.0 (float32, ~0.16 s chunks) in
+`modules/services/nemotron-speech/` on the RTX 3050, unit `nemotron-speech`,
 on <http://127.0.0.1:8089> (loopback only, no key yet):
 
-- `POST /v1/audio/transcriptions` for files, `WS /v1/audio/transcriptions/realtime`
-  for live 16 kHz PCM16 audio, `GET /health`, the browser playground on `/`.
-- Chunks are 1.12 s (`rnnt_right_context` 13), the most accurate setting.
+- `GET /health`, `GET /ready`, `GET /v1/models`
+- `POST /v1/audio/transcriptions` for whole files
+- `WS /v1/audio/transcriptions/realtime` for live Opus or 16 kHz PCM16 audio
 
 The 3050 also drives the display, so `packages/gpu-vram-guard.nix` runs it:
-it refuses to start unless 1.75 GiB + 1 GiB is free on the 3050, and stops
-the server if it uses more than 1.75 GiB (Riley's cap) or if free VRAM on
+it refuses to start unless 3,072 MiB + 1 GiB is free on the 3050, and stops
+the server if it uses more than 3,072 MiB (Riley's cap) or if free VRAM on
 the card drops under 512 MiB. A stop exits 75: the unit stays failed instead
-of restarting, and the deploy report lists it. ggml has no hard VRAM limit
-on GeForce cards, so the cap is watched, not enforced by the driver. See what
-it uses with `nvidia-smi` and `journalctl -u nemotron-speech`.
+of restarting, and the deploy report lists it. See what it uses with
+`nvidia-smi` and `/var/lib/nemotron-speech/service.log`.
 
 Fluid Speech Pro (Q8_0, 940 MB) is the more accurate model for files, in
 parakeet.cpp v0.6.1 (`packages/parakeet-cpp.nix`), unit `fluid-speech` on

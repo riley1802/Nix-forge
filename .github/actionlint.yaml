@@ -1,0 +1,4 @@
+# nix-forge is this desktop's self-hosted runner (modules/core/github-runner.nix).
+self-hosted-runner:
+  labels:
+    - nix-forge
