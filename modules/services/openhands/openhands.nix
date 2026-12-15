@@ -77,6 +77,22 @@ let
 
   python = "${pkgs.python3}/bin/python3";
 
+  # ---------- proving the walls after each deploy (verify-run.sh) ----------
+  # The deployed copy of verify-boundaries.sh, with the configure.py it reads
+  # the phone tools server's name from.
+  verifyScripts = pkgs.runCommand "openhands-verify-scripts" { } ''
+    mkdir $out
+    cp ${./verify-boundaries.sh} $out/verify-boundaries.sh
+    cp ${./configure.py} $out/configure.py
+  '';
+  verifyLogs = "/var/log/openhands-verify";
+  verifyPending = "/run/openhands-verify.pending";
+  startVerify = "${pkgs.systemd}/bin/systemctl start --no-block openhands-verify.service";
+  # A deploy during a night run left verify waiting; the night's end runs it.
+  verifyIfPending = pkgs.writeShellScript "openhands-verify-if-pending" ''
+    if [ -e ${verifyPending} ]; then ${startVerify}; fi
+  '';
+
   # ---------- the containers' own networks and the wall around them ----------
   # Each copy has its own Podman network, so the two cannot reach each other (the
   # wall refuses all of 10.0.0.0/8 but each copy's own gateway) and the wall's
@@ -666,6 +682,43 @@ in
             '';
             serviceConfig.Type = "oneshot";
           };
+          # Proves the walls from inside both running containers after each
+          # deploy, as root (verify-run.sh). Quiet unless a check fails; waits
+          # for the end of a night run. Log: ${verifyLogs}/latest.log.
+          openhands-verify = {
+            description = "OpenHands: prove the walls after a deploy (verify-boundaries.sh)";
+            path = [
+              config.virtualisation.podman.package
+              config.services.tailscale.package
+              pkgs.curl
+              pkgs.gawk
+              pkgs.iproute2
+            ];
+            environment = {
+              VERIFY_SCRIPT = "${verifyScripts}/verify-boundaries.sh";
+              ALERT_SCRIPT = "${./ntfy-alert.sh}";
+              LOG_DIR = verifyLogs;
+              PENDING = verifyPending;
+              OWNER_USER = user;
+              NTFY_URL = "http://127.0.0.1:2586";
+              NTFY_TOPIC = "deploy";
+              NTFY_TOKEN_FILE = cfg.overnight.ntfyTokenFile;
+            };
+            # A switch must not restart or stop a run in progress.
+            restartIfChanged = false;
+            stopIfChanged = false;
+            serviceConfig = {
+              Type = "oneshot";
+              UMask = "0022";
+              LogsDirectory = "openhands-verify";
+              ExecStart = "${pkgs.bash}/bin/bash ${./verify-run.sh}";
+              TimeoutStartSec = "20min";
+            };
+          };
+          # After each Comin deploy (modules/core/deploy-report.nix): the report
+          # has waited for the switch to settle; verify runs next, whether or
+          # not GitHub answered.
+          "deploy-report@".serviceConfig.ExecStopPost = [ "-${startVerify}" ];
           # The wall around the containers. Required by both copies; a change to
           # the rules is a reload (one transaction, no gap), never a stop, so the
           # night copy is not cut off.
@@ -742,6 +795,8 @@ in
               # Red and an ntfy now if the desktop's tailnet address changed.
               "-+${pkgs.systemd}/bin/systemctl start openhands-tailnet-check.service"
             ];
+            # A deploy during the night left verify waiting (verify-run.sh).
+            serviceConfig.ExecStopPost = [ "-+${verifyIfPending}" ];
           };
           openhands-overnight-check = nightService "OpenHands: list tonight's work, run nothing" "--check";
 

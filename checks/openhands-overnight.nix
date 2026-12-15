@@ -46,6 +46,10 @@ pkgs.runCommand "openhands-overnight-tests"
     cp ${../modules/services/openhands/verify-boundaries.sh} verify-boundaries.sh
     cp ${../modules/services/openhands/test_verify_boundaries.py} test_verify_boundaries.py
     python3 -B test_verify_boundaries.py
+    # openhands-verify.service's runner: waits for a night run, quiet on a pass.
+    cp ${../modules/services/openhands/verify-run.sh} verify-run.sh
+    cp ${../modules/services/openhands/test_verify_run.py} test_verify_run.py
+    python3 -B test_verify_run.py
     cp ${../modules/services/openhands/repo-copies.sh} repo-copies.sh
     cp ${../modules/services/openhands/test_repo_copies.py} test_repo_copies.py
     python3 -B test_repo_copies.py

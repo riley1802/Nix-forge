@@ -95,7 +95,7 @@ Do these in order, on the desktop, once per change of this kind. They are why th
    ```
    Check: it ends `idmap-probe: the mounts work the way openhands.nix writes them.` The output is also saved in `/var/tmp/idmap-probe.log`.
 3. **Merge and let it deploy.** The day copy restarts onto its own new network (`openhands-day`). The night copy keeps running as it was, on the old shared network if it was on one, and moves to `openhands-night` at its next start (each night starts it fresh); that start also removes the old shared network. Until then the night copy is exactly as it was before this change.
-4. **Prove the walls** with the command under [The walls](#the-walls). Then start a **New Chat** in OpenHands.
+4. **The walls are proved for you** about a minute after the deploy (see [Proved after every deploy](#proved-after-every-deploy)). No ntfy alert means every check passed. Then start a **New Chat** in OpenHands.
 
 The day copy's saved chats move with it: its data volume is handed to the container's new user number on each start (`:U`). If you ever turn the walls off again, the volume's files have to be handed back to the old user number first; ask Claude to do that.
 
@@ -144,11 +144,22 @@ Both copies run behind the same four walls. They only work together, so the copi
 
 Each copy is told this in a short note it always reads (`modules/services/openhands/notes/`). What it does not stop: the agent can still delete or ruin everything in its own folders and the knowledge folder, and what it reads from the internet can mislead it. Keep your own work out of those folders.
 
-Prove the walls from inside both running containers (needs your password, changes nothing that stays):
+#### Proved after every deploy
+The desktop proves the walls by itself, from inside both running containers, after each deploy that changes the system: `openhands-verify.service` runs `verify-boundaries.sh` as root, started right after `deploy-report@` (about a minute after the switch). It changes nothing that stays. Your picks (Dec 15 2026):
+- **Quiet when it passes.** Any `FAIL`, or a verify that cannot run, sends one ntfy message on the **deploy** topic: "OpenHands verify failed after a deploy", with the `passed / failed` line and the first `FAIL` lines. Nothing goes on GitHub, and a failed check never shows as a failed unit, so it does not turn `deploy/desktop` red.
+- **It waits for the night.** If a deploy lands while the night run is going, verify leaves `/run/openhands-verify.pending` and runs when the night run ends.
+- **The result:** `/var/log/openhands-verify/latest.log` (and `previous.log`), readable without root. From Minty:
+  ```sh
+  ssh rileyt@nixos.taile9f484.ts.net tail -n 3 /var/log/openhands-verify/latest.log
+  ```
+  Check: the last line says `passed: N   failed: 0`. The whole log: the same command with `cat` instead of `tail -n 3`. If a line says `FAIL`, send the log to Claude.
+- **Run it now** (on the desktop, needs your password): `pkexec systemctl start openhands-verify.service`. It uses the deployed copy of the script, not your checkout.
+
+To run your checkout's copy by hand instead (needs your password, prints as it goes):
 ```sh
 pkexec env "PATH=$PATH" bash "$PWD/modules/services/openhands/verify-boundaries.sh"
 ```
-Check: the last lines say `passed: N   failed: 0`. The log is `/var/tmp/openhands-boundaries.log`; if a line says `FAIL`, send the log to Claude.
+That log is `/var/tmp/openhands-boundaries.log`.
 
 The network rules alone, with no root and no real network (a throwaway lab):
 ```sh
@@ -231,6 +242,16 @@ systemctl list-timers openhands-day-recover.timer --no-pager
 journalctl -u openhands-day-recover.service -b -n 20 --no-pager
 ```
 The last one is empty until a chat has had to be resumed.
+
+The walls, as proved after the last deploy. The log needs no root (from Minty, put `ssh rileyt@nixos.taile9f484.ts.net` in front):
+```sh
+tail -n 3 /var/log/openhands-verify/latest.log
+```
+What the service did last time (the system journal; without root it shows only if your user may read it):
+```sh
+journalctl -u openhands-verify.service -n 20 --no-pager
+```
+It says `passed: N   failed: 0`, `failed (exit …)`, or that it waits for the night run.
 
 ## Turn it on or off for good
 The line is `my.services.openhands.enable = true;` in `hosts/nixos/default.nix`. Remove it in a PR and the next deploy takes both copies away. Chats, keys and your projects stay on disk.

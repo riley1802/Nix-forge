@@ -468,7 +468,7 @@ OpenHands is your coding agent with a web page, running Qwen4 on Minty. The day 
 - **Start / stop / restart:** `pkexec systemctl restart podman-openhands-day.service` (same with `stop`, `start`, or `night`); the copies will not run without `openhands-wall.service`
 - **Monitor:** `systemctl is-active podman-openhands-day.service`, `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8100/canvas/`, `journalctl -u podman-openhands-day.service -b -n 50 --no-pager`
 - **If the desktop's tailnet address ever changes:** `openhands-tailnet-check.service` goes red and ntfy tells you; set `my.services.openhands.wall.desktopTailnetIp` to the address it names
-- **Prove the walls:** `pkexec env "PATH=$PATH" bash "$PWD/modules/services/openhands/verify-boundaries.sh"` (ends `failed: 0`)
+- **Prove the walls:** done by itself after every deploy (`openhands-verify.service`, ntfy topic `deploy` only on a failure). Last result, no root: `tail -n 3 /var/log/openhands-verify/latest.log` (ends `failed: 0`). Details: [openhands.md](guides/openhands.md#proved-after-every-deploy)
 - **Key file:** `/var/lib/openhands/day/env` (root only, not in git): the page's sign-in key
 - **Pull requests from the day agent:** ask it in the chat; if none appears, `journalctl -u openhands-pr-helper.service -n 20 --no-pager`
 - **Full guide:** [guides/openhands.md](guides/openhands.md)
