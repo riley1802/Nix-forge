@@ -68,6 +68,11 @@
         openhands-overnight = import ./checks/openhands-overnight.nix {
           pkgs = nixpkgs.legacyPackages.x86_64-linux;
         };
+        # The OpenHands units' start commands, with the PATH systemd gives them.
+        openhands-unit-path = import ./checks/openhands-unit-path.nix {
+          pkgs = nixpkgs.legacyPackages.x86_64-linux;
+          nixos = inputs.self.nixosConfigurations.nixos.config;
+        };
         # The backup module in a test VM: backs up, prunes, restores.
         whats-running = import ./checks/whats-running.nix {
           pkgs = nixpkgs.legacyPackages.x86_64-linux;
