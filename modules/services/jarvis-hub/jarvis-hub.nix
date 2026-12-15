@@ -62,7 +62,7 @@ let
     owner = "riley1802";
     repo = "Cassini";
     rev = "b90a26932bd47181f67bfcd68345d07d80a19d97";
-    hash = lib.fakeHash;
+    hash = "sha256-gnAGCk5teJBLyBVlMapTw4fSiyzw80ECN0vHn0uJIXk=";
   };
   src = "${cassini}/backend/hub";
   hardening = {
