@@ -766,6 +766,11 @@ class Night(Stage):
         self.assertEqual(agent["condenser"]["llm"]["usage_id"], "condenser")
         self.assertEqual(agent["condenser"]["llm"]["max_input_tokens"], 200000)
         self.assertEqual(body["confirmation_policy"], {"kind": "NeverConfirm"})
+        # The night prompts name the overnight-agent skill instead of pasting it, and riley-core.md,
+        # the planning skill and the container note come from ~/.agents/skills: all of that is only
+        # loaded when the conversation asks for user skills (the web page does; the API does not
+        # unless told, so a body without this leaves the agent with no guide).
+        self.assertEqual(agent["agent_context"]["load_user_skills"], True)
         self.assertEqual(body["workspace"]["working_dir"], "/projects/riley1802__nix-forge")
         self.assertFalse(body["autotitle"])
         self.assertTrue(body["initial_message"]["run"])

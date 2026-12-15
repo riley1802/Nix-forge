@@ -72,6 +72,10 @@ def conversation(model, base_url, api_key, workdir, prompt):
                 "llm": llm_settings(model, base_url, api_key, "condenser"),
                 "max_tokens": 200000,
             },
+            # Without this the skills in ~/.agents/skills (riley-core.md, the
+            # overnight-agent and planning skills, the container note) are not
+            # loaded: the API leaves it off, only the web page turns it on.
+            "agent_context": {"load_user_skills": True, "load_project_skills": True},
         },
         "workspace": {"working_dir": workdir},
         "confirmation_policy": {"kind": "NeverConfirm"},

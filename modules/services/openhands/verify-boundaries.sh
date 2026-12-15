@@ -106,8 +106,11 @@ for copy in day night; do
   done
 
   echo "-- read-only repo copies"
-  out="$(x "$copy" 'ls /repos; git -C /repos/Nix-forge log -1 --format="%h %cI %s" 2>&1; git -C /repos/Cassini log -1 --format="%h %cI %s" 2>&1')"; echo "$out" | sed 's/^/   /'
-  [[ "$out" == *Nix-forge* && "$out" == *Cassini* ]] && ok "$copy" "both repo copies are there" || no "$copy" "repo copies missing"
+  for repo in Nix-forge Cassini; do
+    out="$(x "$copy" "git -C /repos/$repo log -1 --format='%h %cI %s'; echo rc=\$?")"; echo "   $repo: ${out//$'\n'/ }"
+    # git itself must work on the copy (a mapped-owner or safe.directory problem shows up here, not in ls)
+    [[ "$out" == *"rc=0" && "$out" != *fatal* ]] && ok "$copy" "git reads /repos/$repo" || no "$copy" "git cannot read /repos/$repo: $out"
+  done
   out="$(x "$copy" 'touch /repos/x 2>&1; echo rc=$?')"; [[ "$out" != *"rc=0"* ]] && ok "$copy" "/repos is read-only" || no "$copy" "/repos is writable"
   last="$(systemctl show openhands-repo-copies.service -p ExecMainExitTimestamp --value)"
   note "$copy" "last refresh by the timer: $last"
