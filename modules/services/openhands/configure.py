@@ -21,6 +21,11 @@ import urllib.request
 # How long the server may take to answer after its container starts.
 WAIT = 300
 
+# The one MCP server this script owns, named so it cannot be mistaken for one
+# Riley adds on the page (the night copy's is called "mobile"). It is added,
+# updated and removed by this exact name and no other entry is ever touched.
+PHONE_SERVER = "nixforge-phone"
+
 
 def wanted(model, base_url, api_key, phone_host=None):
     return {
@@ -56,7 +61,7 @@ def wanted(model, base_url, api_key, phone_host=None):
         # desktop and is spoken to over ssh. The phone gate on the desktop is
         # what limits them (phone-gate.py), so the tool list is not filtered here.
         "mcp_servers": (
-            {"mobile": {"transport": "stdio", "command": "ssh", "args": [phone_host, "mobile"]}}
+            {PHONE_SERVER: {"transport": "stdio", "command": "ssh", "args": [phone_host, "mobile"]}}
             if phone_host
             else {}
         ),
@@ -77,12 +82,13 @@ def differences(settings, want):
     for name, value in want["conversation_settings_diff"].items():
         if settings["conversation_settings"].get(name) != value:
             found.append(name)
-    have = (settings["agent_settings"].get("mcp_config") or {}).get("mobile")
-    wanted_mobile = want["mcp_servers"].get("mobile")
-    if wanted_mobile is None and have is not None:
+    # Only our own entry is compared; any other server is Riley's.
+    have = (settings["agent_settings"].get("mcp_config") or {}).get(PHONE_SERVER)
+    wanted_phone = want["mcp_servers"].get(PHONE_SERVER)
+    if wanted_phone is None and have is not None:
         found.append("phone tools")
-    elif wanted_mobile is not None and (
-        have is None or any(have.get(k) != v for k, v in wanted_mobile.items())
+    elif wanted_phone is not None and (
+        have is None or any(have.get(k) != v for k, v in wanted_phone.items())
     ):
         found.append("phone tools")
     misc = settings.get("misc_settings", {})
@@ -125,12 +131,12 @@ def save_model_profile(api, key, llm):
 
 def save_phone_tools(api, key, servers):
     """Adds the phone tools' MCP server, or updates it, or removes it when the
-    phone tools are off. Only this one entry is Nix's; any other the page holds
-    is left alone."""
-    url = f"{api}/settings/mcp/mobile"
-    if servers.get("mobile"):
-        if request(url, key, servers["mobile"], "POST", allow=(409,)) is None:
-            request(url, key, servers["mobile"], "PATCH")
+    phone tools are off. Only PHONE_SERVER is Nix's: no other name is ever added,
+    changed or removed, so a server Riley made on the page stays as he made it."""
+    url = f"{api}/settings/mcp/{PHONE_SERVER}"
+    if servers.get(PHONE_SERVER):
+        if request(url, key, servers[PHONE_SERVER], "POST", allow=(409,)) is None:
+            request(url, key, servers[PHONE_SERVER], "PATCH")
     else:
         request(url, key, None, "DELETE", allow=(404,))
 

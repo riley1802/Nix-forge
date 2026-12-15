@@ -15,8 +15,9 @@
 #     writes lands owned by rileyt (his shared folders) or openhands (the night's).
 #   * the network wall (wall/): the internet and GitHub are open; the LAN, the
 #     tailnet and this desktop are not, except PolyStrata, SearXNG, Crawl4AI and
-#     the phone gate. Both copies have their own network, so no other container
-#     is touched.
+#     the phone gate. Each copy has its own network, so no other container is
+#     touched and the two copies cannot reach each other either. The desktop's
+#     tailnet address in the options is checked at start (tailnet-check.sh).
 #   * the only doors: /projects, /knowledge-base, the phone tools, and /repos
 #     (read-only copies of Nix-forge and Cassini, refreshed every 10 minutes).
 #   Prove them after a deploy: verify-boundaries.sh (needs root, from inside
@@ -76,13 +77,27 @@ let
 
   python = "${pkgs.python3}/bin/python3";
 
-  # ---------- the containers' own network and the wall around it ----------
-  # Both copies share one Podman network, so the wall's rules (wall/wall.nft.in)
-  # touch them and no other container on this desktop.
-  netName = "openhands";
-  bridge = "podman-oh";
-  subnet = "10.90.0.0/24";
-  gateway = "10.90.0.1";
+  # ---------- the containers' own networks and the wall around them ----------
+  # Each copy has its own Podman network, so the two cannot reach each other (the
+  # wall refuses all of 10.0.0.0/8 but each copy's own gateway) and the wall's
+  # rules (wall/wall.nft.in) touch them and no other container on this desktop.
+  networks = {
+    day = {
+      name = "openhands-day";
+      bridge = "podman-ohd";
+      subnet = "10.90.1.0/24";
+      gateway = "10.90.1.1";
+    };
+    night = {
+      name = "openhands-night";
+      bridge = "podman-ohn";
+      subnet = "10.90.2.0/24";
+      gateway = "10.90.2.1";
+    };
+  };
+  # The one shared network (10.90.0.0/24, bridge podman-oh) of an earlier
+  # version of this module; removed when nothing is on it.
+  legacyNetwork = "openhands";
   # Riley's list, Dec 14 2026: the tailnet and every private range.
   blockedRanges = "100.64.0.0/10, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16";
   # The only ports of this desktop a container may use, by its tailnet address:
@@ -94,8 +109,7 @@ let
   wallRules =
     pkgs.runCommand "openhands-wall.nft"
       {
-        BRIDGE = bridge;
-        GATEWAY = gateway;
+        NETS = lib.concatStringsSep " " (lib.mapAttrsToList (_: n: "${n.bridge}:${n.gateway}") networks);
         MINTY_IP = modelHostIp;
         MINTY_PORT = toString modelPort;
         DESKTOP_IP = cfg.wall.desktopTailnetIp;
@@ -310,7 +324,7 @@ let
     # loaded into every chat.
     ++ [ "${skillsFor name}:/home/openhands/.agents/skills:ro" ];
     extraOptions = [
-      "--network=${netName}"
+      "--network=${networks.${name}.name}"
       # Sudo works inside, and is root only inside: no no-new-privileges, and
       # this. Never take the second without keeping the first.
       "--userns=auto:size=65536"
@@ -327,15 +341,21 @@ let
     requires = [
       "podman.socket"
       "openhands-image-${name}.service"
-      "openhands-network.service"
+      "openhands-network-${name}.service"
       "openhands-wall.service"
     ]
     ++ lib.optional cfg.${name}.phoneTools "openhands-phone-key.service";
+    # A wrong tailnet address does not stop a copy (it only breaks SearXNG and
+    # Crawl4AI); the check fails red and tells ntfy instead.
+    wants = [
+      "network-online.target"
+      "openhands-tailnet-check.service"
+    ];
     after = [
       "podman.socket"
       "network-online.target"
       "openhands-image-${name}.service"
-      "openhands-network.service"
+      "openhands-network-${name}.service"
       "openhands-wall.service"
     ]
     ++ lib.optional cfg.${name}.phoneTools "openhands-phone-key.service";
@@ -356,8 +376,6 @@ let
         )
       fi
     '';
-    # The first start downloads the base image (about 6.6 GB) and builds on it.
-    wants = [ "network-online.target" ];
   };
 
   # Builds each copy's image once per change to image/ (see tools.list).
@@ -380,6 +398,25 @@ let
       };
     }
   ) instances;
+
+  # Makes each copy's Podman network match the options before the copy starts,
+  # and removes the old shared one (network-ensure.sh). Not RemainAfterExit: it
+  # runs again at each start of the copy, and only touches that copy's network
+  # (so restarting the day copy never touches the night's).
+  networkServices = lib.mapAttrs' (
+    name: n:
+    lib.nameValuePair "openhands-network-${name}" {
+      description = "OpenHands ${name} copy: its own network (${n.subnet})";
+      path = [
+        config.virtualisation.podman.package
+        pkgs.coreutils
+        pkgs.jq
+      ];
+      restartIfChanged = false;
+      script = "bash ${./network-ensure.sh} ${n.name} ${n.subnet} ${n.gateway} ${n.bridge} ${legacyNetwork}";
+      serviceConfig.Type = "oneshot";
+    }
+  ) networks;
 
   portOption =
     default:
@@ -540,10 +577,13 @@ in
     # passwords (modules/network/openssh.nix). What reaches the NixOS firewall
     # first passed the wall (wall/wall.nft.in), which has the same short list:
     # the phone gate, DNS, and SearXNG and Crawl4AI by the tailnet address.
-    networking.firewall.interfaces.${bridge} = {
-      allowedTCPPorts = lib.optional phone 22 ++ [ 53 ] ++ hostPorts;
-      allowedUDPPorts = [ 53 ];
-    };
+    networking.firewall.interfaces = lib.mapAttrs' (
+      _: n:
+      lib.nameValuePair n.bridge {
+        allowedTCPPorts = lib.optional phone 22 ++ [ 53 ] ++ hostPorts;
+        allowedUDPPorts = [ 53 ];
+      }
+    ) networks;
 
     # What the wall loads, to read or to try: see wall/test-wall.sh.
     system.build.openhandsWall = wallRules;
@@ -572,183 +612,215 @@ in
         "d ${cfg.day.projectsDir} - ${user} users -"
         "A+ ${cfg.day.projectsDir} - - - - u:openhands:rwX,u:${user}:rwX,d:u:openhands:rwX,d:u:${user}:rwX"
       ];
-      services = imageServices // {
-        podman-openhands-day = unit "day";
-        podman-openhands-night = (unit "night") // {
-          restartIfChanged = false;
-        };
+      services =
+        imageServices
+        // networkServices
+        // {
+          podman-openhands-day = unit "day";
+          podman-openhands-night = (unit "night") // {
+            restartIfChanged = false;
+          };
 
-        openhands-network = {
-          description = "OpenHands: the containers' own network";
-          path = [ config.virtualisation.podman.package ];
-          # Made once and left alone: a restart of this must not touch a copy.
-          restartIfChanged = false;
-          script = ''
-            podman network exists ${netName} ||
-              podman network create --subnet ${subnet} --gateway ${gateway} \
-                --interface-name ${bridge} ${netName}
-          '';
-          serviceConfig = {
-            Type = "oneshot";
-            RemainAfterExit = true;
+          # The desktop's tailnet address in the options must be the real one:
+          # SearXNG's and Crawl4AI's doors in the wall and the containers' hosts
+          # entry use it. Red here (and ntfy) when it is not. Not a reason to stop
+          # a copy. Also run at the start of each night.
+          openhands-tailnet-check = {
+            description = "OpenHands: the desktop's tailnet address is the one in the options";
+            wantedBy = [ "multi-user.target" ];
+            after = [
+              "tailscaled.service"
+              "network-online.target"
+            ];
+            path = [
+              config.services.tailscale.package
+              pkgs.coreutils
+            ];
+            environment.EXPECTED_IP = cfg.wall.desktopTailnetIp;
+            unitConfig.OnFailure = [ "openhands-tailnet-alert.service" ];
+            serviceConfig = {
+              Type = "oneshot";
+              ExecStart = "${pkgs.bash}/bin/bash ${./tailnet-check.sh}";
+              TimeoutStartSec = "3min";
+            };
           };
-        };
+          openhands-tailnet-alert = {
+            description = "OpenHands: post a wrong tailnet address to ntfy";
+            path = [
+              pkgs.coreutils
+              pkgs.curl
+              pkgs.gnused
+              config.systemd.package
+            ];
+            environment = {
+              NTFY_URL = "http://127.0.0.1:2586";
+              NTFY_TOPIC = "overnight";
+              NTFY_TOKEN_FILE = cfg.overnight.ntfyTokenFile;
+            };
+            script = ''
+              msg="$(journalctl --no-pager -o cat -n 5 -u openhands-tailnet-check.service | tail -c 1200)"
+              exec ${pkgs.bash}/bin/bash ${./ntfy-alert.sh} "OpenHands: the desktop's tailnet address changed" \
+                "''${msg:-see journalctl -u openhands-tailnet-check.service}"
+            '';
+            serviceConfig.Type = "oneshot";
+          };
+          # The wall around the containers. Required by both copies; a change to
+          # the rules is a reload (one transaction, no gap), never a stop, so the
+          # night copy is not cut off.
+          openhands-wall = {
+            description = "OpenHands: the network wall around the containers";
+            wantedBy = [ "multi-user.target" ];
+            restartIfChanged = false;
+            reloadIfChanged = true;
+            serviceConfig = {
+              Type = "oneshot";
+              RemainAfterExit = true;
+              ExecStart = "${pkgs.nftables}/bin/nft -f ${wallRules}";
+              ExecReload = "${pkgs.nftables}/bin/nft -f ${wallRules}";
+              ExecStop = "-${pkgs.nftables}/bin/nft delete table inet openhands_wall";
+            };
+          };
 
-        # The wall around the containers. Required by both copies; a change to
-        # the rules is a reload (one transaction, no gap), never a stop, so the
-        # night copy is not cut off.
-        openhands-wall = {
-          description = "OpenHands: the network wall around the containers";
-          wantedBy = [ "multi-user.target" ];
-          restartIfChanged = false;
-          reloadIfChanged = true;
-          serviceConfig = {
-            Type = "oneshot";
-            RemainAfterExit = true;
-            ExecStart = "${pkgs.nftables}/bin/nft -f ${wallRules}";
-            ExecReload = "${pkgs.nftables}/bin/nft -f ${wallRules}";
-            ExecStop = "-${pkgs.nftables}/bin/nft delete table inet openhands_wall";
+          # Read-only copies of Nix-forge and Cassini for both copies to read.
+          openhands-repo-copies = {
+            description = "OpenHands: refresh the read-only copies of Nix-forge and Cassini";
+            path = with pkgs; [
+              bash
+              coreutils
+              git
+            ];
+            environment = {
+              REPOS_DIR = cfg.repoCopiesDir;
+              REPO_LIST = "riley1802/Nix-forge riley1802/Cassini";
+            };
+            serviceConfig = {
+              Type = "oneshot";
+              User = "openhands";
+              # GH_TOKEN, the read-only token (not in git); "-" so it still runs
+              # when the keys have not been saved yet (public repos only then).
+              EnvironmentFile = "-${envFile "day"}";
+              ExecStart = "${pkgs.bash}/bin/bash ${./repo-copies.sh}";
+              TimeoutStartSec = "9min";
+            };
           };
-        };
 
-        # Read-only copies of Nix-forge and Cassini for both copies to read.
-        openhands-repo-copies = {
-          description = "OpenHands: refresh the read-only copies of Nix-forge and Cassini";
-          path = with pkgs; [
-            bash
-            coreutils
-            git
-          ];
-          environment = {
-            REPOS_DIR = cfg.repoCopiesDir;
-            REPO_LIST = "riley1802/Nix-forge riley1802/Cassini";
+          openhands-phone-key = lib.mkIf phone {
+            description = "OpenHands: the key both copies use for the phone tools";
+            path = with pkgs; [
+              coreutils
+              openssh
+            ];
+            wants = [ "sshd.service" ];
+            after = [
+              "sshd.service"
+              "sshd-keygen.service"
+              "systemd-tmpfiles-setup.service"
+            ];
+            environment = {
+              OPENHANDS_STATE = stateDir;
+              OWNER_USER = user;
+              HOST_KEY_FILE = "/etc/ssh/ssh_host_ed25519_key.pub";
+              NIGHT_UID = toString uid;
+              CONTAINER_NET = lib.concatMapStringsSep "," (n: n.subnet) (lib.attrValues networks);
+              GATE_COMMAND = "${python} -I ${./phone-gate.py} /run/current-system/sw/bin/android-remote-gate";
+            };
+            serviceConfig = {
+              Type = "oneshot";
+              ExecStart = "${pkgs.bash}/bin/bash ${./phone-key.sh}";
+            };
           };
-          serviceConfig = {
-            Type = "oneshot";
-            User = "openhands";
-            # GH_TOKEN, the read-only token (not in git); "-" so it still runs
-            # when the keys have not been saved yet (public repos only then).
-            EnvironmentFile = "-${envFile "day"}";
-            ExecStart = "${pkgs.bash}/bin/bash ${./repo-copies.sh}";
-            TimeoutStartSec = "9min";
-          };
-        };
 
-        openhands-phone-key = lib.mkIf phone {
-          description = "OpenHands: the key both copies use for the phone tools";
-          path = with pkgs; [
-            coreutils
-            openssh
-          ];
-          wants = [ "sshd.service" ];
-          after = [
-            "sshd.service"
-            "sshd-keygen.service"
-            "systemd-tmpfiles-setup.service"
-          ];
-          environment = {
-            OPENHANDS_STATE = stateDir;
-            OWNER_USER = user;
-            HOST_KEY_FILE = "/etc/ssh/ssh_host_ed25519_key.pub";
-            NIGHT_UID = toString uid;
-            CONTAINER_NET = subnet;
-            GATE_COMMAND = "${python} -I ${./phone-gate.py} /run/current-system/sw/bin/android-remote-gate";
+          openhands-overnight = lib.recursiveUpdate (nightService "OpenHands: the night's work" "") {
+            serviceConfig.ExecStartPre = [
+              "-${pkgs.coreutils}/bin/rm -f ${triggerDir}/start"
+              # A deploy leaves the night copy running as it was; each night
+              # starts it fresh. The script waits for it to answer.
+              # "-": if it will not start, the script still runs and raises the alert.
+              "-+${pkgs.systemd}/bin/systemctl restart podman-openhands-night.service"
+              # Red and an ntfy now if the desktop's tailnet address changed.
+              "-+${pkgs.systemd}/bin/systemctl start openhands-tailnet-check.service"
+            ];
           };
-          serviceConfig = {
-            Type = "oneshot";
-            ExecStart = "${pkgs.bash}/bin/bash ${./phone-key.sh}";
-          };
-        };
+          openhands-overnight-check = nightService "OpenHands: list tonight's work, run nothing" "--check";
 
-        openhands-overnight = lib.recursiveUpdate (nightService "OpenHands: the night's work" "") {
-          serviceConfig.ExecStartPre = [
-            "-${pkgs.coreutils}/bin/rm -f ${triggerDir}/start"
-            # A deploy leaves the night copy running as it was; each night
-            # starts it fresh. The script waits for it to answer.
-            # "-": if it will not start, the script still runs and raises the alert.
-            "-+${pkgs.systemd}/bin/systemctl restart podman-openhands-night.service"
-          ];
-        };
-        openhands-overnight-check = nightService "OpenHands: list tonight's work, run nothing" "--check";
+          # Pushes an agent/ branch and opens its pull request when the day agent
+          # leaves a request in its folder.
+          openhands-pr-helper = {
+            description = "OpenHands day copy: open the pull requests it asks for";
+            # A request that stays put would otherwise restart this without end,
+            # using up GitHub's hourly limit.
+            startLimitIntervalSec = 600;
+            startLimitBurst = 20;
+            path = with pkgs; [
+              bash
+              coreutils
+              curl
+              gh
+              git
+              gnugrep
+              gnused
+              jq
+              python3
+            ];
+            environment = {
+              PROJECTS = "/run/openhands-pr-helper/projects";
+              PR_STATE = "/var/lib/openhands-pr-helper";
+              GITHUB_TOKEN_FILE = writeToken;
+              LLM_KEY_FILE = modelKey;
+            };
+            serviceConfig = {
+              Type = "oneshot";
+              User = "openhands";
+              EnvironmentFile = envFile "day";
+              StateDirectory = "openhands-pr-helper";
+              RuntimeDirectory = "openhands-pr-helper";
+              # Riley's home is closed to this user, so only the agent's folder is
+              # mounted into the service.
+              BindPaths = "${cfg.day.projectsDir}:/run/openhands-pr-helper/projects";
+              ExecStart = "${pkgs.bash}/bin/bash ${./overnight}/pr-helper.sh";
+              TimeoutStartSec = "15min";
+            };
+          };
 
-        # Pushes an agent/ branch and opens its pull request when the day agent
-        # leaves a request in its folder.
-        openhands-pr-helper = {
-          description = "OpenHands day copy: open the pull requests it asks for";
-          # A request that stays put would otherwise restart this without end,
-          # using up GitHub's hourly limit.
-          startLimitIntervalSec = 600;
-          startLimitBurst = 20;
-          path = with pkgs; [
-            bash
-            coreutils
-            curl
-            gh
-            git
-            gnugrep
-            gnused
-            jq
-            python3
-          ];
-          environment = {
-            PROJECTS = "/run/openhands-pr-helper/projects";
-            PR_STATE = "/var/lib/openhands-pr-helper";
-            GITHUB_TOKEN_FILE = writeToken;
-            LLM_KEY_FILE = modelKey;
+          # Skipped until openhands-keys has fetched the model's key.
+          openhands-day-configure = {
+            description = "OpenHands day copy: model, no-prompts and phone tool settings";
+            wantedBy = [ "podman-openhands-day.service" ];
+            partOf = [ "podman-openhands-day.service" ];
+            after = [ "podman-openhands-day.service" ];
+            unitConfig.ConditionPathExists = modelKey;
+            environment = {
+              OPENHANDS_URL = dayUrl;
+              MODEL = model;
+              MODEL_BASE_URL = modelUrl;
+              MODEL_KEY_FILE = modelKey;
+            }
+            # The phone tools, as in the night copy (see ssh_config in the image).
+            // lib.optionalAttrs cfg.day.phoneTools { PHONE_HOST = "phone-host"; };
+            serviceConfig = {
+              Type = "oneshot";
+              # Stays active, so a deploy that changes these settings runs it again.
+              RemainAfterExit = true;
+              User = "openhands";
+              EnvironmentFile = envFile "day";
+              ExecStart = "${python} ${./configure.py}";
+            };
           };
-          serviceConfig = {
-            Type = "oneshot";
-            User = "openhands";
-            EnvironmentFile = envFile "day";
-            StateDirectory = "openhands-pr-helper";
-            RuntimeDirectory = "openhands-pr-helper";
-            # Riley's home is closed to this user, so only the agent's folder is
-            # mounted into the service.
-            BindPaths = "${cfg.day.projectsDir}:/run/openhands-pr-helper/projects";
-            ExecStart = "${pkgs.bash}/bin/bash ${./overnight}/pr-helper.sh";
-            TimeoutStartSec = "15min";
-          };
-        };
 
-        # Skipped until openhands-keys has fetched the model's key.
-        openhands-day-configure = {
-          description = "OpenHands day copy: model, no-prompts and phone tool settings";
-          wantedBy = [ "podman-openhands-day.service" ];
-          partOf = [ "podman-openhands-day.service" ];
-          after = [ "podman-openhands-day.service" ];
-          unitConfig.ConditionPathExists = modelKey;
-          environment = {
-            OPENHANDS_URL = dayUrl;
-            MODEL = model;
-            MODEL_BASE_URL = modelUrl;
-            MODEL_KEY_FILE = modelKey;
-          }
-          # The phone tools, as in the night copy (see ssh_config in the image).
-          // lib.optionalAttrs cfg.day.phoneTools { PHONE_HOST = "phone-host"; };
-          serviceConfig = {
-            Type = "oneshot";
-            # Stays active, so a deploy that changes these settings runs it again.
-            RemainAfterExit = true;
-            User = "openhands";
-            EnvironmentFile = envFile "day";
-            ExecStart = "${python} ${./configure.py}";
+          openhands-day-recover = {
+            description = "OpenHands day copy: resume a chat that filled the context";
+            environment.OPENHANDS_URL = dayUrl;
+            serviceConfig = {
+              Type = "oneshot";
+              User = "openhands";
+              EnvironmentFile = envFile "day";
+              StateDirectory = "openhands-recover";
+              # Once a minute: keep "Starting..." lines out of the journal.
+              LogLevelMax = "notice";
+              ExecStart = "${python} ${recover}";
+            };
           };
         };
-
-        openhands-day-recover = {
-          description = "OpenHands day copy: resume a chat that filled the context";
-          environment.OPENHANDS_URL = dayUrl;
-          serviceConfig = {
-            Type = "oneshot";
-            User = "openhands";
-            EnvironmentFile = envFile "day";
-            StateDirectory = "openhands-recover";
-            # Once a minute: keep "Starting..." lines out of the journal.
-            LogLevelMax = "notice";
-            ExecStart = "${python} ${recover}";
-          };
-        };
-      };
       paths.openhands-pr-helper = {
         wantedBy = [ "paths.target" ];
         pathConfig.PathExistsGlob = "${cfg.day.projectsDir}/.pr-requests/*.md";

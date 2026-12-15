@@ -27,6 +27,8 @@ ok() { printf 'ok    [%s] %s\n' "$1" "$2"; pass=$((pass + 1)); }
 no() { printf 'FAIL  [%s] %s\n' "$1" "$2"; failed=$((failed + 1)); }
 note() { printf 'note  [%s] %s\n' "$1" "$2"; }
 x() { "$run" exec "openhands-$1" sh -c "$2" 2>&1; }
+# net_of <container copy> <Gateway|IPAddress> <network copy>: a field of that container's network.
+net_of() { "$run" inspect "openhands-$1" --format "{{(index .NetworkSettings.Networks \"openhands-$3\").$2}}" 2>/dev/null; }
 
 # connect <copy> <ip> <port>: 0 if a TCP connection is made, within 6 seconds.
 connect() { "$run" exec "openhands-$1" timeout 6 bash -c "exec 3<>/dev/tcp/$2/$3" >/dev/null 2>&1; }
@@ -34,7 +36,9 @@ must_connect() { if connect "$1" "$2" "$3"; then ok "$1" "reaches $2:$3 ($4)"; e
 must_not_connect() { if connect "$1" "$2" "$3"; then no "$1" "reaches $2:$3 ($4), but must not"; else ok "$1" "blocked: $2:$3 ($4)"; fi; }
 http() { x "$1" "curl -sS -m 15 -o /dev/null -w '%{http_code}' '$2' 2>/dev/null; true"; }
 
-echo "== host: $(date -Is)  walls: $(systemctl is-active openhands-wall.service)  network: $(systemctl is-active openhands-network.service)"
+echo "== host: $(date -Is)  walls: $(systemctl is-active openhands-wall.service)  tailnet check: $(systemctl is-failed openhands-tailnet-check.service)"
+"$run" network ls --format '{{.Name}} {{.NetworkInterface}}' 2>/dev/null | grep -E '^openhands' || true
+if "$run" network exists openhands 2>/dev/null; then note host "the old shared network 'openhands' still exists (the night copy was on it; it goes at the night's next start)"; fi
 "$run" ps --format '{{.Names}} {{.Status}}' --filter name=openhands-
 nft list table inet openhands_wall 2>&1 | head -40
 
@@ -58,10 +62,28 @@ for copy in day night; do
   must_not_connect "$copy" "$desktop_tailnet" 22 "the desktop's ssh, by its tailnet address"
   must_not_connect "$copy" "$desktop_tailnet" 8100 "another desktop port (the day page)"
   must_not_connect "$copy" "$desktop_tailnet" 3010 "another desktop port (Homepage)"
-  must_not_connect "$copy" 10.90.0.1 8888 "SearXNG by the bridge address (only the tailnet address is a door)"
-  must_not_connect "$copy" 10.90.0.1 9100 "another desktop port by the bridge address"
+  gw="$(net_of "$copy" Gateway "$copy")"
+  must_not_connect "$copy" "$gw" 8888 "SearXNG by its own bridge address (only the tailnet address is a door)"
+  must_not_connect "$copy" "$gw" 9100 "another desktop port by its own bridge address"
+  must_not_connect "$copy" "$desktop_tailnet" 8101 "the night page by the desktop's tailnet address"
   [[ -n "$router" ]] && must_not_connect "$copy" "$router" 80 "the router (LAN)"
   [[ -n "$desktop_lan" ]] && must_not_connect "$copy" "$desktop_lan" 22 "the desktop by its LAN address"
+
+  echo "-- the other copy (each copy has its own network)"
+  other=night; [[ "$copy" == night ]] && other=day
+  nets="$("$run" inspect "openhands-$copy" --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}')"
+  [[ "$nets" == "openhands-$copy " ]] && ok "$copy" "is on exactly one network, openhands-$copy" || no "$copy" "is on these networks: $nets"
+  other_ip="$(net_of "$other" IPAddress "$other")"; other_gw="$(net_of "$other" Gateway "$other")"
+  if [[ -n "$other_ip" ]]; then
+    must_not_connect "$copy" "$other_ip" 8000 "the $other copy's agent server"
+    must_not_connect "$copy" "$other_ip" 22 "the $other copy, any port"
+    must_not_connect "$copy" "$other_gw" 22 "the $other copy's bridge address (ssh to the host)"
+    must_not_connect "$copy" "$other_gw" 53 "the $other copy's DNS"
+    c="$(x "$copy" "curl -sS -m 6 -o /dev/null -w '%{http_code}' http://$other_ip:8000/ 2>/dev/null; true")"
+    [[ "$c" == 000 ]] && ok "$copy" "an HTTP request to the $other copy's agent server gets no answer" || no "$copy" "the $other copy's agent server answered with $c"
+  else
+    no "$copy" "could not find the $other copy's address (is it running?)"
+  fi
 
   echo "-- the phone tools"
   out="$(x "$copy" 'phone-tools devices'; echo "rc=$?")"

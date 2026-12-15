@@ -49,6 +49,13 @@ pkgs.runCommand "openhands-overnight-tests"
     cp ${../modules/services/openhands/idmap-probe.sh} idmap-probe.sh
     cp ${../modules/services/openhands/test_idmap.py} test_idmap.py
     python3 -B test_idmap.py
+    cp ${../modules/services/openhands/network-ensure.sh} network-ensure.sh
+    cp ${../modules/services/openhands/test_networks.py} test_networks.py
+    python3 -B test_networks.py
+    cp ${../modules/services/openhands/tailnet-check.sh} tailnet-check.sh
+    cp ${../modules/services/openhands/ntfy-alert.sh} ntfy-alert.sh
+    cp ${../modules/services/openhands/test_tailnet_check.py} test_tailnet_check.py
+    python3 -B test_tailnet_check.py
     python3 -B overnight/test_overnight.py
     TRIGGER_SCRIPT=${../minty/overnight-agent/overnight-trigger.sh} python3 -B overnight/test_host.py
     touch $out

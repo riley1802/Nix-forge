@@ -110,7 +110,7 @@ The night copy (and the day copy, with the same key) signs in to this desktop wi
 - **While the Fold is plugged in, the night copy has the use of your phone:** it can install any APK on it, open any app, see the screen, read the clipboard, and tap and type anywhere. Unplug it at night unless you want that.
 - On the desktop, only a fixed list of mobile-mcp tools gets through. Uninstalling an app, wiping app data, running several tools in one call and the cloud devices are not on it.
 - Maestro is left out: a Maestro test flow can read any file of your desktop user. (The laptop agent's phone key still allows it.)
-- The key works only from the OpenHands containers' own network (`10.90.0.0/24`), and the day copy now uses the same key (read-only, same limits). No other container is let in to the SSH port by this module.
+- The key works only from the two OpenHands networks (`10.90.1.0/24` for the day copy, `10.90.2.0/24` for the night copy), and the day copy now uses the same key (read-only, same limits). No other container is let in to the SSH port by this module.
 - Both copies run their own build of the image, with `ssh` and the tools in `image/tools.list` added (`openhands-image-night.service`, `openhands-image-day.service`). The first build after an OpenHands change needs internet.
 - If the desktop's tools cannot be reached, the task carries on and says nothing was tested on screen.
 

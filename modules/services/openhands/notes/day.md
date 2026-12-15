@@ -10,7 +10,7 @@ You run in a container on Riley's desktop. Nothing asks before you run a command
 
 ## The network
 - Open: the internet, GitHub, PolyStrata (your model), SearXNG at `https://nixos.taile9f484.ts.net:8888` and Crawl4AI at `https://nixos.taile9f484.ts.net:11235`.
-- Refused at once: every other machine on Riley's network (the Pi, Minty except PolyStrata), every other port of the desktop, and the home network. Do not retry.
+- Refused at once: every other machine on Riley's network (the Pi, Minty except PolyStrata), every other port of the desktop, the other copy of OpenHands, and the home network. Do not retry.
 
 ## Sudo and GitHub
 - `sudo` works, and makes you root inside this container only. Do not use it to write in `/projects` or `/knowledge-base`: root's writes there are refused. Write as yourself.

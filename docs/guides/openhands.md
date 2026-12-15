@@ -10,7 +10,7 @@ OpenHands is your coding agent with a web page. You give it a task in a chat; it
 | Day page | https://nixos.taile9f484.ts.net:8100 (tailnet only) |
 | Night page | https://nixos.taile9f484.ts.net:8101 (tailnet only; the night's chats show up here) |
 | Local ports | 127.0.0.1:8100 and 127.0.0.1:8101 |
-| Units | `podman-openhands-day.service`, `podman-openhands-night.service`, `openhands-wall.service`, `openhands-network.service`, `openhands-image-day.service`, `openhands-image-night.service`, `openhands-repo-copies.timer`, `openhands-day-configure.service`, `openhands-day-recover.timer`, `openhands-pr-helper.path`; the night's are in [overnight-agent.md](overnight-agent.md) |
+| Units | `podman-openhands-day.service`, `podman-openhands-night.service`, `openhands-wall.service`, `openhands-network-day.service`, `openhands-network-night.service`, `openhands-tailnet-check.service`, `openhands-image-day.service`, `openhands-image-night.service`, `openhands-repo-copies.timer`, `openhands-day-configure.service`, `openhands-day-recover.timer`, `openhands-pr-helper.path`; the night's are in [overnight-agent.md](overnight-agent.md) |
 | Config | `modules/services/openhands/openhands.nix` |
 | Image | `ghcr.io/openhands/agent-canvas:1.54.0`, pinned by digest, plus the tools in `image/tools.list`; both copies get their own build (`openhands-image-day.service`, `openhands-image-night.service`). 4.7 GB base, 6.7 GB with the tools |
 | Model | `qwen4-35b-a3b-ista-iq3xxs-q8t-256k` on Minty (PolyStrata, port 8090) |
@@ -18,7 +18,7 @@ OpenHands is your coding agent with a web page. You give it a task in a chat; it
 | Knowledge folder | `/home/rileyt/knowledge-base`, a plain folder both copies write research notes to (`/knowledge-base` inside) |
 | Repo copies | `/var/lib/openhands/repos`: Nix-forge and Cassini, refreshed every 10 minutes by `openhands-repo-copies.timer`, read-only in both copies (`/repos` inside) |
 | Skills | Riley's 14 skills plus `planning`, in both copies at `~/.agents/skills`; `riley-core.md` is in every chat |
-| Network | its own Podman network `openhands` (`10.90.0.0/24`) behind the wall (`openhands-wall.service`) |
+| Network | each copy has its own Podman network, `openhands-day` (`10.90.1.0/24`) and `openhands-night` (`10.90.2.0/24`), both behind the wall (`openhands-wall.service`); the two cannot reach each other |
 | Chats and settings | Podman volumes `openhands-day-data`, `openhands-night-data` |
 | Secrets | `/var/lib/openhands/day/env`, `/var/lib/openhands/night/env`, `/var/lib/openhands/polystrata.key`, `/var/lib/openhands/github-write.token` (not in git) |
 
@@ -94,7 +94,7 @@ Do these in order, on the desktop, once per change of this kind. They are why th
    pkexec env "PATH=$PATH" bash "$PWD/modules/services/openhands/idmap-probe.sh"
    ```
    Check: it ends `idmap-probe: the mounts work the way openhands.nix writes them.` The output is also saved in `/var/tmp/idmap-probe.log`.
-3. **Merge and let it deploy.** The day copy restarts; the night copy keeps running as it was and picks the change up at its next start (each night starts it fresh).
+3. **Merge and let it deploy.** The day copy restarts onto its own new network (`openhands-day`). The night copy keeps running as it was, on the old shared network if it was on one, and moves to `openhands-night` at its next start (each night starts it fresh); that start also removes the old shared network. Until then the night copy is exactly as it was before this change.
 4. **Prove the walls** with the command under [The walls](#the-walls). Then start a **New Chat** in OpenHands.
 
 The day copy's saved chats move with it: its data volume is handed to the container's new user number on each start (`:U`). If you ever turn the walls off again, the volume's files have to be handed back to the old user number first; ask Claude to do that.
@@ -139,7 +139,7 @@ Both copies run behind the same four walls. They only work together, so the copi
 
 1. **Root is nobody.** `sudo` works inside the container, but root there is an unused number on this desktop (`--userns=auto`), so a break-out is nobody, not you.
 2. **Only these folders.** `/projects` (its own work), `/knowledge-base` (research notes), `/repos` (read-only copies of Nix-forge and Cassini), and the phone tools. Files it writes into `/projects` and `/knowledge-base` land owned by `rileyt` (the night's own folder: by `openhands`). It cannot see the rest of `/home/rileyt`.
-3. **The network.** The internet and GitHub are open. Closed: the home network, the tailnet and this desktop itself (`100.64.0.0/10`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), except PolyStrata on Minty (port 8090), SearXNG (8888) and Crawl4AI (11235) by this desktop's tailnet name, and the phone gate. Blocked calls fail at once.
+3. **The network.** The internet and GitHub are open. Closed: the home network, the tailnet and this desktop itself (`100.64.0.0/10`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), except PolyStrata on Minty (port 8090), SearXNG (8888) and Crawl4AI (11235) by this desktop's tailnet name, and the phone gate. Blocked calls fail at once. The two copies are on separate networks and cannot reach each other (not even the night copy's agent server on port 8000).
 4. **GitHub.** The day copy reads with a read-only token (`GH_TOKEN`) and asks the pull request helper to open PRs. The night copy has no token inside.
 
 Each copy is told this in a short note it always reads (`modules/services/openhands/notes/`). What it does not stop: the agent can still delete or ruin everything in its own folders and the knowledge folder, and what it reads from the internet can mislead it. Keep your own work out of those folders.
@@ -172,7 +172,7 @@ Both copies have the same tools, from one list: `modules/services/openhands/imag
 - Research notes go in `/home/rileyt/knowledge-base` with their source links. It is a plain folder with no history; searching it with a re-ranker comes later (roadmap).
 
 ### Phone tools in the day copy
-The day copy has the night copy's phone tools, with the same limits: the emulator, and the Fold only when it is plugged in. No Maestro. Both use one key that can only run the phone gate. See [overnight-agent.md](overnight-agent.md#screen-tests).
+The day copy has the night copy's phone tools, with the same limits: the emulator, and the Fold only when it is plugged in. No Maestro. Both use one key that can only run the phone gate. In the day copy they are an MCP server called `nixforge-phone`. That is the only MCP server Nix ever adds, changes or removes: one you add yourself on the page (even one called `mobile`) is left exactly as you made it. See [overnight-agent.md](overnight-agent.md#screen-tests).
 
 ### Pull requests from the day agent
 Ask it in the chat: "open a pull request". It commits on an `agent/...` branch and leaves a request file in `agent-projects/.pr-requests/`. `openhands-pr-helper` on the desktop pushes that branch, opens the PR and writes the answer next to the request.
@@ -186,7 +186,7 @@ Ask it in the chat: "open a pull request". It commits on an `agent/...` branch a
   ```
 
 ### Settings that come back
-Nix sets the model, the 200,000-token summarising point, the timeouts (30 minutes for a reply, 10 minutes of silence for a command), the no-prompts setting and the phone tools. You can change them on the page, but they are put back the next time the day copy restarts. To change one for good, edit `modules/services/openhands/configure.py`.
+Nix sets the model, the 200,000-token summarising point, the timeouts (30 minutes for a reply, 10 minutes of silence for a command), the no-prompts setting and the `nixforge-phone` MCP server. You can change them on the page, but they are put back the next time the day copy restarts. To change one for good, edit `modules/services/openhands/configure.py`.
 
 ### When a chat fills the model's memory
 If a chat stops with a message that it `exceeds the context window`, a timer summarises it and starts it again within about a minute, at most 3 times per chat.
@@ -286,12 +286,22 @@ The container has it written in. Update `modelHostIp` in `openhands.nix`.
 **A copy will not start**
 Both copies need the wall and their network first:
 ```sh
-systemctl status openhands-wall.service openhands-network.service --no-pager
+systemctl status openhands-wall.service openhands-network-day.service openhands-network-night.service --no-pager
 ```
 ```sh
 journalctl -u podman-openhands-day.service -b -n 30 --no-pager
 ```
 `openhands-wall.service` failed: its rules are in `modules/services/openhands/wall/wall.nft.in`; `nft list table inet openhands_wall` shows what is loaded. A copy that will not start without its wall is on purpose.
+
+**`openhands-tailnet-check.service` is red (and ntfy told you)**
+The desktop's tailnet address is not the one in the options, so SearXNG and Crawl4AI do not answer inside the containers. The message says both addresses:
+```sh
+journalctl -u openhands-tailnet-check.service -n 5 --no-pager
+```
+Set `my.services.openhands.wall.desktopTailnetIp` in `hosts/nixos/default.nix` to the address it names. It is checked again each time a copy starts, at boot and at the start of each night, and goes green by itself once it matches. The copies keep running meanwhile.
+
+**A network is wrong ("Stop it first")**
+`openhands-network-day.service` made the network again because an option changed, but a container was on it. Stop that copy (`pkexec systemctl stop podman-openhands-day.service`), then start it.
 
 **A copy's image did not build**
 ```sh
@@ -313,7 +323,7 @@ That is normal on a new browser or device. Run step 5 again.
 
 ## Remove it
 1. Delete the `enable` line (see above) and let it deploy.
-2. The containers' network stays until you remove it: `pkexec podman network rm openhands`.
+2. The containers' networks stay until you remove them: `pkexec podman network rm openhands-day openhands-night`.
 3. To also delete chats and keys (this cannot be undone):
    ```sh
    pkexec podman volume rm openhands-day-data openhands-night-data
