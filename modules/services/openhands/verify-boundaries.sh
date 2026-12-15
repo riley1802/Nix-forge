@@ -8,6 +8,14 @@
 set -uo pipefail
 run="${CONTAINER:-podman}"
 log="${1:-/var/tmp/openhands-boundaries.log}"
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# The day copy's phone tools server, by the name configure.py saves it under,
+# so a rename there cannot leave this check behind (test_verify_boundaries.py).
+phone_server="$(sed -nE 's/^PHONE_SERVER = "([^"]+)".*/\1/p' "$script_dir/configure.py")"
+# nft as openhands-wall.service runs it: under pkexec the PATH is the user's,
+# which has no nft.
+nft_bin="$(command -v nft 2>/dev/null ||
+  systemctl show -p ExecStart --value openhands-wall.service 2>/dev/null | grep -o '/nix/store/[^ ;]*/bin/nft' | head -n 1)"
 owner="${OWNER_USER:-rileyt}"
 # The machines the walls are checked against (tailnet addresses, `tailscale status`).
 pi=100.96.188.54
@@ -40,7 +48,11 @@ echo "== host: $(date -Is)  walls: $(systemctl is-active openhands-wall.service)
 "$run" network ls --format '{{.Name}} {{.NetworkInterface}}' 2>/dev/null | grep -E '^openhands' || true
 if "$run" network exists openhands 2>/dev/null; then note host "the old shared network 'openhands' still exists (the night copy was on it; it goes at the night's next start)"; fi
 "$run" ps --format '{{.Names}} {{.Status}}' --filter name=openhands-
-nft list table inet openhands_wall 2>&1 | head -40
+if [[ -n "$nft_bin" ]]; then
+  "$nft_bin" list table inet openhands_wall 2>&1 | head -40
+else
+  note host "nft is not on PATH or in openhands-wall.service, so the wall rules are not printed"
+fi
 
 for copy in day night; do
   echo
@@ -154,8 +166,9 @@ import json,os,urllib.request
 r=urllib.request.Request('http://127.0.0.1:8000/api/settings',headers={'X-Session-API-Key':os.environ['LOCAL_BACKEND_API_KEY']})
 d=json.load(urllib.request.urlopen(r))
 c=d['conversation_settings']
-print(c['confirmation_mode'], c['security_analyzer'], 'mobile' in (d['agent_settings'].get('mcp_config') or {}))\"")"
-    [[ "$out" == "False none True" ]] && ok day "never asks (confirmation_mode off, security analyzer none); phone tools registered" || no day "settings read '$out' (wanted: False none True)"
+p=(d['agent_settings'].get('mcp_config') or {}).get('$phone_server') or {}
+print(c['confirmation_mode'], c['security_analyzer'], bool(p) and p.get('enabled', True) is True)\"")"
+    [[ "$out" == "False none True" ]] && ok day "never asks (confirmation_mode off, security analyzer none); phone tools '$phone_server' registered and enabled" || no day "settings read '$out' (wanted: False none True; phone tools server '${phone_server:-unknown: no PHONE_SERVER in configure.py}' present and enabled)"
   fi
 done
 
