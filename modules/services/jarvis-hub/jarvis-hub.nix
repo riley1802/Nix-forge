@@ -1,20 +1,20 @@
 # Cassini hub: the one service the Cassini app talks to (plan item 2,
 # /mnt/project-files/plans/jarvis-vision.md). Section 1 of the build:
-# typed chat from the app to the router and Flint, with Flint's real loading
-# stages and the "Queued, you're next" stage, and the per-chat switch
-# Auto / Fast / Smart / Flint (Auto is the default; the router picks).
+# typed chat from the app to the models on Minty, with real loading stages and
+# the "Queued, you're next" stage, and the per-chat switch Auto / Fast /
+# Smart / Flint.
 #
-# Files (this directory):
-#   hub/         the service: FastAPI, async, one WebSocket per app (app.py),
-#                Flint on Minty with observed stages and a queue (flint.py),
-#                the "jarvis" database and its numbered schema steps (db.py)
-#                and sign-in: passkey or 4-digit PIN, 15-minute lockout after
-#                10 wrong tries (auth.py)
-#   assetlinks.py  the one public file (see Passkeys below)
-#   PROTOCOL.md  every WebSocket message, for the app
-#   tests/       run by `nix flake check` (checks.jarvis-hub in flake.nix):
-#                a throwaway Postgres, a fake Flint, a fake router and a
-#                software passkey
+# The code lives in the Cassini repo (backend/hub), and only there (Riley's
+# pick, Dec 15 2026; Cassini is public so nothing needs a token to fetch it).
+# This module fetches it at the commit pinned below (`source`): a hub change
+# is a Cassini PR, then a Nix-forge PR that moves the pin. checks.jarvis-hub
+# runs Cassini's hub tests at that same commit.
+#
+# Models: PolyStrata on Minty (port 8090, over the tailnet), one model loaded
+# at a time. Each chat mode names its model (modeModels; Riley's picks, Dec 15
+# 2026: Auto and Fast Qwen3.6, Smart Qwen4, Flint Flint), and a mode whose
+# model isn't loaded shows Loading model while PolyStrata switches. The hub
+# has its own PolyStrata key (secrets/cassini-hub-polystrata.age).
 #
 # Listens on 127.0.0.1:8093. The app reaches it over the tailnet only, at
 # https://<this machine's tailnet name>:8443, through Tailscale Serve
@@ -37,9 +37,6 @@
 # postgresql-setup stops and starts the whole target (seen on the first
 # deploy, Dec 2 2026, 00:40 Central). Say so before merging such a change.
 #
-# Flint: llama-server on Minty (flintUrl), reached over Tailscale. The hub
-# never starts or stops it: Minty's llama-server unloads Flint after 20 idle
-# minutes by itself (--sleep-idle-seconds) and a chat wakes it.
 {
   config,
   lib,
@@ -60,14 +57,14 @@ let
     ps.webauthn
     ps.websockets
   ]);
-  src = lib.fileset.toSource {
-    root = ./.;
-    fileset = lib.fileset.unions [
-      ./main.py
-      ./assetlinks.py
-      ./hub
-    ];
+  # Cassini's hub, at the commit this pins (see the top of this file).
+  cassini = pkgs.fetchFromGitHub {
+    owner = "riley1802";
+    repo = "Cassini";
+    rev = "b90a26932bd47181f67bfcd68345d07d80a19d97";
+    hash = lib.fakeHash;
   };
+  src = "${cassini}/backend/hub";
   hardening = {
     ProtectSystem = "strict";
     ProtectHome = true;
@@ -82,20 +79,35 @@ let
 in
 {
   options.my.services.jarvis-hub = {
-    enable = lib.mkEnableOption "the Cassini hub (chat from the app to the router and Flint)";
-    flintUrl = lib.mkOption {
+    enable = lib.mkEnableOption "the Cassini hub (chat from the app to the models on Minty)";
+    source = lib.mkOption {
       type = lib.types.str;
-      default = "";
-      example = "http://100.x.y.z:8080";
-      description = ''
-        Flint's llama-server on Minty, over Tailscale. Empty: the hub runs
-        and says Flint isn't set up yet.
-      '';
+      default = src;
+      readOnly = true;
+      description = "The hub's code: Cassini's backend/hub at the pinned commit (checks.jarvis-hub tests it).";
     };
-    flintKeyFile = lib.mkOption {
-      type = lib.types.nullOr lib.types.path;
-      default = null;
-      description = "File holding the API key of Flint's llama-server (an agenix secret).";
+    polystrataUrl = lib.mkOption {
+      type = lib.types.str;
+      default = "https://rileys-minty.taile9f484.ts.net:8090";
+      description = "PolyStrata on Minty, over the tailnet (Tailscale Serve's HTTPS on 8090).";
+    };
+    polystrataKeyFile = lib.mkOption {
+      type = lib.types.path;
+      default = config.age.secrets.cassini-hub-polystrata.path;
+      defaultText = lib.literalExpression "config.age.secrets.cassini-hub-polystrata.path";
+      description = "The hub's own PolyStrata key (secrets/cassini-hub-polystrata.age).";
+    };
+    modeModels = lib.mkOption {
+      type = lib.types.attrsOf lib.types.str;
+      # Riley's picks, Dec 15 2026. A mode left out keeps its old way: the
+      # phone for Fast and Smart, the router for Auto.
+      default = {
+        auto = "qwen3.6-35b-a3b-ud-q3_k_m";
+        fast = "qwen3.6-35b-a3b-ud-q3_k_m";
+        smart = "qwen4-35b-a3b-ista-iq3xxs-q8t";
+        flint = "flint-40b-a2.5b-ud-q3_k_xl";
+      };
+      description = "The PolyStrata model that answers each chat mode (auto, fast, smart, flint).";
     };
     autoPhoneModel = lib.mkOption {
       type = lib.types.enum [
@@ -144,6 +156,15 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    # The hub's own PolyStrata key (Riley's pick, Dec 15 2026); root-only,
+    # handed to the hub as a credential.
+    age.secrets.cassini-hub-polystrata = {
+      file = ../../../secrets/cassini-hub-polystrata.age;
+      mode = "0400";
+      owner = "root";
+      group = "root";
+    };
+
     users.users.jarvis = {
       isSystemUser = true;
       group = "jarvis";
@@ -174,15 +195,18 @@ in
       environment = {
         JARVIS_DB_DSN = "postgresql:///jarvis?host=/run/postgresql";
         JARVIS_ROUTER_URL = "http://127.0.0.1:8091";
-        JARVIS_FLINT_URL = cfg.flintUrl;
+        # The hub's model client is still called Flint in its code; it now
+        # talks to PolyStrata, which serves every model.
+        JARVIS_FLINT_URL = cfg.polystrataUrl;
+        JARVIS_FLINT_KEY_FILE = "%d/polystrata-key";
+        JARVIS_MODE_MODELS = lib.concatStringsSep "," (
+          lib.mapAttrsToList (mode: model: "${mode}=${model}") cfg.modeModels
+        );
         JARVIS_AUTO_PHONE_MODEL = cfg.autoPhoneModel;
       }
       // lib.optionalAttrs passkeysOn {
         JARVIS_RP_ID = cfg.passkey.rpId;
         JARVIS_APP_CERTS = lib.concatStringsSep "," cfg.passkey.appCertSha256;
-      }
-      // lib.optionalAttrs (cfg.flintKeyFile != null) {
-        JARVIS_FLINT_KEY_FILE = "%d/flint-key";
       };
       serviceConfig = {
         ExecStart = "${python}/bin/python3 -I ${src}/main.py --host 127.0.0.1 --port ${toString port}";
@@ -190,7 +214,7 @@ in
         Group = "jarvis";
         Restart = "always";
         RestartSec = 2;
-        LoadCredential = lib.optional (cfg.flintKeyFile != null) "flint-key:${cfg.flintKeyFile}";
+        LoadCredential = [ "polystrata-key:${cfg.polystrataKeyFile}" ];
         MemoryMax = "1G";
         RestrictAddressFamilies = [
           "AF_INET"
@@ -198,7 +222,7 @@ in
           "AF_UNIX"
         ];
         # Loopback (the router, the app's local tests) and the tailnet
-        # (Flint on Minty), nothing else.
+        # (PolyStrata on Minty), nothing else.
         IPAddressAllow = [
           "localhost"
           "100.64.0.0/10"
