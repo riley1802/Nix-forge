@@ -1,8 +1,8 @@
 # OpenHands
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/openhands/` · **Last checked:** 2026-12-13
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/openhands/` · **Last checked:** 2026-12-14
 
-OpenHands is your coding agent with a web page. You give it a task in a chat; it reads and edits files and runs commands using Qwen4 on Minty. It comes in two copies: the **day** copy asks you only before actions it rates high-risk, the **night** copy runs unattended for the [overnight agent](overnight-agent.md). Neither can push to GitHub by itself.
+OpenHands is your coding agent with a web page. You give it a task in a chat; it reads and edits files and runs commands using Qwen4 on Minty. It comes in two copies: the **day** copy and the **night** copy, which runs unattended for the [overnight agent](overnight-agent.md). **Neither ever asks before an action.** What limits them is their container: a wall around its network, root that is nobody on this desktop, and a short list of folders it may touch ([The walls](#the-walls)). Neither can push to GitHub by itself.
 
 ## At a glance
 | | |
@@ -10,11 +10,15 @@ OpenHands is your coding agent with a web page. You give it a task in a chat; it
 | Day page | https://nixos.taile9f484.ts.net:8100 (tailnet only) |
 | Night page | https://nixos.taile9f484.ts.net:8101 (tailnet only; the night's chats show up here) |
 | Local ports | 127.0.0.1:8100 and 127.0.0.1:8101 |
-| Units | `podman-openhands-day.service`, `podman-openhands-night.service`, `openhands-day-configure.service`, `openhands-day-recover.timer`, `openhands-pr-helper.path`; the night's are in [overnight-agent.md](overnight-agent.md) |
+| Units | `podman-openhands-day.service`, `podman-openhands-night.service`, `openhands-wall.service`, `openhands-network.service`, `openhands-image-day.service`, `openhands-image-night.service`, `openhands-repo-copies.timer`, `openhands-day-configure.service`, `openhands-day-recover.timer`, `openhands-pr-helper.path`; the night's are in [overnight-agent.md](overnight-agent.md) |
 | Config | `modules/services/openhands/openhands.nix` |
-| Image | `ghcr.io/openhands/agent-canvas:1.54.0`, pinned by digest, about 6.6 GB |
+| Image | `ghcr.io/openhands/agent-canvas:1.54.0`, pinned by digest, plus the tools in `image/tools.list`; both copies get their own build (`openhands-image-day.service`, `openhands-image-night.service`). 4.7 GB base, 6.7 GB with the tools |
 | Model | `qwen4-35b-a3b-ista-iq3xxs-q8t-256k` on Minty (PolyStrata, port 8090) |
 | Day agent's files | `/home/rileyt/agent-projects`, its own clones (it sees this as `/projects`) |
+| Knowledge folder | `/home/rileyt/knowledge-base`, a plain folder both copies write research notes to (`/knowledge-base` inside) |
+| Repo copies | `/var/lib/openhands/repos`: Nix-forge and Cassini, refreshed every 10 minutes by `openhands-repo-copies.timer`, read-only in both copies (`/repos` inside) |
+| Skills | Riley's 14 skills plus `planning`, in both copies at `~/.agents/skills`; `riley-core.md` is in every chat |
+| Network | its own Podman network `openhands` (`10.90.0.0/24`) behind the wall (`openhands-wall.service`) |
 | Chats and settings | Podman volumes `openhands-day-data`, `openhands-night-data` |
 | Secrets | `/var/lib/openhands/day/env`, `/var/lib/openhands/night/env`, `/var/lib/openhands/polystrata.key`, `/var/lib/openhands/github-write.token` (not in git) |
 
@@ -64,7 +68,7 @@ Do these once, on the desktop, with Minty awake and PolyStrata running.
    ```sh
    journalctl -u openhands-day-configure.service -n 5 --no-pager
    ```
-   It says `day copy set: model saved, asks before risky actions`.
+   It says `day copy set: model saved, never asks before an action, phone tools on`.
 5. **Print the page's sign-in key.**
    Why: the page asks for it the first time you open it on each device.
    ```sh
@@ -74,6 +78,26 @@ Do these once, on the desktop, with Minty awake and PolyStrata running.
 6. **Open the page and sign in.**
    Open https://nixos.taile9f484.ts.net:8100, paste the key into **API Key**, press **Next**, then **Skip for now**. Do not press **Connect to OpenHands** (that is their paid cloud).
    Check: the page asks **What do you want to work on?**
+
+## Deploying a change to the container (image, wall, folders)
+Do these in order, on the desktop, once per change of this kind. They are why the first deploy is quick and safe.
+
+1. **Build the images first.**
+   Why: both copies now run an image built here. A deploy that has to build it waits about 8 minutes, and the deploy check gives up at 10.
+   ```sh
+   pkexec env "PATH=$PATH" bash "$PWD/modules/services/openhands/image/preload-images.sh"
+   ```
+   Check: it ends `preload-images: done` and lists `openhands-day` and `openhands-night`.
+2. **Check the folder mapping.**
+   Why: a container's user is an unused number on the desktop, and the folders it may use are shown to it mapped back to `rileyt`. The probe tries this with a throwaway container before the real ones depend on it.
+   ```sh
+   pkexec env "PATH=$PATH" bash "$PWD/modules/services/openhands/idmap-probe.sh"
+   ```
+   Check: it ends `idmap-probe: openhands.nix has the right order.`
+3. **Merge and let it deploy.** The day copy restarts; the night copy keeps running as it was and picks the change up at its next start (each night starts it fresh).
+4. **Prove the walls** with the command under [The walls](#the-walls). Then start a **New Chat** in OpenHands.
+
+The day copy's saved chats move with it: its data volume is handed to the container's new user number on each start (`:U`). If you ever turn the walls off again, the volume's files have to be handed back to the old user number first; ask Claude to do that.
 
 ## Use it
 ### Open a project
@@ -104,18 +128,51 @@ The agent can write anything in it, including a project's `.git` folder. Git or 
 - To see what it changed, ask it in the chat to show you the diff.
 - It can pull (with its read-only token) but not push. It opens pull requests by asking, see below.
 
-### When it asks you
-Most actions just run. Qwen4 rates each one, and only a **high-risk** one (or one it did not rate) stops with **Do you want to continue with this action?** Its instructions count things like changing system settings, deleting important files, running downloaded code and sending your data out.
+### It never asks
+Neither copy stops to ask before a command, a file change or a download. That was your pick on Dec 14, 2026: asking every time took too much attention, and a prompt the model rates itself is a smoke alarm, not a lock. The lock is the container ([The walls](#the-walls)).
 
-- Read it (click the line above to expand it). **Continue** (Ctrl+Enter) runs it. **Cancel** stops it.
-- The rating is the model judging its own action. It can get it wrong, so treat the prompt as a smoke alarm, not a lock. What really limits the agent is what its container can reach (below).
-- A chat keeps the setting it started with. After a change, start a **New Chat**.
+- Watch the chat as it works; **Pause** stops it. The agent writes a plan first (`PLAN.md`, below), so you can read what it means to do.
+- After a deploy that changes settings, start a **New Chat** in OpenHands. A chat keeps the settings, skills and notes it started with.
+
+### The walls
+Both copies run behind the same four walls. They only work together, so the copies will not start without the network wall (`openhands-wall.service`).
+
+1. **Root is nobody.** `sudo` works inside the container, but root there is an unused number on this desktop (`--userns=auto`), so a break-out is nobody, not you.
+2. **Only these folders.** `/projects` (its own work), `/knowledge-base` (research notes), `/repos` (read-only copies of Nix-forge and Cassini), and the phone tools. Files it writes into `/projects` and `/knowledge-base` land owned by `rileyt` (the night's own folder: by `openhands`). It cannot see the rest of `/home/rileyt`.
+3. **The network.** The internet and GitHub are open. Closed: the home network, the tailnet and this desktop itself (`100.64.0.0/10`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), except PolyStrata on Minty (port 8090), SearXNG (8888) and Crawl4AI (11235) by this desktop's tailnet name, and the phone gate. Blocked calls fail at once.
+4. **GitHub.** The day copy reads with a read-only token (`GH_TOKEN`) and asks the pull request helper to open PRs. The night copy has no token inside.
+
+Each copy is told this in a short note it always reads (`modules/services/openhands/notes/`). What it does not stop: the agent can still delete or ruin everything in its own folders and the knowledge folder, and what it reads from the internet can mislead it. Keep your own work out of those folders.
+
+Prove the walls from inside both running containers (needs your password, changes nothing that stays):
+```sh
+pkexec env "PATH=$PATH" bash "$PWD/modules/services/openhands/verify-boundaries.sh"
+```
+Check: the last lines say `passed: N   failed: 0`. The log is `/var/tmp/openhands-boundaries.log`; if a line says `FAIL`, send the log to Claude.
+
+The network rules alone, with no root and no real network (a throwaway lab):
+```sh
+nix shell nixpkgs#nftables nixpkgs#iproute2 nixpkgs#python3 nixpkgs#util-linux -c bash modules/services/openhands/wall/test-wall.sh
+```
+Check: `test-wall: every door and every wall behaves`.
 
 ### What the agent can and can't do
-- It can read and change anything in `/home/rileyt/agent-projects`, and use the internet and your tailnet from inside its container.
-- It cannot become root, and nothing else in your home folder is shared with it.
-- It can read this page's sign-in key from its own terminal, and with it could change its own settings. If a prompt mentions `API_KEY`, `/api/settings` or `confirmation_mode` and you did not ask for that, press **Cancel**. Nothing promises it will be rated high-risk.
-- On GitHub it can only read. Its token is in its terminal as `GH_TOKEN`; treat what it can read as seen by the model.
+- It can read and change anything in its own folder, write research notes to `/knowledge-base`, read the repo copies, use the internet, and use the three machine-local services above.
+- It cannot reach your other machines, your other desktop ports, the home network, the rest of your home folder, or any key or password. It cannot push to GitHub.
+- It can use `sudo` inside its container (to install a package, for example). Root's writes into `/projects` and `/knowledge-base` are refused, because those folders belong to its normal user.
+- It can read this page's sign-in key from its own terminal, and with it could change its own settings (even switch asking back on). That does not widen what the container can reach.
+- Treat what it reads on the web as untrusted: it can mislead the model. The walls decide what a misled model can do.
+
+### Tools inside the container
+Both copies have the same tools, from one list: `modules/services/openhands/image/tools.list`. Zip and unzip, 7-Zip, `uv`, Rust (rustc, cargo), `ripgrep`, `fd`, `jq`, Java 21, Gradle 9.9.2 and the Android SDK (platform 37, build tools 36), versions taken from Cassini's build files. To add a tool, add one line to the list (the file says how) and run `bash modules/services/openhands/image/verify-tools.sh` on the desktop; it builds the image and runs every tool's check. The next deploy builds the new image and both copies pick it up when they next start.
+
+### Skills, the plan and the knowledge folder
+- Riley's 14 skills, and a `planning` skill, are in both copies. `riley-core.md` (who you are, how to talk to you) is in every chat.
+- The planning skill tells the agent to write a thorough plan to `PLAN.md` in the task's folder before it changes anything, then follow it as a checklist and tick items off. `PLAN.md` never goes in a commit: git ignores it in every repo inside the container.
+- Research notes go in `/home/rileyt/knowledge-base` with their source links. It is a plain folder with no history; searching it with a re-ranker comes later (roadmap).
+
+### Phone tools in the day copy
+The day copy has the night copy's phone tools, with the same limits: the emulator, and the Fold only when it is plugged in. No Maestro. Both use one key that can only run the phone gate. See [overnight-agent.md](overnight-agent.md#screen-tests).
 
 ### Pull requests from the day agent
 Ask it in the chat: "open a pull request". It commits on an `agent/...` branch and leaves a request file in `agent-projects/.pr-requests/`. `openhands-pr-helper` on the desktop pushes that branch, opens the PR and writes the answer next to the request.
@@ -129,19 +186,19 @@ Ask it in the chat: "open a pull request". It commits on an `agent/...` branch a
   ```
 
 ### Settings that come back
-Nix sets the model, the 200,000-token summarising point, the timeouts (30 minutes for a reply, 10 minutes of silence for a command) and ask-on-high-risk. You can change them on the page, but they are put back the next time the day copy restarts. To change one for good, edit `modules/services/openhands/configure.py`.
+Nix sets the model, the 200,000-token summarising point, the timeouts (30 minutes for a reply, 10 minutes of silence for a command), the no-prompts setting and the phone tools. You can change them on the page, but they are put back the next time the day copy restarts. To change one for good, edit `modules/services/openhands/configure.py`.
 
 ### When a chat fills the model's memory
-If a chat stops with a message that it `exceeds the context window`, a timer summarises it and starts it again within about a minute, at most 3 times per chat. It keeps its approval setting.
+If a chat stops with a message that it `exceeds the context window`, a timer summarises it and starts it again within about a minute, at most 3 times per chat.
 
 ### After an OpenHands update
-The build refuses a new image line until the pull request instructions have been checked against it. On a machine with Docker or Podman, from the repo:
+The build refuses a new image line until the skills and pull request instructions have been checked against it (every chat must still get `riley-core.md` and the skill list). On a machine with Docker or Podman, from the repo:
 ```sh
 pkexec env CONTAINER=podman bash "$PWD/modules/services/openhands/test-image.sh"
 ```
 Check: `test-image: passed; wrote tested-image`. Commit `tested-image` with the new image line.
 
-The night copy runs its own build of the image with `ssh` added, for the phone tools ([Overnight agent](overnight-agent.md#screen-tests)).
+Both copies run their own build of that image with the tools list and `ssh` added (see Tools inside the container); `bash modules/services/openhands/image/verify-tools.sh` runs every tool's check in a fresh build.
 
 ## Start, stop, restart
 Each asks for your password. For the night copy, put `night` in place of `day`.
@@ -158,7 +215,7 @@ Check:
 ```sh
 systemctl is-active podman-openhands-day.service
 ```
-A deploy restarts the day copy if its settings changed. It does not restart the night copy.
+A deploy restarts the day copy if its settings changed. It does not restart the night copy, and a change to the wall's rules is a reload, not a restart.
 
 ## Health and logs
 ```sh
@@ -226,18 +283,45 @@ Minty is asleep or PolyStrata is stopped (see [polystrata.md](polystrata.md)). T
 **Minty's tailnet address changed**
 The container has it written in. Update `modelHostIp` in `openhands.nix`.
 
+**A copy will not start**
+Both copies need the wall and their network first:
+```sh
+systemctl status openhands-wall.service openhands-network.service --no-pager
+```
+```sh
+journalctl -u podman-openhands-day.service -b -n 30 --no-pager
+```
+`openhands-wall.service` failed: its rules are in `modules/services/openhands/wall/wall.nft.in`; `nft list table inet openhands_wall` shows what is loaded. A copy that will not start without its wall is on purpose.
+
+**A copy's image did not build**
+```sh
+journalctl -u openhands-image-day.service -n 40 --no-pager
+```
+It needs the internet. The usual cause after a change to `image/tools.list` is a package name apt does not know; run `bash modules/services/openhands/image/verify-tools.sh` to see which.
+
+**A chat cannot write to its folder, or files have the wrong owner**
+Check the folder's mapping with `pkexec env "PATH=$PATH" bash "$PWD/modules/services/openhands/idmap-probe.sh"` (it says which way round the idmapped mounts must be written).
+
+**The repo copies are stale**
+```sh
+journalctl -u openhands-repo-copies.service -n 20 --no-pager
+```
+It refreshes every 10 minutes with the day token. A repo that fails keeps its last good copy.
+
 **The page wants the key again**
 That is normal on a new browser or device. Run step 5 again.
 
 ## Remove it
 1. Delete the `enable` line (see above) and let it deploy.
-2. To also delete chats and keys (this cannot be undone):
+2. The containers' network stays until you remove it: `pkexec podman network rm openhands`.
+3. To also delete chats and keys (this cannot be undone):
    ```sh
    pkexec podman volume rm openhands-day-data openhands-night-data
    ```
    ```sh
    pkexec rm -r /var/lib/openhands
    ```
+   Your knowledge folder (`/home/rileyt/knowledge-base`) is not touched.
 
 ## Tested
 Run on your desktop on Dec 13, 2026 (the day copy before this change): the page loads, the container reaches Minty, a real Qwen4 chat ran a command without asking, a high-risk one stopped to ask, and a 200-second command finished.

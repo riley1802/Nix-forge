@@ -105,13 +105,13 @@ journalctl -u overnight-agent-wake.service -b --no-pager
 | What the agent is told | `modules/services/openhands/overnight/prompts/` and `agent-skills/skills/overnight-agent/SKILL.md` | |
 
 ## Screen tests
-The night copy signs in to this desktop with its own key and can only run the phone tools: the emulator, mobile-mcp, copying in an APK and reading logs. No shell, and no Maestro (below). Nothing to set up: the desktop makes the key (`openhands-phone-key.service`).
+The night copy (and the day copy, with the same key) signs in to this desktop with a key and can only run the phone tools: the emulator, mobile-mcp, copying in an APK and reading logs. No shell, and no Maestro (below). Nothing to set up: the desktop makes the key (`openhands-phone-key.service`).
 
 - **While the Fold is plugged in, the night copy has the use of your phone:** it can install any APK on it, open any app, see the screen, read the clipboard, and tap and type anywhere. Unplug it at night unless you want that.
 - On the desktop, only a fixed list of mobile-mcp tools gets through. Uninstalling an app, wiping app data, running several tools in one call and the cloud devices are not on it.
 - Maestro is left out: a Maestro test flow can read any file of your desktop user. (The laptop agent's phone key still allows it.)
-- The key works only from containers on this desktop. Other containers can reach the SSH port too, but have no key.
-- The night copy runs its own build of the image with `ssh` added (`openhands-night-image.service`). The first build after an OpenHands change needs internet.
+- The key works only from the OpenHands containers' own network (`10.90.0.0/24`), and the day copy now uses the same key (read-only, same limits). No other container is let in to the SSH port by this module.
+- Both copies run their own build of the image, with `ssh` and the tools in `image/tools.list` added (`openhands-image-night.service`, `openhands-image-day.service`). The first build after an OpenHands change needs internet.
 - If the desktop's tools cannot be reached, the task carries on and says nothing was tested on screen.
 
 ## Unfinished work
@@ -130,7 +130,7 @@ pkexec git --git-dir=/var/lib/openhands/overnight/clones/riley1802__nix-forge.gi
 | Alert "GitHub refused the token" | the night token expired or misses a repo | github.com, Fine-grained tokens | make it again, then `pkexec openhands-keys` |
 | Alert "the night token is not enough" | a permission is missing; the alert names it | github.com, the token, **Add permissions** | then `pkexec openhands-keys`, pressing Enter at both questions |
 | Report says "Not published (blocked)" | the change touches a protected path or holds a key | the report names it | for a protected path, read the "Needs your ok" issue and have a daytime agent apply it |
-| Alert "night copy does not answer" after an update | its image did not build (no internet) | `journalctl -u openhands-night-image.service -n 30 --no-pager` | `pkexec systemctl restart podman-openhands-night.service` once online |
+| Alert "night copy does not answer" after an update | its image did not build (no internet) | `journalctl -u openhands-image-night.service -n 30 --no-pager` | `pkexec systemctl restart podman-openhands-night.service` once online |
 | Cassini reports always say nothing was tested on screen | the key or the desktop's SSH | `journalctl -u openhands-phone-key.service -n 10 --no-pager` | `pkexec systemctl restart openhands-phone-key.service` |
 | Its finds never run | they lack the `overnight` label | the issue's labels | add `overnight` |
 | Alert "lost the desktop" | the desktop restarted or slept mid-run | desktop's `run.log` | keep the desktop awake at night |

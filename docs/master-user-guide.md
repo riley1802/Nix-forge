@@ -458,14 +458,17 @@ The desktop has two NVIDIA cards (6 GB each) plus Intel's built-in graphics.
 - **Full guide:** [guides/nvidia-and-gpus.md](guides/nvidia-and-gpus.md)
 
 ### OpenHands
-OpenHands is your coding agent with a web page, running Qwen4 on Minty. The day copy asks only before actions it rates high-risk. The night copy is for the [overnight agent](guides/overnight-agent.md). Neither can push to GitHub: the day agent asks a helper to open pull requests.
+OpenHands is your coding agent with a web page, running Qwen4 on Minty. The day copy is for you; the night copy is for the [overnight agent](guides/overnight-agent.md). **Neither copy ever asks before an action.** What limits them is the container: root is nobody on this desktop, the home network, tailnet and desktop are walled off (the internet, GitHub, PolyStrata, SearXNG and Crawl4AI are open), and they see only a few folders. Neither can push to GitHub: the day agent asks a helper to open pull requests.
 
 - **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:8100 (day) and :8101 (night), tailnet only
-- **Files:** `/home/rileyt/agent-projects`, the day agent's own clones. Don't run git or scripts in there yourself
-- **Unit:** `podman-openhands-day.service`, `podman-openhands-night.service`
-- **Restart:** `pkexec systemctl restart podman-openhands-day.service`
-- **Health:** `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8100/canvas/`
-- **Key file:** `/var/lib/openhands/day/env` (root only, not in git): the page's sign-in key. First-time setup: `pkexec openhands-keys` (model key and two GitHub tokens)
+- **Use it:** open the page, start a chat. After a deploy, start a **New Chat** (a chat keeps the settings, skills and notes it started with). The agent writes `PLAN.md` first and ticks it off
+- **Hook up (once):** `pkexec openhands-keys` (model key and two GitHub tokens), then the page's sign-in key from the full guide
+- **Its folders:** `/home/rileyt/agent-projects` (day clones; don't run git or scripts in there yourself), `/home/rileyt/knowledge-base` (research notes with source links, both copies), read-only copies of Nix-forge and Cassini refreshed every 10 minutes
+- **Tools inside:** one list, `modules/services/openhands/image/tools.list` (zip, 7-Zip, uv, Rust, ripgrep, fd, jq, Java, Gradle, Android SDK)
+- **Start / stop / restart:** `pkexec systemctl restart podman-openhands-day.service` (same with `stop`, `start`, or `night`); the copies will not run without `openhands-wall.service`
+- **Monitor:** `systemctl is-active podman-openhands-day.service`, `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8100/canvas/`, `journalctl -u podman-openhands-day.service -b -n 50 --no-pager`
+- **Prove the walls:** `pkexec env "PATH=$PATH" bash "$PWD/modules/services/openhands/verify-boundaries.sh"` (ends `failed: 0`)
+- **Key file:** `/var/lib/openhands/day/env` (root only, not in git): the page's sign-in key
 - **Pull requests from the day agent:** ask it in the chat; if none appears, `journalctl -u openhands-pr-helper.service -n 20 --no-pager`
 - **Full guide:** [guides/openhands.md](guides/openhands.md)
 

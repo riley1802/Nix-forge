@@ -1,0 +1,35 @@
+# The OpenHands network wall (Riley, Dec 14 2026). Rendered by make-wall.sh,
+# loaded by openhands-wall.service. Only traffic that comes in from the
+# OpenHands bridge is touched; every other container and the rest of the desktop
+# are not. Both chains run before the NixOS firewall (priority -10): they only
+# refuse; what they let through the NixOS firewall still judges.
+#
+# Doors (everything else from a container to the LAN, the tailnet or the
+# desktop itself is refused, so a call fails at once instead of hanging):
+#   PolyStrata on Minty, one port; SearXNG and Crawl4AI by the desktop's tailnet
+#   address; the phone gate (ssh) and DNS on the bridge's own address.
+# The internet and GitHub are open.
+# Loaded as one transaction: the old table (if there is one) goes and the new one
+# comes in with no gap, so a reload never leaves the containers unwalled and
+# never needs the containers to stop.
+table inet openhands_wall
+delete table inet openhands_wall
+table inet openhands_wall {
+  chain forward {
+    type filter hook forward priority -10; policy accept;
+    iifname != "@BRIDGE@" accept
+    ip daddr @MINTY_IP@ tcp dport @MINTY_PORT@ accept
+    ip daddr { @BLOCKED@ } reject with icmp type admin-prohibited
+  }
+  chain input {
+    type filter hook input priority -10; policy accept;
+    iifname != "@BRIDGE@" accept
+    # Answers to connections the desktop started (the web pages on 8100 and 8101).
+    ct state established,related accept
+    ip daddr @GATEWAY@ tcp dport 22 accept
+    ip daddr @GATEWAY@ udp dport 53 accept
+    ip daddr @GATEWAY@ tcp dport 53 accept
+    ip daddr @DESKTOP_IP@ tcp dport { @HOST_PORTS@ } accept
+    reject with icmp type admin-prohibited
+  }
+}

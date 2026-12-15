@@ -1,4 +1,4 @@
-# How the night copy reaches the phone tools on the desktop. The key only runs
+# How the day and night copies reach the phone tools on the desktop. The key only runs
 # the phone gate.
 Host phone-host
   HostName host.containers.internal
