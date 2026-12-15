@@ -42,6 +42,10 @@ pkgs.runCommand "openhands-overnight-tests"
     cp ${../modules/services/openhands/configure.py} configure.py
     cp ${../modules/services/openhands/test_configure.py} test_configure.py
     python3 -B test_configure.py
+    # verify-boundaries.sh's checks against configure.py, without containers.
+    cp ${../modules/services/openhands/verify-boundaries.sh} verify-boundaries.sh
+    cp ${../modules/services/openhands/test_verify_boundaries.py} test_verify_boundaries.py
+    python3 -B test_verify_boundaries.py
     cp ${../modules/services/openhands/repo-copies.sh} repo-copies.sh
     cp ${../modules/services/openhands/test_repo_copies.py} test_repo_copies.py
     python3 -B test_repo_copies.py
