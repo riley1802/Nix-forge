@@ -1,0 +1,2 @@
+# The agent's plan for a task (planning skill). It stays in the task's folder and is never committed.
+PLAN.md

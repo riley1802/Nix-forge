@@ -44,6 +44,4 @@ summary: <two or three plain sentences: which piece, what you did and what is le
 Use `done` only when the work is committed, `.overnight/pr.md` is written and the tests pass.
 
 ## Your guide
-This is your own guide, the overnight-agent skill. Follow it.
-
-{{SKILL}}
+Your guide is the `overnight-agent` skill in your skills list. Read it first, before anything else, and follow it. Then read the `planning` skill and write your plan to PLAN.md before you change anything.

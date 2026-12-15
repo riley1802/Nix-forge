@@ -31,6 +31,4 @@ summary: <two or three plain sentences: what was wrong and what you changed>
 ```
 
 ## Your guide
-This is your own guide, the overnight-agent skill. Follow it.
-
-{{SKILL}}
+Your guide is the `overnight-agent` skill in your skills list. Read it first, before anything else, and follow it. Then read the `planning` skill and write your plan to PLAN.md before you change anything.

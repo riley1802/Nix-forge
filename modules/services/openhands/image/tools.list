@@ -1,0 +1,42 @@
+# The tools both OpenHands copies (day and night) have inside their container.
+# Both images are built from this one list (openhands.nix), on top of the pinned
+# Agent Canvas image (Debian 13).
+#
+# One tool per line:   <kind> <name> => <command that proves it runs>
+#   apt     a Debian package. <name> is the package name (apt-cache search ...).
+#   recipe  something apt does not have. <name> needs image/recipes/<name>.sh;
+#           the version and the download's hash are pinned at the top of it.
+#   base    already in the base image. Nothing is installed; only the check runs.
+#
+# To add a tool: add a line below, then run
+#   bash modules/services/openhands/image/verify-tools.sh
+# on the desktop. It builds the image and runs every check inside it. Commit the
+# list with the pull request; the next deploy builds the new image (a few
+# minutes, then both copies pick it up on their next start).
+# To remove one: delete its line (and its recipe, if it has one).
+# Python and shell tests of this file: python3 -B modules/services/openhands/test_image_tools.py
+
+# Compression
+apt     unzip                    => unzip -v
+apt     zip                      => zip -v
+apt     7zip                     => 7z i | head -n 3
+
+# Search and JSON
+apt     ripgrep                  => rg --version
+apt     fd-find                  => fd --version
+base    jq                       => jq --version
+
+# Python (uv is in the base image)
+base    uv                       => uv --version
+
+# The phone tools (phone-tools, from minty/overnight-agent) run over ssh
+apt     openssh-client           => ssh -V
+
+# Rust stable through rustup
+recipe  rust                     => rustc --version && cargo --version
+
+# Android builds (versions come from Cassini's build files: JDK 21, Gradle 9.9.2,
+# compileSdk 37). The Android SDK recipe needs the JDK installed first.
+apt     openjdk-21-jdk-headless  => java -version && javac -version
+recipe  gradle                   => gradle --version
+recipe  android-sdk              => sdkmanager --version && test -d "$ANDROID_HOME/platforms/android-37.0"

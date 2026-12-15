@@ -45,6 +45,4 @@ summary: <two or three plain sentences: what you changed for his feedback and wh
 Use `done` only when every point of his feedback is handled and the tests pass.
 
 ## Your guide
-This is your own guide, the overnight-agent skill. Follow it.
-
-{{SKILL}}
+Your guide is the `overnight-agent` skill in your skills list. Read it first, before anything else, and follow it. Then read the `planning` skill and write your plan to PLAN.md before you change anything.

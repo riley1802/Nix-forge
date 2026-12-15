@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# Makes the night copy's key for the phone tools, once, and writes the only
-# thing it may do: run the phone gate, from a container on this machine.
-# Needs OPENHANDS_STATE, OWNER_USER, HOST_KEY_FILE, NIGHT_UID, GATE_COMMAND.
+# Makes the key for the phone tools, once (both copies use it, read-only), and
+# writes the only thing it may do: run the phone gate, from the OpenHands
+# containers' network on this machine.
+# Needs OPENHANDS_STATE, OWNER_USER, HOST_KEY_FILE, NIGHT_UID, GATE_COMMAND,
+# CONTAINER_NET (the containers' subnet).
 set -euo pipefail
+: "${CONTAINER_NET:?CONTAINER_NET: the subnet the OpenHands containers are on}"
 dir="$OPENHANDS_STATE/night/phone" # mounted read-only into the night copy
 install -d -m 0755 "$OPENHANDS_STATE/night" "$dir" "$OPENHANDS_STATE/ssh"
 
@@ -21,7 +24,7 @@ echo "host.containers.internal $type $host_key" >"$dir/known_hosts"
 chmod 0644 "$dir/known_hosts"
 
 # sshd reads this beside the usual authorized_keys (openhands.nix).
-printf 'from="10.88.0.0/16",command="%s",restrict %s\n' "$GATE_COMMAND" "$(cat "$dir/key.pub")" \
+printf 'from="%s",command="%s",restrict %s\n' "$CONTAINER_NET" "$GATE_COMMAND" "$(cat "$dir/key.pub")" \
   >"$OPENHANDS_STATE/ssh/$OWNER_USER.new"
 chmod 0644 "$OPENHANDS_STATE/ssh/$OWNER_USER.new"
 mv "$OPENHANDS_STATE/ssh/$OWNER_USER.new" "$OPENHANDS_STATE/ssh/$OWNER_USER"

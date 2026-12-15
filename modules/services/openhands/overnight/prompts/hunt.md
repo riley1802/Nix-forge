@@ -34,6 +34,4 @@ summary: <two or three plain sentences: what you checked, what you filed, and wh
 Use `done` when you ran every check that works here and wrote up every new problem, even if there were none.
 
 ## Your guide
-This is your own guide, the overnight-agent skill. Follow it.
-
-{{SKILL}}
+Your guide is the `overnight-agent` skill in your skills list. Read it first, before anything else, and follow it. Then read the `planning` skill and write your plan to PLAN.md before you change anything.

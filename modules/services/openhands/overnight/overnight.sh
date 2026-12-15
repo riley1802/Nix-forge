@@ -50,7 +50,7 @@ here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 : "${NTFY_TOPIC:=overnight}"
 : "${PROMPTS_DIR:=$here/prompts}"
 : "${NTFY_TOKEN_FILE:=${CREDENTIALS_DIRECTORY:-}/ntfy}"
-: "${OVERNIGHT_STATE:?}" "${OVERNIGHT_WORK:?}" "${SKILL_FILE:?}"
+: "${OVERNIGHT_STATE:?}" "${OVERNIGHT_WORK:?}"
 : "${GITHUB_TOKEN_FILE:?}" "${LLM_KEY_FILE:?}"
 
 STATE="$OVERNIGHT_STATE"
@@ -147,7 +147,6 @@ missing="$(grep -v ': could not test ' <<<"$problems" || true)"
 [[ -z "$problems" || -n "$missing" ]] || log "$problems"
 [[ -z "$missing" ]] ||
   fail "the night token is not enough ($(paste -sd';' <<<"$missing")). Fix it on github.com, then run: pkexec openhands-keys"
-[[ -r "$SKILL_FILE" ]] || fail "no overnight-agent skill at $SKILL_FILE"
 log "preflight ok, stop at $(date -d "@$STOP_EPOCH" '+%F %R')"
 
 # ---------- GitHub lists ----------
@@ -208,7 +207,6 @@ run_agent() { # name, repo, prompt, budget
   local prompt="$3"
   prompt="${prompt//\{\{MINUTES\}\}/$((budget / 60))}"
   prompt="${prompt//\{\{DAY\}\}/$day}"
-  prompt="${prompt//\{\{SKILL\}\}/$(cat "$SKILL_FILE")}"
   printf '%s\n' "$prompt" >"$logdir/$name.prompt.md"
   log "$name: agent on $repo, up to $((budget / 60)) min"
   start="$(now)"

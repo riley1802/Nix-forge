@@ -1,0 +1,29 @@
+# One image for both OpenHands copies: the pinned Agent Canvas image plus
+# everything in tools.list, the phone tools' ssh client and Riley's git setup.
+# Built by openhands.nix (service openhands-image-<copy>); the build context
+# comes from system.build.openhandsImageContext. Test it with
+# bash modules/services/openhands/image/verify-tools.sh
+ARG BASE
+FROM ${BASE}
+USER 0
+ARG AGENT_UID=10001
+ENV AGENT_UID=${AGENT_UID} \
+    RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo \
+    ANDROID_HOME=/opt/android-sdk ANDROID_SDK_ROOT=/opt/android-sdk \
+    PATH=/opt/cargo/bin:/opt/gradle/bin:/opt/android-sdk/platform-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+COPY install-tools.sh /opt/image/install-tools.sh
+# make-context.sh replaces the next line with one layer for the apt packages and
+# one per recipe, from tools.list. A failed or changed recipe then redoes only
+# itself and what comes after it, not every download.
+#TOOLS#
+COPY profile.sh /etc/profile.d/openhands-tools.sh
+# The phone tools: how to reach the desktop's phone gate, and the command.
+COPY ssh_config /etc/ssh/ssh_config.d/phone.conf
+COPY phone-tools /usr/local/bin/phone-tools
+RUN chmod 0644 /etc/ssh/ssh_config.d/phone.conf /etc/profile.d/openhands-tools.sh \
+ && chmod 0755 /usr/local/bin/phone-tools
+ENV PHONE_HOST=phone-host PHONE_KEY=/run/phone/key
+# PLAN.md (the planning skill's plan) is never committed, in any repo here.
+COPY gitignore /etc/openhands-gitignore
+RUN git config --system core.excludesFile /etc/openhands-gitignore
+USER ${AGENT_UID}

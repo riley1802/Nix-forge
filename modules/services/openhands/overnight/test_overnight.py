@@ -429,7 +429,11 @@ class Night(Stage):
         self.assertIn(f"Closes {NIX}#1", pull["body"])
         self.assertIn("REPORT TEXT", self.comments())
         self.assertIn("Checks: passed", self.comments())
-        self.assertIn("THE SKILL TEXT", self.prompt(0))
+        # The skill is a normal skill in the container now (~/.agents/skills), not pasted into
+        # each prompt; the prompt only tells the agent to read it.
+        self.assertNotIn("THE SKILL TEXT", self.prompt(0))
+        self.assertNotIn("{{SKILL}}", self.prompt(0))
+        self.assertIn("`overnight-agent` skill", self.prompt(0))
         self.assertIn("Please do it.", self.prompt(0))
         self.assertEqual(self.stand.alerts, [])
         for secret in ("github_pat_SECRETTOKEN", "llm-secret-key", "ntfy-secret", "night-key"):
@@ -762,6 +766,11 @@ class Night(Stage):
         self.assertEqual(agent["condenser"]["llm"]["usage_id"], "condenser")
         self.assertEqual(agent["condenser"]["llm"]["max_input_tokens"], 200000)
         self.assertEqual(body["confirmation_policy"], {"kind": "NeverConfirm"})
+        # The night prompts name the overnight-agent skill instead of pasting it, and riley-core.md,
+        # the planning skill and the container note come from ~/.agents/skills: all of that is only
+        # loaded when the conversation asks for user skills (the web page does; the API does not
+        # unless told, so a body without this leaves the agent with no guide).
+        self.assertEqual(agent["agent_context"]["load_user_skills"], True)
         self.assertEqual(body["workspace"]["working_dir"], "/projects/riley1802__nix-forge")
         self.assertFalse(body["autotitle"])
         self.assertTrue(body["initial_message"]["run"])

@@ -139,6 +139,7 @@ class Key(unittest.TestCase):
             HOST_KEY_FILE=str(host),
             NIGHT_UID=str(os.getuid()),
             GATE_COMMAND="/bin/gate --flag",
+            CONTAINER_NET="10.90.1.0/24,10.90.2.0/24",
         )
 
     def make(self):
@@ -151,7 +152,13 @@ class Key(unittest.TestCase):
     def test_the_key_may_only_run_the_gate_from_a_container(self):
         line = self.make()
         public = (self.state / "night/phone/key.pub").read_text().strip()
-        self.assertEqual(line, f'from="10.88.0.0/16",command="/bin/gate --flag",restrict {public}\n')
+        self.assertEqual(line, f'from="10.90.1.0/24,10.90.2.0/24",command="/bin/gate --flag",restrict {public}\n')
+
+    def test_it_needs_to_be_told_which_network_the_containers_are_on(self):
+        env = {k: v for k, v in self.env.items() if k != "CONTAINER_NET"}
+        done = subprocess.run(["bash", str(HERE / "phone-key.sh")], env=env, capture_output=True, text=True, timeout=30)
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("CONTAINER_NET", done.stderr)
 
     def test_the_private_key_is_readable_by_the_night_copy_only(self):
         self.make()
