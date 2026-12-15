@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
-# Settles, with a throwaway container, which way round the idmapped mounts in
-# openhands.nix must be written. It uses an explicit uid map (the same thing
-# --userns=auto does, from the same high range), so it works BEFORE the branch
-# is deployed. Changes nothing that stays: a temporary folder and container.
-# Needs root (rootful Podman), so:
-#   pkexec env "PATH=$PATH" bash "$PWD/modules/services/openhands/idmap-probe.sh"
+# Tries, with a throwaway container, the idmapped-mount option that openhands.nix
+# gives the OpenHands folders, and the old form without "@" as a control. It uses
+# an explicit uid map from the same high range --userns=auto uses, so it works
+# BEFORE the branch is deployed. Changes nothing that stays: a temporary folder
+# and container. Needs root (rootful Podman), so:
+#   cd ~/nf-pr114 && git pull && pkexec env "PATH=$PATH" bash "$PWD/modules/services/openhands/idmap-probe.sh"
+# The whole output is also saved to /var/tmp/idmap-probe.log (readable by all).
 # Reads the image the running copies already use, so nothing is downloaded.
 set -uo pipefail
+log=/var/tmp/idmap-probe.log
+exec > >(tee "$log") 2>&1
+chmod 644 "$log" 2>/dev/null || true
 run="${CONTAINER:-podman}"
 owner="${OWNER_USER:-rileyt}"
 ouid="$(id -u "$owner")" ogid="$(id -g "$owner")"
@@ -22,38 +26,46 @@ chown "$ouid:$ogid" "$dir/seed"
 chmod 0755 "$dir"
 
 echo "image: $image"
+echo "kernel: $(uname -r)   podman: $("$run" --version)"
 echo "folder owner on disk: $owner ($ouid:$ogid); the agent in the container is $agent"
-echo "--- /etc/subuid and /etc/subgid get a 'containers' range from this branch (--userns=auto needs it):"
-grep -E '^containers:' /etc/subuid /etc/subgid || echo "not there yet (normal before the deploy)"
 map=(--uidmap 0:2147483647:65536 --gidmap 0:2147483647:65536)
+echo "container user namespace for the test: ${map[*]}"
 
-try() { # label, idmap option
-  local out
-  out="$("$run" run --rm "${map[@]}" --user "$agent" --entrypoint sh \
+# try <label> <idmap option> <user> -> 0 if the user inside sees its folder as
+# its own and a file it writes lands on disk owned by the folder's owner.
+try() {
+  local out seen
+  out="$("$run" run --rm "${map[@]}" --user "$3" --entrypoint sh \
     -v "$dir:/d:$2" "$image" -c 'echo "inside: i am $(id -u):$(id -g)"; stat -c "inside: seed owned by %u:%g" /d/seed; touch /d/written 2>&1 && echo "inside: wrote /d/written"' 2>&1)"
-  echo "--- $1  (idmap option: $2)"
+  echo "--- $1  (user $3, idmap option: $2)"
   echo "$out"
+  seen="$(sed -n 's/^inside: seed owned by //p' <<<"$out")"
   if [[ -e "$dir/written" ]]; then
     echo "on disk: written is owned by $(stat -c '%u:%g' "$dir/written")  (wanted $ouid:$ogid)"
-    [[ "$(stat -c '%u:%g' "$dir/written")" == "$ouid:$ogid" ]] && return 0
+    [[ "$seen" == "$agent:$agent" && "$(stat -c '%u:%g' "$dir/written")" == "$ouid:$ogid" ]] && { rm -f "$dir/written"; return 0; }
   fi
+  rm -f "$dir/written"
   return 1
 }
 
-rm -f "$dir/written"
-if try "A: container-user - disk-owner" "idmap=uids=$agent-$ouid-1;gids=$agent-$ogid-1"; then a=ok; else a=no; fi
-rm -f "$dir/written"
-if try "B: disk-owner - container-user" "idmap=uids=$ouid-$agent-1;gids=$ogid-$agent-1"; then b=ok; else b=no; fi
+# The option exactly as openhands.nix writes it (idmapTo).
+module="idmap=uids=@$ouid-$agent-1;gids=@$ogid-$agent-1"
+if try "MODULE: @disk-container" "$module" "$agent"; then m=ok; else m=no; fi
+# Controls: the two forms without @ that failed on Dec 14 2026 (expected: no).
+try "control, no @: container-disk" "idmap=uids=$agent-$ouid-1;gids=$agent-$ogid-1" "$agent" >/dev/null && c1=ok || c1=no
+try "control, no @: disk-container" "idmap=uids=$ouid-$agent-1;gids=$ogid-$agent-1" "$agent" >/dev/null && c2=ok || c2=no
 
 echo
-echo "--- what root inside does in the same folder (idmap A):"
-rm -f "$dir/written"
-"$run" run --rm "${map[@]}" --user 0 --entrypoint sh \
-  -v "$dir:/d:idmap=uids=$agent-$ouid-1;gids=$agent-$ogid-1" "$image" -c 'touch /d/by-root 2>&1; ls -ln /d' 2>&1 | head -5
+echo "--- what root inside does in the same folder (module's option):"
+"$run" run --rm "${map[@]}" --user 0 --entrypoint sh -v "$dir:/d:$module" "$image" \
+  -c 'touch /d/by-root 2>&1; ls -ln /d' 2>&1 | head -5
 [[ -e "$dir/by-root" ]] && echo "on disk: by-root is owned by $(stat -c '%u:%g' "$dir/by-root")"
 
 echo
-echo "RESULT: A (the order openhands.nix uses) = $a, B (the other way round) = $b"
-if [[ "$a" == ok ]]; then echo "idmap-probe: openhands.nix has the right order."; exit 0; fi
-if [[ "$b" == ok ]]; then echo "idmap-probe: the order in openhands.nix (idmapTo) must be swapped."; exit 1; fi
-echo "idmap-probe: neither worked; send this whole output to Claude."; exit 1
+echo "RESULT: module's option = $m   (controls without @: $c1 / $c2)"
+if [[ "$m" == ok ]]; then
+  echo "idmap-probe: the mounts work the way openhands.nix writes them."
+  exit 0
+fi
+echo "idmap-probe: the option in openhands.nix does NOT work. Log: $log (send it to Claude)."
+exit 1

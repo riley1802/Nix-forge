@@ -93,7 +93,7 @@ Do these in order, on the desktop, once per change of this kind. They are why th
    ```sh
    pkexec env "PATH=$PATH" bash "$PWD/modules/services/openhands/idmap-probe.sh"
    ```
-   Check: it ends `idmap-probe: openhands.nix has the right order.`
+   Check: it ends `idmap-probe: the mounts work the way openhands.nix writes them.` The output is also saved in `/var/tmp/idmap-probe.log`.
 3. **Merge and let it deploy.** The day copy restarts; the night copy keeps running as it was and picks the change up at its next start (each night starts it fresh).
 4. **Prove the walls** with the command under [The walls](#the-walls). Then start a **New Chat** in OpenHands.
 
@@ -300,7 +300,7 @@ journalctl -u openhands-image-day.service -n 40 --no-pager
 It needs the internet. The usual cause after a change to `image/tools.list` is a package name apt does not know; run `bash modules/services/openhands/image/verify-tools.sh` to see which.
 
 **A chat cannot write to its folder, or files have the wrong owner**
-Check the folder's mapping with `pkexec env "PATH=$PATH" bash "$PWD/modules/services/openhands/idmap-probe.sh"` (it says which way round the idmapped mounts must be written).
+Check the folder's mapping with `pkexec env "PATH=$PATH" bash "$PWD/modules/services/openhands/idmap-probe.sh"` (it tries the option the module uses on a throwaway container and saves its log).
 
 **The repo copies are stale**
 ```sh

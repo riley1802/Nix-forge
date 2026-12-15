@@ -112,10 +112,15 @@ let
   # the container with its owner as the container's user (10001) through an
   # idmapped mount, and what the container writes there lands owned by that
   # owner: rileyt for the folders he shares, `openhands` for the night's.
-  # Order in the option: user inside the container, then the owner on disk.
+  # Each triplet is <owner on disk>-<user inside the container>-<length>. The
+  # leading @ makes the second number an id inside the container's user
+  # namespace; without it Podman reads a raw host uid, which with
+  # --userns=auto nobody can know ahead (a first version without @ showed every
+  # file as nobody and refused every write). test_idmap.py pins this form and
+  # idmap-probe.sh tries it on a real container.
   idmapTo =
     hostUid: hostGid:
-    "idmap=uids=${toString uid}-${toString hostUid}-1;gids=${toString uid}-${toString hostGid}-1";
+    "idmap=uids=@${toString hostUid}-${toString uid}-1;gids=@${toString hostGid}-${toString uid}-1";
   rileytUid = config.users.users.${user}.uid;
   rileytGid = config.users.groups.${config.users.users.${user}.group}.gid;
   asRiley = idmapTo rileytUid rileytGid;
