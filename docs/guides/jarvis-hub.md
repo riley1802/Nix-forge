@@ -11,19 +11,20 @@ The Cassini hub is the one service the Cassini app on your phone talks to. It ta
 | Public address | `https://nixos.taile9f484.ts.net/.well-known/assetlinks.json` only (Tailscale Funnel on 443). Nothing else of the hub is public |
 | Local port | `127.0.0.1:8093` (hub), `127.0.0.1:8097` (passkey file) |
 | Unit | `jarvis-hub.service`, `cassini-assetlinks.service`; helpers `tailscale-serve.service`, `tailscale-funnel.service` |
-| Config | `modules/services/jarvis-hub/jarvis-hub.nix`, `hosts/nixos/default.nix` (on/off and passkey lines), `modules/network/tailscale.nix` (Serve and Funnel), `modules/services/jarvis-hub/PROTOCOL.md` (every message the app and hub send) |
+| Config | `modules/services/jarvis-hub/jarvis-hub.nix`, `hosts/nixos/default.nix` (on/off and passkey lines), `modules/network/tailscale.nix` (Serve and Funnel). The hub's code and `PROTOCOL.md` (every message the app and hub send) are in the [Cassini repo](https://github.com/riley1802/Cassini/tree/main/backend/hub) |
 | Data | Postgres database `jarvis` on the desktop's existing [Postgres](postgresql.md) (the same server [Immich](immich.md) uses), reached over the socket in `/run/postgresql` |
-| Secrets | None in use now. `flintKeyFile` (Flint's API key, an agenix secret) is not set |
+| Secrets | `secrets/cassini-hub-polystrata.age`: the hub's own PolyStrata key (agenix, root-only, handed to the hub as a credential) |
 
 ## How it's set up
-Sources: `modules/services/jarvis-hub/jarvis-hub.nix`, `modules/services/jarvis-hub/PROTOCOL.md`, `modules/services/jarvis-hub/hub/*.py`, `modules/services/jarvis-hub/assetlinks.py`, `modules/network/tailscale.nix`, `hosts/nixos/default.nix`.
+Sources: `modules/services/jarvis-hub/jarvis-hub.nix`, Cassini's `backend/hub/` (`PROTOCOL.md`, `hub/*.py`, `assetlinks.py`, `chat.py`), `modules/network/tailscale.nix`, `hosts/nixos/default.nix`.
 
+- **The code lives in the Cassini repo** (`backend/hub`), and only there (your pick, Dec 15 2026; Cassini is public, so fetching it needs no token). The module fetches it at one pinned commit (`rev` in `jarvis-hub.nix`); `nix flake check` runs Cassini's hub tests at that same commit. A hub change is a Cassini PR, then a Nix-forge PR that moves the pin.
 - The hub is a Python FastAPI program (`main.py` and the `hub/` folder) run by `jarvis-hub.service` as the system user `jarvis`. It listens on `127.0.0.1:8093` only.
 - [Tailscale](tailscale.md) Serve publishes it on the tailnet as `https://nixos.taile9f484.ts.net:8443`. Only devices signed in to your tailnet can reach it, and every connection must sign in first.
-- It may only talk to loopback (the router, Postgres) and tailnet addresses (Flint on Minty). Everything else is blocked by the unit (`IPAddressDeny = any`). Memory is capped at 1 GB. It restarts itself 2 seconds after any exit (`Restart = always`).
+- It may only talk to loopback (the router, Postgres) and tailnet addresses (PolyStrata on Minty). Everything else is blocked by the unit (`IPAddressDeny = any`). Memory is capped at 1 GB. It restarts itself 2 seconds after any exit (`Restart = always`).
 - Database: `services.postgresql.ensureDatabases = [ "jarvis" ]` with a `jarvis` role. The hub signs in to Postgres as the `jarvis` system user (peer auth, no password). Tables include `chats`, `messages`, `auth_pin`, `passkeys`, `auth_events`, `auth_sessions` (`hub/db.py`).
 - Router: `http://127.0.0.1:8091` (`JARVIS_ROUTER_URL`), see [message router](message-router.md).
-- Flint: `flintUrl` is not set in `hosts/nixos/default.nix`, so it is empty. The hub runs, reports Flint as `not_configured`, and a message sent to Flint gets the error "Flint's address on Minty isn't set in the hub yet."
+- **Models:** [PolyStrata](polystrata.md) on Minty, `https://rileys-minty.taile9f484.ts.net:8090` (`polystrataUrl`), with the hub's own key. PolyStrata holds one model at a time. Each chat mode names its model (`modeModels`, your picks, Dec 15 2026): **Auto** and **Fast** Qwen3.6 (prose), **Smart** Qwen4, **Flint** Flint. A mode whose model isn't the loaded one shows **Loading model** while PolyStrata switches (read from PolyStrata's `/v1/status`, not guessed). An empty answer from PolyStrata shows as an error. In the code and the messages the model path is still called `flint` (`route: flint`, `flint.stage`); the `model` field says which model answered.
 - Auto mode: when the router picks the phone, the phone model is `autoPhoneModel`, default `fast`.
 - Sign-in (`hub/auth.py`): a 4-digit PIN, or a passkey. 10 wrong PINs in a row lock the PIN for 15 minutes. A sign-in lasts until the app closes; the app gets a resume token it keeps in memory only, and the hub forgets a token unused for 24 hours.
 - Passkeys are on. `hosts/nixos/default.nix` sets `passkey.rpId = "nixos.taile9f484.ts.net"` and `passkey.appCertSha256` to the Cassini signing key's fingerprint (from [Cassini release and signing](cassini-release-and-signing.md)). The app id is `dev.riley.cassini` (option default).
@@ -45,13 +46,18 @@ It must show `"package_name": "dev.riley.cassini"` and one SHA-256 fingerprint.
 
 **Desktop or another device without a fingerprint reader:** sign in with the PIN.
 
-**Other services it talks to.** The router on `127.0.0.1:8091` (`POST /route`, 3 second timeout), Postgres, and Flint's llama-server on Minty when `flintUrl` is set. The hub never starts or stops Flint; Minty's llama-server unloads Flint after 20 idle minutes and a chat wakes it.
+**Other services it talks to.** PolyStrata on Minty (above), Postgres, and the router on `127.0.0.1:8091` (`POST /route`, 3 second timeout) for a mode left out of `modeModels` (none today). The hub never loads or unloads a model itself; PolyStrata loads the one a message names and unloads it when idle.
 
 **Tailscale policy for Funnel.** Funnel also needs the "funnel" attribute for this machine in the tailnet policy (Tailscale admin console, in a web browser). Without it, `tailscale-funnel.service` fails with "Funnel isn't allowed for this machine yet". Where exactly to click in the admin console is not confirmed from the config.
 
 ## Use it
-- **Chat:** type in the app. Each chat has a switch: Auto (default; the router picks), Fast, Smart (the phone's models) or Flint. Check: the app gets a `chat.ack` saying where the message went (`route` is `phone` or `flint`).
-- **Flint's stages:** for Flint answers the app shows Queued, Starting, Server up, Loading model, Ready, Thinking, then the text. If Minty doesn't answer within 30 seconds, the app shows an error.
+- **Chat:** type in the app (0.3.1 or later). Each chat has a switch: Auto (default), Fast, Smart or Flint, answered by the models above. Check: the app gets a `chat.ack` with `route: flint` and `model` naming the model.
+- **Stages:** the app shows Queued, Starting, Server up, Loading model (only when PolyStrata has to switch models), Ready, Thinking, then the text. If Minty doesn't answer within 30 seconds, the app shows an error.
+- **From a terminal (no app needed):** with a Cassini checkout on Minty or the desktop, nothing to install:
+```sh
+python3 backend/hub/chat.py
+```
+It asks for your PIN (not shown), then each line you type is one message; it prints each stage with its time and then the answer. `--mode smart` (or `fast`, `flint`) picks the mode; an empty line ends it. Check: a line `sent to qwen3.6-35b-a3b-ud-q3_k_m`, the stages, then `done (qwen3.6-35b-a3b-ud-q3_k_m)`.
 - **Many devices:** every signed-in device gets every reply.
 - **See Flint's state from the desktop:**
 ```sh
@@ -160,8 +166,9 @@ Set these in `hosts/nixos/default.nix` (same GitOps steps as above):
 
 | Option | Now | What it does |
 |---|---|---|
-| `my.services.jarvis-hub.flintUrl` | empty | Flint's llama-server on Minty over Tailscale, e.g. `"http://100.x.y.z:8080"` (example from the module). Empty: Flint is `not_configured` |
-| `my.services.jarvis-hub.flintKeyFile` | null | A file holding Flint's API key (an agenix secret) |
+| `my.services.jarvis-hub.modeModels` | Auto and Fast Qwen3.6, Smart Qwen4, Flint Flint | The PolyStrata model for each chat mode, e.g. `{ smart = "qwen4-35b-a3b-ista-iq3xxs-q8t-128k"; }` with the others. A mode left out goes back to the phone (Fast, Smart) or the router (Auto) |
+| `my.services.jarvis-hub.polystrataUrl` | `https://rileys-minty.taile9f484.ts.net:8090` | PolyStrata on Minty |
+| `my.services.jarvis-hub.polystrataKeyFile` | the agenix secret | The hub's own PolyStrata key. To replace it: from `/etc/nixos`, `AGENIX_RULES=secrets/secrets.nix agenix -e cassini-hub-polystrata.age` |
 | `my.services.jarvis-hub.autoPhoneModel` | `"fast"` | Phone model used when Auto picks the phone: `"fast"` or `"smart"` |
 | `my.services.jarvis-hub.passkey.rpId` | `"nixos.taile9f484.ts.net"` | Do not change: every passkey made under the old name breaks |
 | `my.services.jarvis-hub.passkey.appId` | `"dev.riley.cassini"` | Do not change: a new id is a new app and breaks its passkeys |
@@ -179,8 +186,9 @@ The hub port 8093 and the file port 8097 are fixed in the module (8097 is read-o
 | Passkey won't create or `passkey_failed` | App not signed with the Cassini key, or Google can't fetch the file | `curl -s https://nixos.taile9f484.ts.net/.well-known/assetlinks.json` and `journalctl -u tailscale-funnel.service -b --no-pager` | Install a release build signed by the Cassini runner; allow Funnel in the tailnet policy, then `sudo systemctl restart tailscale-funnel.service` |
 | `tailscale-funnel` failed: "does not serve Cassini's passkey file" | `cassini-assetlinks` down or something else on 8097 | `curl -s http://127.0.0.1:8097/.well-known/assetlinks.json` | `sudo systemctl restart cassini-assetlinks.service`, then restart `tailscale-funnel.service` |
 | "The router didn't answer, so Auto can't pick" | Router down or no model trained yet | `curl -s http://127.0.0.1:8091/health` | See [message router](message-router.md). Meanwhile set the chat to Fast, Smart or Flint |
-| Flint `not_configured` | `flintUrl` empty | `curl -s http://127.0.0.1:8093/v1/health` | Set `flintUrl` |
-| Flint `unreachable`, "didn't answer within 30 s" | Minty off, asleep, or off the tailnet | `tailscale status` | Wake Minty / start its llama-server |
+| `unreachable`, "didn't answer within 30 s" | Minty off, asleep, off the tailnet, or PolyStrata stopped | `tailscale status`; on Minty `systemctl --user is-active polystrata` | Wake Minty; on Minty `systemctl --user restart polystrata` |
+| "answered HTTP 401" | The hub's PolyStrata key is wrong or was changed on Minty | `journalctl -u jarvis-hub.service -n 50 --no-pager` | Replace `secrets/cassini-hub-polystrata.age` with Minty's current key (Change its settings) |
+| "gave an empty answer" | PolyStrata ended the request with no text (a context or memory limit) | on Minty `journalctl --user -u polystrata -n 30 --no-pager` | Start a new chat, or use another mode |
 | Hub keeps restarting | Postgres down or a crash | `journalctl -u jarvis-hub.service -n 100 --no-pager` and `systemctl is-active postgresql.service` | Fix Postgres first (`sudo systemctl restart postgresql.service`; this also restarts Immich briefly) |
 
 ## Remove it

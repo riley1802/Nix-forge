@@ -283,7 +283,7 @@ The Cassini hub is the one service the Cassini app on your phone talks to.
 - **Unit:** `jarvis-hub.service`, `cassini-assetlinks.service`; helpers `tailscale-serve.service`, `tailscale-funnel.service`
 - **Restart:** `sudo systemctl restart jarvis-hub.service`
 - **Health:** `systemctl status jarvis-hub.service --no-pager`
-- **Key file:** None in use now. `flintKeyFile` (Flint's API key, an agenix secret) is not set
+- **Key file:** `secrets/cassini-hub-polystrata.age`, the hub's own PolyStrata key. Models: Auto and Fast Qwen3.6, Smart Qwen4, Flint Flint (PolyStrata on Minty). Code: Cassini's `backend/hub`, pinned in the module
 - **Full guide:** [guides/jarvis-hub.md](guides/jarvis-hub.md)
 
 ### Jarvis's voice (Chatterbox TTS)

@@ -63,6 +63,7 @@
         jarvis-hub = import ./checks/jarvis-hub.nix {
           pkgs = nixpkgs.legacyPackages.x86_64-linux;
           postgresql = inputs.self.nixosConfigurations.nixos.config.services.postgresql.package;
+          src = inputs.self.nixosConfigurations.nixos.config.my.services.jarvis-hub.source;
         };
         # The OpenHands night script's.
         openhands-overnight = import ./checks/openhands-overnight.nix {

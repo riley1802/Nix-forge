@@ -16,6 +16,8 @@ in
   "ntfy-auth.age".publicKeys = recipients;
   "ntfy-passwords.age".publicKeys = recipients;
   "llama-api-key.age".publicKeys = recipients;
+  # The Cassini hub's own PolyStrata key (modules/services/jarvis-hub), Dec 15 2026.
+  "cassini-hub-polystrata.age".publicKeys = recipients;
   # Cassini's app signing key and its password (modules/services/cassini-signing-key).
   # Losing both copies means the installed app can't be updated.
   "cassini-keystore.age".publicKeys = recipients;

@@ -1,9 +1,14 @@
-# The Cassini hub's tests (modules/services/jarvis-hub/tests), run by
-# `nix flake check` and so by check.yml before anything reaches staging.
+# The Cassini hub's tests (Cassini's backend/hub/tests, at the commit
+# modules/services/jarvis-hub pins), run by `nix flake check` and so by
+# check.yml before anything reaches staging.
 # A throwaway Postgres of the same version as the desktop's, a fake Flint
 # a fake router and a software passkey, all on loopback inside the build
 # sandbox.
-{ pkgs, postgresql }:
+{
+  pkgs,
+  postgresql,
+  src,
+}:
 let
   python = pkgs.python3.withPackages (ps: [
     ps.asyncpg
@@ -24,7 +29,7 @@ pkgs.runCommand "jarvis-hub-tests"
     ];
   }
   ''
-    cp -r ${../modules/services/jarvis-hub} hub
+    cp -r ${src} hub
     chmod -R u+w hub
     cd hub
     python3 -m pytest -q -p no:cacheprovider
