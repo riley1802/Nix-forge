@@ -391,7 +391,7 @@ Nemotron Speech Streaming EN 0.6B turns speech into text, live or from a file.
 
 - **Where:** NixOS desktop (`nixos`)
 - **Unit:** `nemotron-speech.service`
-- **Restart:** `sudo systemctl restart nemotron-speech.service`
+- **Restart:** `pkexec systemctl restart nemotron-speech.service`
 - **Health:** `curl -s http://127.0.0.1:8089/health`
 - **Key file:** none (no key yet)
 - **Full guide:** [guides/nemotron-speech.md](guides/nemotron-speech.md)

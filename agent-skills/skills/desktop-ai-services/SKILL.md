@@ -11,7 +11,7 @@ All run on `nixos`, listen on `127.0.0.1`, and are reachable from the tailnet at
 | --- | --- | --- | --- |
 | Cassini hub | `jarvis-hub` | 8443 HTTPS; app uses `wss://nixos.taile9f484.ts.net:8443/v1/ws` | `systemctl status jarvis-hub --no-pager`. FastAPI + Postgres with pgvector. Protocol: Cassini repo `backend/hub/PROTOCOL.md`. "Jarvis" in names means Cassini. |
 | Chatterbox voice (TTS) | `jarvis-voice` | 8092 loopback | `curl -s http://127.0.0.1:8092/health`; OpenAI-style `POST /v1/audio/speech`. GTX 1660 SUPER, capped at 5,000 MiB. |
-| Nemotron live speech-to-text | `nemotron-speech` | 8089 loopback | `curl -s http://127.0.0.1:8089/health`. RTX 3050, capped at 1.75 GiB. |
+| Nemotron live speech-to-text | `nemotron-speech` | 8089 loopback | `curl -s http://127.0.0.1:8089/health`. NeMo 3.0.0 on the RTX 3050, capped at 3,072 MiB. |
 | Message router | `message-router` | 8091 loopback | `curl -s http://127.0.0.1:8091/health`; `POST /route` answers `phone` or `flint`; `POST /feedback` stores a correction. Retrains 04:30 nightly. |
 | SearXNG search | `searx` | 8888 HTTPS | `curl -s http://127.0.0.1:8888/healthz`; JSON on, no sign-in: `/search?q=WORDS&format=json`. |
 | Crawl4AI (page to Markdown) | `podman-crawl4ai` | 11235 HTTPS | `curl -s http://127.0.0.1:11235/health`. Every other call needs the token in `/var/lib/crawl4ai/env` (root-only; never print it). |

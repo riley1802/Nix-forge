@@ -1,59 +1,66 @@
 # Nemotron Speech (live speech-to-text)
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/nemotron-speech.nix` · **Last checked:** 2026-12-06
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/nemotron-speech/nemotron-speech.nix` · **Last checked:** 2026-12-15
 
-Nemotron Speech Streaming EN 0.6B turns speech into text, live or from a file. It is the "ears" for the voice assistant and runs on the RTX 3050, capped at 1.75 GB of VRAM so the display always has room.
+Nemotron Speech Streaming EN 0.6B turns speech into text, live or from a file. It is the "ears" for the voice assistant. NeMo toolkit 3.0.0 runs on the RTX 3050 in float32 with about 0.16 s streaming chunks and a 3,072 MiB VRAM cap so the display keeps room.
 
 ## At a glance
 | | |
 |---|---|
-| Address | none (loopback only). Browser playground: `http://127.0.0.1:8089` on the desktop itself |
+| Address | none (loopback only) |
 | Local port | `127.0.0.1:8089` |
 | Unit | `nemotron-speech.service` |
-| Config | `modules/services/nemotron-speech.nix`, `packages/nemo-speech-cpp.nix`, `packages/gpu-vram-guard.nix` |
-| Data | `/var/lib/nemotron-speech` (state folder; the model itself is in the Nix store) |
+| Config | `modules/services/nemotron-speech/nemotron-speech.nix`, `packages/gpu-vram-guard.nix` |
+| Data | `/var/lib/nemotron-speech` (venv, logs; weights are a `.nemo` file in the Nix store) |
 | Secrets | none (no key yet) |
 
 ## How it's set up
-Sources: `modules/services/nemotron-speech.nix`, `packages/gpu-vram-guard.nix`, README section "Speech to text".
+Sources: `modules/services/nemotron-speech/nemotron-speech.nix`, `packages/gpu-vram-guard.nix`, README section "Speech to text".
 
-- Server: NeMo-Speech.cpp v0.3.0, `nemo-speech-cpp serve` with a generated YAML config. Host `127.0.0.1`, port 8089, 4 threads, uploads up to 100 MB, playground on, access log off.
-- Model: `nemotron-speech-streaming-en-0.6b.q8_0.gguf` (730 MB), downloaded at build time from a pinned Hugging Face revision with a fixed hash. Q8_0 matches full precision (2.31% WER on LibriSpeech test-clean).
-- Streaming chunks are 1.12 s (`rnnt_right_context = 13`, the most accurate setting); words arrive about a second behind speech. Batching is set for one person (4 stream slots, batches of 4) to keep VRAM down.
-- The RTX 3050 also drives the display, so `gpu-vram-guard` runs it: it finds the card at PCI address `00000000:02:00.0` (name must contain "3050"), refuses to start unless 1,792 + 1,024 MiB is free, and every 2 seconds stops the server if it uses more than 1,792 MiB or if free VRAM on the card drops under 512 MiB. A stop exits 75: the unit stays failed, no restart loop.
-- The unit runs with `DynamicUser` (a throwaway user), restarts 10 s after other failures, and gives up after 3 failed starts in 10 minutes until the next deploy or reboot. System RAM cap 3 GB.
+- Server: Python 3.12 venv from pinned `requirements.txt` (rebuilt when that file changes). `server.py` loads the NeMo cache-aware RNNT pipeline (float32, attention context `[70, 1]`). First start installs packages and loads weights; it can take several minutes.
+- Model: full-precision `nemotron-speech-streaming-en-0.6b.nemo` from Hugging Face revision `ebe59e5a817142986528bbbee5dba8db7b38ed50` (~2.3 GB on disk). One live stream measured about 2,397 MiB for weights and 2,700 MiB at peak.
+- Fixed user `nemotron-speech`, home `/var/lib/nemotron-speech`. Each start logs to `service.log` (the previous start is `service.log.1`), world-readable for the GitHub runner.
+- The RTX 3050 also drives the display. `gpu-vram-guard` uses PCI `00000000:02:00.0`, requires the name to contain "3050", needs 3,072 + 1,024 MiB free to start, stops over the 3,072 MiB cap or when free VRAM drops under 512 MiB (exit 75, no restart loop).
+- Endpoints on `127.0.0.1:8089` only: `GET /health` (up while the model loads), `GET /ready` (after load and warmup), `GET /v1/models`, `POST /v1/audio/transcriptions` (multipart, up to 100 MB), `WS /v1/audio/transcriptions/realtime`.
+- Realtime websocket: first message JSON `{"type":"start","format":"opus"|"pcm16","sample_rate":16000}`; then binary audio (Opus: one 20 ms raw packet per message, no Ogg; PCM16: little-endian mono int16). Partial messages `{"type":"partial","text":"..."}`; client ends with `{"type":"stop"}`; server replies `{"type":"final","text":"..."}` and closes. A second stream while one is active gets `{"type":"error","error":"busy"}` and the socket closes. The server does not decide when the speaker stopped; the client sends `stop`.
+- GitHub Actions workflow `stt-check` (manual, on this desktop) waits for `/ready`, gets a test wav from [Jarvis's voice](jarvis-voice.md), file-transcribes it, runs the realtime stream test, and checks the words `Riley` and `desktop` appear.
 
 ## Hook it up
 - Programs on this computer call it like OpenAI's transcription API. There is no key. Other devices cannot reach it.
-- Endpoints: `POST /v1/audio/transcriptions` (whole files), `WS /v1/audio/transcriptions/realtime` (live 16 kHz PCM16 audio), `GET /health`, `GET /ready`, `GET /v1/models`, and the playground page on `/`.
-- In this repo the `tts-check` workflow uses it to write down what [Jarvis's voice](jarvis-voice.md) said. Nothing else is wired to it yet.
+- In this repo, `tts-check` reads the model id from `/v1/models`; `stt-check` exercises file and stream transcription.
 
 ## Use it
-1. Task: try it in the browser. Why: the playground is the easiest way to see it work. Open `http://127.0.0.1:8089` in a browser on the desktop. What the page looks like is not confirmed from the config.
-2. Task: find the model id. Why: file uploads name it. Check: one id is printed.
+1. Task: see if the process is listening. Why: `/health` answers before the model finishes loading. Check: `{"status":"ok"}`.
+```sh
+curl -s http://127.0.0.1:8089/health
+```
+2. Task: see if transcription is ready. Why: file and stream calls return 503 until warmup finishes. Check: `{"status":"ok"}`.
+```sh
+curl -s http://127.0.0.1:8089/ready
+```
+3. Task: read the model id. Why: uploads must name it. Check: one id in the list.
 ```sh
 curl -s http://127.0.0.1:8089/v1/models
 ```
-3. Task: transcribe a file (here `clip.wav` in the current folder; use your own file name). Why: proves file transcription works. Check: the answer contains the spoken words.
+4. Task: transcribe a file (`clip.wav` in the current folder). Why: proves file mode. Check: JSON with the spoken words.
 ```sh
 curl -s -F file=@clip.wav -F model="$(curl -s http://127.0.0.1:8089/v1/models | jq -r '.data[0].id')" http://127.0.0.1:8089/v1/audio/transcriptions
 ```
-(`jq` is used here to pull out the id; if `jq` is not installed, copy the id from step 2 by hand.)
 
 ## Start, stop, restart
-These ask for your password.
+These ask for your password (`pkexec`).
 ```sh
-sudo systemctl restart nemotron-speech.service
+pkexec systemctl restart nemotron-speech.service
 ```
 ```sh
-sudo systemctl stop nemotron-speech.service
+pkexec systemctl stop nemotron-speech.service
 ```
 ```sh
-sudo systemctl start nemotron-speech.service
+pkexec systemctl start nemotron-speech.service
 ```
-After the guard stopped it, or after 3 failed starts, clear the failed state first:
+After the guard stops it (exit 75), clear the failed state first:
 ```sh
-sudo systemctl reset-failed nemotron-speech.service
+pkexec systemctl reset-failed nemotron-speech.service
 ```
 Check:
 ```sh
@@ -73,28 +80,32 @@ curl -s http://127.0.0.1:8089/ready
 systemctl status nemotron-speech.service --no-pager
 ```
 ```sh
-journalctl -u nemotron-speech.service -n 50 --no-pager
+tail -n 80 /var/lib/nemotron-speech/service.log
 ```
-VRAM on the RTX 3050 (and the other card):
+```sh
+tail -n 40 /var/lib/nemotron-speech/service.log.1
+```
+VRAM on both cards:
 ```sh
 nvidia-smi
 ```
-The guard's own lines in the journal start with `nemotron-speech:`, for example "... MiB free on ... starting with a 1792 MiB cap".
+Each start logs who it runs as, mount flags, and "test map of a torch library with exec: ok" (or failed).
 
 ## Turn it on or off for good
 The full deploy flow is in [GitOps and deploys](gitops-and-deploys.md).
 
-The line is in `hosts/nixos/default.nix`: `my.services.nemotron-speech.enable = true;`. This module is one file, so nixctl works for it.
+The line is in `hosts/nixos/default.nix`: `my.services.nemotron-speech.enable = true;`.
+
+`nixctl enable/disable` build the wrong option name because the module lives in a folder (`my.services.nemotron-speech.nemotron-speech`). Edit the enable line by hand, the same way as [Jarvis's voice](jarvis-voice.md) and [Spark](spark.md).
 
 1. Task: go to the repo clone on `staging`. Check: `git status` says "On branch staging".
 ```sh
 cd /etc/nixos && git switch staging && git pull
 ```
-2. Task: switch it. Why: nixctl edits the line for you. Check: `git diff` shows the line changed or removed.
+2. Task: change `true` to `false` (or back) in `hosts/nixos/default.nix`. Check: `git diff` shows that line.
 ```sh
-nixctl disable services/nemotron-speech
+nano hosts/nixos/default.nix
 ```
-(or `nixctl enable services/nemotron-speech`)
 3. Task: commit and push; `check.yml` builds it, `promote` moves `main`. Check: green run in the Actions tab.
 ```sh
 git commit -am "nemotron-speech: off" && git push
@@ -107,26 +118,24 @@ It needs `my.hardware.nvidia.enable = true`.
 
 ## Change its settings
 No options besides `enable`; edit the module's `let` block through `staging`:
-- `capMiB = 1792` (your 1.75 GB cap), `displayReserveMiB = 1024`, `displayFloorMiB = 512`.
-- `streaming.rnnt_right_context = 13` (1.12 s chunks); `6` gives 0.56 s chunks, faster but less accurate.
-- `batching.state_arena_slots = 4`, `max_batch_size = 4`.
-- `http.max-upload-mb = 100`, `threads = 4`, `playground = true`.
-- `port = 8089`.
+- `capMiB = 3072`, `reserveMiB = 1024`, `floorMiB = 512`.
+- Streaming chunking: attention context `[70, 1]` (~0.16 s) in `server.py`, not a module knob.
+- `requirements.txt` for Python packages; `cache_aware_rnnt.yaml` for the NeMo pipeline baseline (overridden in `server.py`).
 
 ## Troubleshooting
 | Symptom | Cause | Check | Fix |
 |---|---|---|---|
-| Unit failed, journal: "only N MiB free on ..., need M MiB; not starting" | Not enough free VRAM on the 3050 at start (a game or other GPU app) | `nvidia-smi` | Close the GPU app, then `sudo systemctl reset-failed nemotron-speech.service` and start it |
-| Unit failed: "using N MiB of VRAM, over the 1792 MiB cap" | Long uploads or many streams | journal | Send shorter files; restart as above |
-| Unit failed: "only N MiB free ...; stopping to leave it to the display" | Something else needed the 3050's VRAM | `nvidia-smi` | Same as above once the card has room |
-| Unit failed: "no GPU" or "is '...', not the expected 3050" | Card moved to another PCI address | `nvidia-smi -L` and `nvidia-smi --query-gpu=pci.bus_id,name --format=csv` | Update `displayGpuBusId` in the module |
-| Down after 3 crashes | Start limit (3 in 10 minutes) | `systemctl status nemotron-speech.service --no-pager` | Read the journal, fix, `reset-failed`, start |
-| Bad transcripts | Wrong audio format for realtime | none | Realtime wants 16 kHz PCM16 |
+| Unit failed, log: "only N MiB free ... need M MiB; not starting" | Not enough free VRAM on the 3050 at start | `nvidia-smi` | Close the GPU app, `pkexec systemctl reset-failed nemotron-speech.service`, start again |
+| Unit failed: over the 3,072 MiB cap | Long upload or GPU pressure | `tail` of `service.log` | Shorter file; reset-failed and start when the card has room |
+| Unit failed: free VRAM under 512 MiB | Display or another app needed VRAM | `nvidia-smi` | Same as above |
+| Log: torch library "failed to map segment" | Old DynamicUser state dir on a noexec id-mapped mount | mount lines in `service.log` | Removing the old directory needs `pkexec` and is not done by this module |
+| Realtime `busy` | Second stream while one is open | none | Wait for the first stream to finish |
+| Bad transcripts | Wrong format (need opus packets or 16 kHz PCM16) | none | Match the `start` message format |
 
 ## Remove it
 1. Turn it off (above).
-2. What stays: `/var/lib/nemotron-speech` (because of DynamicUser it may actually live under `/var/lib/private/nemotron-speech`; that detail is systemd's, not from this repo) and the model in the Nix store until garbage collection (`nixctl clean`).
-3. To get it back: turn it on; the model is fetched again if it was collected.
+2. What stays: `/var/lib/nemotron-speech` (venv and logs) and the model in the Nix store until garbage collection (`nixctl clean`).
+3. To get it back: turn it on; the venv rebuilds if needed.
 
 ## Tested
-Not test-run. Riley asked on Dec 6, 2026 to skip running each command, so the commands above come from the config and haven't been run on the desktop yet. The read-only ones (status, logs, health checks) are safe to try first.
+Not every command re-run on 2026-12-15; behavior matches the deployed module and `stt-check`.

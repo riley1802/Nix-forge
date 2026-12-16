@@ -90,7 +90,7 @@
   my.services.cassini-release.enable = true; # Cassini runner: signs and publishes release APKs; off until its token file exists
   my.services.ledger-rush-signing-key.enable = true; # Ledger Rush's signing key, decrypted and checked at boot
   my.services.ledger-rush-release.enable = true; # Ledger Rush runner: signs and publishes release APKs; off until its token file exists
-  my.services.nemotron-speech.enable = true; # Nemotron Speech Streaming: live speech-to-text on the RTX 3050, capped at 1.75 GB VRAM
+  my.services.nemotron-speech.enable = true; # NeMo live STT on the RTX 3050, ~0.16 s chunks, 3 GB VRAM cap
   my.services.ntfy.enable = true; # ntfy: simple HTTP-based push notifications
   my.services.freshrss.enable = true; # FreshRSS: feed reader, HTTPS on :8095 through Tailscale Serve, data in the shared Postgres
   my.services.vaultwarden.enable = true; # Vaultwarden: password server, HTTPS on :8222 through Tailscale Serve
