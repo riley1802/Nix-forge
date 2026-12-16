@@ -61,12 +61,12 @@ let
   cassini = pkgs.fetchFromGitHub {
     owner = "riley1802";
     repo = "Cassini";
-    # Head of Cassini PR #21 (voice-tap-to-talk), not the merge commit.
-    # After that PR merges, move this pin to the merge commit on main.
-    # The previous pin (b90a269) was behind main, so this also brings the
-    # hub changes from Cassini #18 through #20.
-    rev = "1375939b2e404e482101ffeddf04983ab00800f8";
-    hash = "sha256-yIJafy9Yc6VgkLkfses7+UyVhlyORf3Ich8Eo0Z6xKM=";
+    # Merge commit of Cassini PR #22 (styling-no-orange) on main. It follows
+    # the merge of PR #21 (voice tap to talk, 0.4.0), so this has the voice
+    # code. The earlier pin (1375939) was the head of the #21 branch. The
+    # pin before that (b90a269) was behind main.
+    rev = "d37fa8bcf20fc4498273296daf35f1aa97b7df24";
+    hash = "sha256-4HQB1Abs3H3iYl6wSVi2zrfz69I/4OpSJDdBl6Q11AU=";
   };
   src = "${cassini}/backend/hub";
   hardening = {
