@@ -286,6 +286,16 @@ The Cassini hub is the one service the Cassini app on your phone talks to.
 - **Key file:** `secrets/cassini-hub-polystrata.age`, the hub's own PolyStrata key. Models: Auto and Fast Qwen3.6, Smart Qwen4, Flint Flint (PolyStrata on Minty). Code: Cassini's `backend/hub`, pinned in the module
 - **Full guide:** [guides/jarvis-hub.md](guides/jarvis-hub.md)
 
+### Voice (tap to talk)
+Tap the orb in Cassini. The phone streams what you say, the hub writes it into the chat, and the reply is spoken on the phone that tapped last.
+
+- **Where:** NixOS desktop (`nixos`). Speech-to-text `http://127.0.0.1:8089`, voice `http://127.0.0.1:8092`, hub `http://127.0.0.1:8093`
+- **Unit:** `nemotron-speech.service`, `jarvis-voice.service`, `jarvis-hub.service`. The hub starts after the other two and still starts if they are down
+- **Restart:** `pkexec systemctl restart jarvis-hub.service` (and the same for `nemotron-speech` and `jarvis-voice`)
+- **Health:** `curl -s http://127.0.0.1:8089/health`, `curl -s http://127.0.0.1:8092/health` (503 while the voice is loading), `curl -s http://127.0.0.1:8093/v1/health`
+- **Key file:** none for speech or voice. The live check reads `CASSINI_PIN` from the environment
+- **Full guide:** [guides/cassini-voice.md](guides/cassini-voice.md)
+
 ### Jarvis's voice (Chatterbox TTS)
 Text-to-speech for Jarvis: Chatterbox Turbo on the GTX 1660 SUPER, with an OpenAI-style speech API.
 

@@ -61,8 +61,12 @@ let
   cassini = pkgs.fetchFromGitHub {
     owner = "riley1802";
     repo = "Cassini";
-    rev = "b90a26932bd47181f67bfcd68345d07d80a19d97";
-    hash = "sha256-gnAGCk5teJBLyBVlMapTw4fSiyzw80ECN0vHn0uJIXk=";
+    # Head of Cassini PR #21 (voice-tap-to-talk), not the merge commit.
+    # After that PR merges, move this pin to the merge commit on main.
+    # The previous pin (b90a269) was behind main, so this also brings the
+    # hub changes from Cassini #18 through #20.
+    rev = "1375939b2e404e482101ffeddf04983ab00800f8";
+    hash = "sha256-yIJafy9Yc6VgkLkfses7+UyVhlyORf3Ich8Eo0Z6xKM=";
   };
   src = "${cassini}/backend/hub";
   hardening = {
@@ -185,11 +189,19 @@ in
 
     systemd.services.jarvis-hub = {
       description = "Cassini hub on 127.0.0.1:${toString port}";
+      # Speech and voice are wanted, not required: the hub still starts if
+      # either is down, and a voice turn then tells the phone why.
       after = [
         "network-online.target"
         "postgresql-setup.service"
+        "nemotron-speech.service"
+        "jarvis-voice.service"
       ];
-      wants = [ "network-online.target" ];
+      wants = [
+        "network-online.target"
+        "nemotron-speech.service"
+        "jarvis-voice.service"
+      ];
       requires = [ "postgresql-setup.service" ];
       wantedBy = [ "multi-user.target" ];
       environment = {
@@ -203,6 +215,9 @@ in
           lib.mapAttrsToList (mode: model: "${mode}=${model}") cfg.modeModels
         );
         JARVIS_AUTO_PHONE_MODEL = cfg.autoPhoneModel;
+        # Tap to talk. Nemotron on 8089, Chatterbox on 8092, both on this machine.
+        JARVIS_STT_URL = "http://127.0.0.1:8089";
+        JARVIS_TTS_URL = "http://127.0.0.1:8092";
       }
       // lib.optionalAttrs passkeysOn {
         JARVIS_RP_ID = cfg.passkey.rpId;
