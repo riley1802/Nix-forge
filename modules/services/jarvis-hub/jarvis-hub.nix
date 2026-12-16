@@ -48,6 +48,51 @@ let
   port = 8093;
   assetlinksPort = cfg.passkey.filePort;
   passkeysOn = cfg.passkey.rpId != "" && cfg.passkey.appCertSha256 != [ ];
+  # The desktop's timers that the app's Schedule shows as automatic runs
+  # (Riley's picks, Dec 16 2026). Each time comes from the timer itself, so
+  # a changed OnCalendar shows up without touching this list. A unit that
+  # isn't on this host (its service is off) is left out.
+  scheduleTimerUnits = [
+    {
+      unit = "backup-vaultwarden";
+      label = "Vaultwarden backup";
+    }
+    {
+      unit = "n8n-export";
+      label = "n8n export";
+    }
+    {
+      unit = "message-router-train";
+      label = "Router training";
+    }
+    {
+      unit = "lidarr-drive";
+      label = "Lidarr to drive";
+    }
+    {
+      unit = "av1-loop";
+      label = "AV1 loop";
+    }
+    {
+      unit = "nix-gc";
+      label = "Nix garbage collection";
+    }
+    {
+      unit = "rust-server-wipe-restart";
+      label = "Rust wipe restart";
+    }
+  ];
+  scheduleTimers = lib.concatMap (
+    t:
+    let
+      timer = config.systemd.timers.${t.unit} or null;
+      spec = if timer == null then null else (timer.timerConfig.OnCalendar or null);
+    in
+    lib.optional (spec != null) {
+      inherit (t) unit label;
+      on_calendar = spec;
+    }
+  ) scheduleTimerUnits;
 
   python = pkgs.python3.withPackages (ps: [
     ps.asyncpg
@@ -218,6 +263,9 @@ in
         # Tap to talk. Nemotron on 8089, Chatterbox on 8092, both on this machine.
         JARVIS_STT_URL = "http://127.0.0.1:8089";
         JARVIS_TTS_URL = "http://127.0.0.1:8092";
+        # Schedule: which desktop timers to show, and when each next fires.
+        JARVIS_SCHEDULE_TIMERS = builtins.toJSON scheduleTimers;
+        JARVIS_SYSTEMD_ANALYZE = "${config.systemd.package}/bin/systemd-analyze";
       }
       // lib.optionalAttrs passkeysOn {
         JARVIS_RP_ID = cfg.passkey.rpId;
