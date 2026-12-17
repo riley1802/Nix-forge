@@ -35,4 +35,8 @@ in
   "restic-password.age".publicKeys = recipients;
   # The Drive sign-in for the backup (rclone remote "gdrive"), made by drive-signin.
   "rclone-drive.age".publicKeys = recipients;
+  # Cassini mail sync (modules/services/cassini-mail.nix). Riley creates these.
+  # The files hold account names and passwords. Never commit them in the clear.
+  "cassini-mail-mbsyncrc.age".publicKeys = recipients;
+  "cassini-mail-imapnotify.age".publicKeys = recipients;
 }

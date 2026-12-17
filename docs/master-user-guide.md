@@ -126,6 +126,16 @@ Bazarr finds and downloads subtitles for the shows in Sonarr and the movies in R
 - **Key file:** none in the repo; subtitle-site logins and the Sonarr/Radarr API keys live in Bazarr's settings
 - **Full guide:** [guides/bazarr.md](guides/bazarr.md)
 
+### Cassini mail sync
+Pulls IMAP into a local Maildir with mbsync, watches with goimapnotify, and re-syncs every 15 minutes if IDLE misses mail. **Off** until the two age secrets exist and `enable` is true. Not on the tailnet; no Homepage card.
+
+- **Where:** NixOS desktop (`nixos`); outbound IMAP only
+- **Unit:** `cassini-mail-idle.service`, `cassini-mail-sync.service`, `cassini-mail-sync.timer`
+- **Restart:** `pkexec systemctl restart cassini-mail-idle.service`
+- **Health:** `systemctl is-active cassini-mail-idle.service`
+- **Key file:** `secrets/cassini-mail-mbsyncrc.age`, `secrets/cassini-mail-imapnotify.age` (**missing**; account names and passwords stay in those files only, not in git)
+- **Full guide:** [guides/cassini-mail.md](guides/cassini-mail.md)
+
 ### Cassini release and signing
 Two modules that keep the Cassini app's signing key on this desktop and sign its releases here.
 

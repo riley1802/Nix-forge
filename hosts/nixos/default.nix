@@ -88,6 +88,7 @@
   my.services.jarvis-hub.passkey.appCertSha256 = [
     config.my.services.cassini-signing-key.certSha256
   ];
+  my.services.cassini-mail.enable = false; # mbsync + goimapnotify; secrets and the Outlook helper are not in yet; see docs/guides/cassini-mail.md
   my.services.cassini-signing-key.enable = true; # Cassini app's signing key, decrypted and checked at boot
   my.services.cassini-release.enable = true; # Cassini runner: signs and publishes release APKs; off until its token file exists
   my.services.ledger-rush-signing-key.enable = true; # Ledger Rush's signing key, decrypted and checked at boot
