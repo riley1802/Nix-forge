@@ -236,6 +236,16 @@ This is how a change to the config reaches the desktop: you push to the `staging
 - **Key file:** `secrets/github-deploy-status.age` (decrypted to `/run/agenix/github-deploy-status`, root-only); `/run/agenix/ntfy-passwords` for the failure push
 - **Full guide:** [guides/gitops-and-deploys.md](guides/gitops-and-deploys.md)
 
+### Gemini CLI
+Google's terminal coding agent, signed in with your own Google account. It builds Cassini's job plans (`docs/build-plan/jobs` in the Cassini repo) here, where the repo, the hub tests and the Android build are.
+
+- **Where:** NixOS desktop (`nixos`); the model runs in Google's cloud
+- **Unit:** none (command you run: `gemini`)
+- **Restart:** quit and run `gemini` again
+- **Health:** `gemini --version`
+- **Key file:** none in Git; your Google sign-in lives in `~/.gemini`
+- **Full guide:** [guides/gemini-cli.md](guides/gemini-cli.md)
+
 ### Grafana
 Grafana is the web page that draws graphs of the desktop's stats (from [Prometheus](guides/prometheus.md)) and lets you search its logs (from [Loki](guides/loki.md)).
 
