@@ -1,0 +1,11 @@
+# Tonight's hunt, in parts: one line each, "repo | part | what to check".
+# Each part is its own task with an equal share of the hunt's time (a part
+# that ends early leaves its time to the next), so no hunt runs into
+# OpenHands' 500-step limit (Riley's picks, Dec 15 2026). repo is nix-forge
+# or cassini; part is a short name (letters, digits, -); edit freely.
+nix-forge | lint | nixfmt, statix and deadnix over the repo, the way .github/workflows/check.yml's lint job runs them
+nix-forge | flake-check | nix flake check (the tests in checks/), the way check.yml's build job runs it
+nix-forge | python | the Python tests and scripts under modules/ and minty/ (test_*.py), run the way checks/*.nix runs them
+cassini | hub | the hub's tests in backend/hub, the way .github/workflows/backend.yml runs them
+cassini | router-voice | backend/router and backend/voice: the compile check in backend.yml, plus anything else they document
+cassini | app | the app's unit tests and build, the way .github/workflows/build.yml runs them (Gradle may be missing here; say so)

@@ -859,13 +859,42 @@ class Night(Stage):
             write_result(folder)
 
         self.stand.behaviours = [cassini, hunt]
-        self.night(OVERNIGHT_PHASES="cassini hunt")
+        parts = self.tmp / "hunt-parts.txt"
+        parts.write_text("# a comment\n\nnix-forge | lint | the linters\ncassini | hub | the hub tests\n")
+        self.night(OVERNIGHT_PHASES="cassini hunt", HUNT_PARTS=str(parts))
+        # Cassini's plan, then one task per hunt part.
         self.assertEqual(len(self.stand.conversations), 3, self.output)
+        self.assertIn("**lint**", self.prompt(1))
+        self.assertIn("Check only this: the linters.", self.prompt(1))
+        self.assertIn("**hub**", self.prompt(2))
         self.assertEqual(self.branches(CASSINI), {"main"})
         self.assertEqual(self.repo()["pulls"] + self.repo(CASSINI)["pulls"], [])
         [standing] = self.repo()["issues"]
         self.assertEqual(standing["title"], "Overnight agent: Cassini plan")
         self.assertEqual(self.stand.alerts, [])
+
+    def test_hunt_parts_share_the_time(self):
+        """Riley's pick, Dec 15 2026: each part gets an equal share of the
+        time left, and a part that ends early leaves its time to the next."""
+
+        def hunt(folder, chat):
+            write_result(folder)
+
+        self.stand.behaviours = [hunt]
+        parts = self.tmp / "hunt-parts.txt"
+        parts.write_text(
+            "nix-forge | one | a\nnix-forge | two | b\ncassini | three | c\n"
+            "elsewhere | four | d\nnix-forge | bad name! | e\n"
+        )
+        self.night(OVERNIGHT_PHASES="hunt", HUNT_PARTS=str(parts), TASK_MAX_SECONDS="100000")
+        self.assertEqual(len(self.stand.conversations), 3, self.output)
+        minutes = [int(re.search(r"You have (\d+) minutes", self.prompt(i)).group(1)) for i in range(3)]
+        # About 60 minutes left: a third, then half of what remains, then all of it.
+        self.assertTrue(18 <= minutes[0] <= 20, minutes)
+        self.assertTrue(28 <= minutes[1] <= 30, minutes)
+        self.assertTrue(56 <= minutes[2] <= 60, minutes)
+        self.assertIn("unknown repo 'elsewhere'", self.output)
+        self.assertIn("skipped a line", self.output)
 
     def test_check_lists_and_runs_nothing(self):
         self.add_issue(3, title="Listed task")

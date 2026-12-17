@@ -11,7 +11,7 @@ Problems it notices, and failures it finds in a hunt with spare time, become iss
 |---|---|
 | Task list | open issues labeled `overnight` in [Nix-forge](https://github.com/riley1802/Nix-forge/issues?q=is%3Aopen+label%3Aovernight) and [Cassini](https://github.com/riley1802/cassini/issues?q=is%3Aopen+label%3Aovernight), oldest first |
 | Its own finds | issues labeled `overnight-found`; they run only after you add `overnight`. At most 10 per task |
-| Order each night | 1. your feedback on its open PRs, 2. issues, 3. Cassini's build plan, 4. a hunt (checks and tests, file what fails) |
+| Order each night | 1. your feedback on its open PRs, 2. issues, 3. Cassini's build plan, 4. a hunt (checks and tests, file what fails), in parts (see [The hunt, in parts](#the-hunt-in-parts)) |
 | When | timer at 2:00 on Minty; starts after 30 idle minutes; stops at 8:00; 2 h per task |
 | Where it works | desktop, night copy of OpenHands: https://nixos.taile9f484.ts.net:8101 (the night's chats show up there) |
 | Who can write to GitHub | the night script on the desktop, never the agent. It pushes only `overnight/` branches, never forces, never merges, and refuses `.github`, `.githooks`, `secrets`, `tools`, `flake.nix`, `flake.lock` and keys. A refused change to those paths is posted as an issue "Needs your ok: ..." with the change in it; nothing is applied |
@@ -103,6 +103,12 @@ journalctl -u overnight-agent-wake.service -b --no-pager
 | Wake time | `minty/overnight-agent/systemd/overnight-agent-wake.timer`, then run `install.sh` | `02:00` |
 | Model, port | `modules/services/openhands/openhands.nix` | Qwen4 256K, `8101` |
 | What the agent is told | `modules/services/openhands/overnight/prompts/` and `agent-skills/skills/overnight-agent/SKILL.md` | |
+
+## The hunt, in parts
+The hunt runs as several small tasks, not one per repo, so none of them runs into OpenHands' limit of 500 steps (the Cassini hunt hit it on Dec 14). Your picks, Dec 15 2026:
+- **The parts** are a list in `modules/services/openhands/overnight/hunt-parts.txt`, one line each: `repo | part | what to check`, for example `cassini | hub | the hub's tests in backend/hub`. `repo` is `nix-forge` or `cassini`; the part's name is letters, digits and `-`. Edit the list in a PR; a line that doesn't fit is skipped and named in the night's log.
+- **Time:** each part gets an equal share of the time still left when it starts. A part that ends early leaves its time to the next one.
+- **What you see:** each part's log and report is named `hunt-<repo>-<part>` (for example `hunt-cassini-hub`), and what it finds is filed as `overnight-found` issues, as before.
 
 ## Screen tests
 The night copy (and the day copy, with the same key) signs in to this desktop with a key and can only run the phone tools: the emulator, mobile-mcp, copying in an APK and reading logs. No shell, and no Maestro (below). Nothing to set up: the desktop makes the key (`openhands-phone-key.service`).
