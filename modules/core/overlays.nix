@@ -30,6 +30,8 @@ in
   # qwen-code (Qwen's terminal agent, drives Android tests with Qwen3.6):
   # nixos-26.05 is 0.16.0; this pin is 0.26.0, which has modelProviders and
   # picture input for OpenAI-style servers like PolyStrata.
+  # gemini-cli (Google's terminal agent, builds Cassini's job plans):
+  # nixos-26.05 is 0.25.2; this pin is 0.47.0.
   nixpkgs.overlays = [
     (
       _final: prev:
@@ -47,6 +49,7 @@ in
           maestro
           claude-code
           qwen-code
+          gemini-cli
           ;
         code-cursor = unstable.code-cursor.overrideAttrs (
           old:

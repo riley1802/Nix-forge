@@ -25,6 +25,7 @@
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIb6mq8UdY2XbD9OmlvOPd9c0bVdZSXLmX1rCir8HDRi overnight-phone"
   ];
   my.dev.qwen-code.enable = true; # Qwen Code on Qwen3.6 (PolyStrata on Minty), also drives the Android tests
+  my.dev.gemini-cli.enable = true; # Gemini CLI, builds Cassini's job plans in ~/duet-work/Cassini
   my.gaming.steam.enable = true;
   my.gaming.rust-server.enable = true; # Rust server with Carbon, everything 10000x, tailnet only (Riley, Dec 8 2026)
   my.services.homelab-ask-bot.enable = true;
