@@ -63,6 +63,7 @@ Sources: `modules/services/homepage.nix`, `modules/network/tailscale.nix`, the "
 | AI | Crawl4AI (playground; token needed) | https://nixos.taile9f484.ts.net:11235/playground | `127.0.0.1:11235/health` |
 | AI | OpenHands (day agent; key needed) | https://nixos.taile9f484.ts.net:8100 | `127.0.0.1:8100/canvas/` |
 | AI | OpenHands Night (night agent; key needed) | https://nixos.taile9f484.ts.net:8101 | `127.0.0.1:8101/canvas/` |
+| AI | MiniCPM-OCR (document OCR for Cassini) | https://nixos.taile9f484.ts.net:8113 | `127.0.0.1:8113/health` |
 | GitHub | Nix-forge, Pull requests, Deploys | github.com links | none |
 | Devices | Minty, Raspberry Pi | (no link) | ping 100.117.150.108, 100.96.188.54 |
 
@@ -73,6 +74,8 @@ Added Dec 8, 2026: Qwen Code (phone), see [qwen serve](qwen-serve.md).
 Added Dec 8, 2026: SearXNG and Crawl4AI (the local research tools you picked for the brain-dump planner and the overnight agent).
 
 Added Dec 17, 2026: Harrier embeddings and Qwen3 reranker ([cassini-knowledge](cassini-knowledge.md)).
+
+Added Dec 17, 2026: MiniCPM-OCR (document OCR for Cassini). The card lives in `modules/services/homepage.nix` inside `lib.optionals config.my.services.minicpm-ocr.enable` and only appears after you turn the service on.
 
 Added Dec 7, 2026 (your picks): qBittorrent; Prometheus and Loki; desktop metrics and journal. Prometheus, Loki, the node exporter and the journal gateway went on Tailscale Serve for this, with no sign-in, like Minty's.
 

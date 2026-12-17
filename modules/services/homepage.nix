@@ -458,6 +458,14 @@ in
               description = "Coding agent for the night (key needed)";
               siteMonitor = local 8101 "/canvas/";
             })
+          ]
+          ++ lib.optionals config.my.services.minicpm-ocr.enable [
+            (card "MiniCPM-OCR" {
+              icon = icon "text-box-search-outline";
+              href = serve config.my.services.minicpm-ocr.parsePort;
+              description = "Document OCR for Cassini";
+              siteMonitor = local config.my.services.minicpm-ocr.parsePort "/health";
+            })
           ];
         }
         {

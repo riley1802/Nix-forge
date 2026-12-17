@@ -51,6 +51,8 @@ Every Serve route (one list in `tailscale.nix`, so serve, serve-off and the stat
 | https://nixos.taile9f484.ts.net:8086 | 127.0.0.1:8086 | [Cassini knowledge](cassini-knowledge.md) Harrier embeddings (no sign-in) | yes, since Dec 17 |
 | https://nixos.taile9f484.ts.net:8110 | 127.0.0.1:8110 | [Cassini knowledge](cassini-knowledge.md) Qwen3 reranker (no sign-in) | yes, since Dec 17 |
 | https://nixos.taile9f484.ts.net:11235 | 127.0.0.1:11235 | [Crawl4AI](crawl4ai.md) (token on every call but `/health`) | yes, since Dec 8 |
+| https://nixos.taile9f484.ts.net:8112 | 127.0.0.1:8112 | [MiniCPM-OCR](minicpm-ocr.md) recognition (llama-server) | no (`my.services.minicpm-ocr.enable` false) |
+| https://nixos.taile9f484.ts.net:8113 | 127.0.0.1:8113 | [MiniCPM-OCR](minicpm-ocr.md) parse API | no (`my.services.minicpm-ocr.enable` false) |
 
 A route is "on" when its module's `enable` line is `true`; when a module is turned off, its port moves to the retired list and `serve off` removes it.
 
