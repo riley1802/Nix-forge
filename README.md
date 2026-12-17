@@ -508,6 +508,20 @@ model in only if it scores at least as well on `[test]` as the running one.
 `my.services.message-router.baseModel`. The `router-report` workflow prints
 all of it from the desktop.
 
+## Cassini knowledge models (services/cassini-knowledge)
+
+Harrier OSS embeddings and Qwen3-Reranker-0.6B on the CPU via llama.cpp
+(`packages/llama-cpp-cpu.nix`). Loopback `127.0.0.1:8086` and `:8110`, tailnet
+HTTPS on the same ports through Tailscale Serve, no API key. Units
+`cassini-harrier` and `cassini-reranker` (Cassini job 5, Dec 17 2026).
+
+```sh
+curl -s http://127.0.0.1:8086/health
+curl -s http://127.0.0.1:8110/health
+```
+
+Guide: [docs/guides/cassini-knowledge.md](docs/guides/cassini-knowledge.md).
+
 ## Jarvis's voice (services/jarvis-voice)
 
 Chatterbox Turbo text-to-speech on the GTX 1660 SUPER, picked by Riley by

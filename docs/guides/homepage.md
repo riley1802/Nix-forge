@@ -58,6 +58,8 @@ Sources: `modules/services/homepage.nix`, `modules/network/tailscale.nix`, the "
 | AI | Qwen Code (phone; open your phone link, the card's link has no token) | https://rileys-minty.taile9f484.ts.net:4170 | `/` |
 | AI | Open WebUI | http://100.117.150.108:3000 | `/health` |
 | AI | SearXNG | https://nixos.taile9f484.ts.net:8888 | `127.0.0.1:8888/healthz` |
+| AI | Harrier embeddings | https://nixos.taile9f484.ts.net:8086 | `127.0.0.1:8086/health` |
+| AI | Qwen3 reranker | https://nixos.taile9f484.ts.net:8110 | `127.0.0.1:8110/health` |
 | AI | Crawl4AI (playground; token needed) | https://nixos.taile9f484.ts.net:11235/playground | `127.0.0.1:11235/health` |
 | AI | OpenHands (day agent; key needed) | https://nixos.taile9f484.ts.net:8100 | `127.0.0.1:8100/canvas/` |
 | AI | OpenHands Night (night agent; key needed) | https://nixos.taile9f484.ts.net:8101 | `127.0.0.1:8101/canvas/` |
@@ -69,6 +71,8 @@ Bookmarks: My Buff Portal (https://mybuff.wtamu.edu/), your GitHub profile, Pi-h
 Added Dec 8, 2026: Qwen Code (phone), see [qwen serve](qwen-serve.md).
 
 Added Dec 8, 2026: SearXNG and Crawl4AI (the local research tools you picked for the brain-dump planner and the overnight agent).
+
+Added Dec 17, 2026: Harrier embeddings and Qwen3 reranker ([cassini-knowledge](cassini-knowledge.md)).
 
 Added Dec 7, 2026 (your picks): qBittorrent; Prometheus and Loki; desktop metrics and journal. Prometheus, Loki, the node exporter and the journal gateway went on Tailscale Serve for this, with no sign-in, like Minty's.
 

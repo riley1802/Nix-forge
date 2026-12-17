@@ -428,6 +428,18 @@ in
               description = "Private search for agents and you";
               siteMonitor = local 8888 "/healthz";
             })
+            (card "Harrier embeddings" {
+              icon = icon "magnify";
+              href = serve 8086;
+              description = "Meaning search embeddings for Cassini";
+              siteMonitor = local 8086 "/health";
+            })
+            (card "Qwen3 reranker" {
+              icon = icon "text-search";
+              href = serve 8110;
+              description = "Re-ranks Cassini search hits";
+              siteMonitor = local 8110 "/health";
+            })
             (card "Crawl4AI" {
               icon = icon "spider-web";
               href = "${serve 11235}/playground";

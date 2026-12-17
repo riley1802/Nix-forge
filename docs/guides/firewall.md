@@ -45,6 +45,8 @@ Ports open right now (from the modules that are on in `hosts/nixos/default.nix`)
 | tailscale0 | 8686 | TCP | Lidarr | `services/arr/lidarr.nix` |
 | tailscale0 | 8989 | TCP | Sonarr | `services/arr/sonarr.nix` |
 | tailscale0 | 9696 | TCP | Prowlarr | `services/arr/prowlarr.nix` |
+| tailscale0 | 8086 | TCP | Cassini Harrier embeddings | `services/cassini-knowledge.nix` |
+| tailscale0 | 8110 | TCP | Cassini Qwen3 reranker | `services/cassini-knowledge.nix` |
 | enp132s0 | 1714–1764 | TCP and UDP | KDE Connect | `desktop/kdeconnect.nix` |
 | enp132s0 | 8096 | TCP | Jellyfin on home Wi-Fi | `services/arr/jellyfin.nix` |
 | pia | the forwarded torrent port | TCP and UDP | qBittorrent | `network/pia.nix` (added at run time) |

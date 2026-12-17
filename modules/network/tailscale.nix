@@ -89,6 +89,16 @@ let
       port = 8888;
       on = config.my.services.searxng.enable;
     }
+    # Cassini knowledge: Harrier embeddings and Qwen3 reranker, CPU only
+    # (services/cassini-knowledge.nix).
+    {
+      port = 8086;
+      on = config.my.services.cassini-knowledge.enable;
+    }
+    {
+      port = 8110;
+      on = config.my.services.cassini-knowledge.enable;
+    }
     # Crawl4AI: tailnet only, token sign-in (services/crawl4ai.nix).
     {
       port = 11235;
