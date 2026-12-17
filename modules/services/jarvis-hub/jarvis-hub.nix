@@ -106,12 +106,13 @@ let
   cassini = pkgs.fetchFromGitHub {
     owner = "riley1802";
     repo = "Cassini";
-    # Merge commit of Cassini PR #22 (styling-no-orange) on main. It follows
-    # the merge of PR #21 (voice tap to talk, 0.4.0), so this has the voice
-    # code. The earlier pin (1375939) was the head of the #21 branch. The
-    # pin before that (b90a269) was behind main.
-    rev = "d37fa8bcf20fc4498273296daf35f1aa97b7df24";
-    hash = "sha256-4HQB1Abs3H3iYl6wSVi2zrfz69I/4OpSJDdBl6Q11AU=";
+    # Head of Cassini PR #28 (chat-history), not a merge commit. It holds the hub
+    # changes of #26 (closes the speech stream when a tap is replaced, the phone
+    # drops, or no audio comes) and #28 (chat.history), plus the app changes of
+    # #27. After those PRs merge, move this pin to the merge commit on main.
+    # The pin before this (d37fa8b) was the merge commit of Cassini #22.
+    rev = "a09ec76e201d8811f8be61686a9e8b9baf52229d";
+    hash = "sha256-3L3Jx6UkV8KS/gx6E7b5VtuOKNHDqs7dRhnCZp2EZ80=";
   };
   src = "${cassini}/backend/hub";
   hardening = {
