@@ -123,6 +123,7 @@ The full deploy flow is in [GitOps and deploys](gitops-and-deploys.md).
 | Symptom | Cause | Check | Fix |
 |---|---|---|---|
 | Recognition failed, log from gpu-vram-guard | Wrong GPU, name, or not enough VRAM | `nvidia-smi` | Fix `gpu` / `gpuName` / `capMiB`, reset-failed, start again |
+| Log says the guard "gives no per-process VRAM figure" | Only on guard versions before Dec 18 2026: the first poll comes before the model has a CUDA context, so the message was a false alarm and the cap was enforced anyway | `journalctl -u minicpm-ocr.service` shows "watching the 1900 MiB cap" once the model is loaded | Nothing; the guard now says "watching the cap" and warns only if there is still no figure after 60 s |
 | Parse 502 | `minicpmvocr` failed on the file | journal for `minicpm-ocr-parse` | Fix the input; error body has CLI tail lines |
 | First start slow | venv install and layout weight download | journal | Wait; later starts are faster |
 
