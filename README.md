@@ -530,6 +530,15 @@ model in only if it scores at least as well on `[test]` as the running one.
 `my.services.message-router.baseModel`. The `router-report` workflow prints
 all of it from the desktop.
 
+## Agent access (infra/agent-access)
+
+A narrow polkit rule lets `rileyt` start, stop, restart and reset-failed a
+fixed list of units (the Cassini and Jarvis services and the AV1 loop) with no
+password, and a read-only Postgres role lets him run `psql -d jarvis` checks.
+No passwordless sudo; `pkexec` and every other action still ask. Run
+`systemctl ...` directly (not through pkexec) for the listed units.
+Guide: [docs/guides/agent-access.md](docs/guides/agent-access.md).
+
 ## Cassini /data layout (services/cassini-data)
 
 `/data` is Cassini's home for non-default data: `/data/knowledge` (the
