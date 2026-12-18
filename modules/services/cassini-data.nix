@@ -71,6 +71,12 @@ in
         };
       };
 
+      # postgresql.service runs with ProtectSystem=strict, so the server cannot
+      # write to the tablespace folder (CREATE TABLESPACE failed with "could not
+      # set permissions ... Read-only file system"). The leading "-" skips the
+      # path when /data is not mounted, so Postgres still starts without it.
+      services.postgresql.serviceConfig.ReadWritePaths = [ "-${indexDir}" ];
+
       # Makes the tablespace once, after the databases and roles exist.
       # CREATE TABLESPACE cannot run inside a transaction, so it is two checks
       # and a plain psql -c. It does not restart Postgres.
