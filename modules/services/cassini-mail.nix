@@ -51,25 +51,21 @@ in
         createHome = true;
       };
 
-      age.secrets.cassini-mail-mbsyncrc = {
-        file = ../../secrets/cassini-mail-mbsyncrc.age;
-        mode = "0440";
-        owner = "root";
-        group = "cassini-mail";
-      };
-      age.secrets.cassini-mail-imapnotify = {
-        file = ../../secrets/cassini-mail-imapnotify.age;
-        mode = "0440";
-        owner = "root";
-        group = "cassini-mail";
-      };
-      # oama's config.yaml: the Microsoft app's client id (and tenant, if not common).
-      age.secrets.cassini-mail-oama = {
-        file = ../../secrets/cassini-mail-oama.age;
-        mode = "0440";
-        owner = "root";
-        group = "cassini-mail";
-      };
+      # mbsync's config, goimapnotify's config, and oama's config.yaml (the
+      # Microsoft app's client id). All three are made by hand with agenix.
+      age.secrets =
+        lib.genAttrs
+          [
+            "cassini-mail-mbsyncrc"
+            "cassini-mail-imapnotify"
+            "cassini-mail-oama"
+          ]
+          (name: {
+            file = ../../secrets/${name}.age;
+            mode = "0440";
+            owner = "root";
+            group = "cassini-mail";
+          });
 
       environment.systemPackages = [ sync ];
 
