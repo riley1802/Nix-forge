@@ -508,6 +508,15 @@ model in only if it scores at least as well on `[test]` as the running one.
 `my.services.message-router.baseModel`. The `router-report` workflow prints
 all of it from the desktop.
 
+## Cassini /data layout (services/cassini-data)
+
+`/data` is Cassini's home for non-default data: `/data/knowledge` (the
+knowledge-base folder), `/data/postgres-index` (the Postgres tablespace
+`cassini_index` for the search-index tables), `/data/cache`, and `/data/mail`.
+Core records stay in the shared Postgres on `/`. The backup (still off) copies
+`/data` but skips mail, the index tablespace and cache.
+Guide: [docs/guides/cassini-data.md](docs/guides/cassini-data.md).
+
 ## Cassini knowledge models (services/cassini-knowledge)
 
 Harrier OSS embeddings and Qwen3-Reranker-0.6B on the CPU via llama.cpp

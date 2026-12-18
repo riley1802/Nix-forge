@@ -25,7 +25,7 @@ Every disk:
 | `/boot` | EFI partition | vfat | UUID `66F2-6531` | boot menu (systemd-boot) |
 | swap | | swap | UUID `df1c31b5-ca63-4f39-8e52-b4f7c84cb712` | swap |
 | `/vault` | SSD labeled "vault" | ext4 | UUID `f279aaed-ae58-47e8-9629-d6654c68a0e9` | `/vault/immich` (photos), older backups (`/vault/home-backup`), the `/vault/media` view |
-| `/data` | Samsung 256 GB NVMe | ext4 | UUID `b4205a07-a02d-4812-90bc-827d72a56683` | notes from the old Obsidian vault; owned by rileyt |
+| `/data` | Samsung 256 GB NVMe | ext4 | UUID `b4205a07-a02d-4812-90bc-827d72a56683` | Cassini's data: knowledge folder, search-index Postgres tablespace, cache, mail ([layout](cassini-data.md)); the old Obsidian notes were deleted on Dec 17 2026; `/data` itself is owned by rileyt |
 | `/mnt/game-drive` | 4 TB Seagate USB hard disk | NTFS (ntfs-3g) | UUID `1882D08A82D06DAE` | the media files (`media/`) and the private "old stuff" folder |
 
 Details:

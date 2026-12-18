@@ -19,7 +19,8 @@ Source files: `modules/infra/backup.nix`, `checks/backup.nix`, `secrets/secrets.
 
 - On/off line: `my.infra.backup.enable = false;` in `hosts/nixos/default.nix`, with the comment "Off until secrets/restic-password.age and secrets/rclone-drive.age exist". `my.infra.backup.alertTopic = "backup";`.
 - **What goes in** (about 289 GB on Dec 2): a fresh dump of every Postgres database (`/var/backup/postgresql`), `/vault/immich` (all of Immich), `/var/lib/sonarr`, `/var/lib/radarr`, `/var/lib/lidarr`, `/var/lib/jellyfin`, `/var/lib/grafana`, `/var/lib/private` (n8n and other DynamicUser services), `/home/rileyt`, plus Vaultwarden's nightly copy and FreshRSS's data folder while those are on (both are on). A missing path fails the run.
-- **Left out:** the music library (lidarr-drive already copies it to Drive) and `/vault/home-backup`.
+- **Also in:** `/data` (Cassini's knowledge folder) once `my.services.cassini-data` is on.
+- **Left out:** the music library (lidarr-drive already copies it to Drive) and `/vault/home-backup`; under `/data`, the mail copy (`/data/mail`), the search-index tablespace (`/data/postgres-index`) and `/data/cache` (the `exclude` list). The Postgres dump still holds the index tables' rows; see [Cassini's /data layout](cassini-data.md).
 - **Order:** Immich keeps running. Postgres is dumped first (`pg_dumpall` as `postgres` to `all.sql.tmp`, then renamed to `all.sql`), then restic reads the files.
 - **When:** daily at 05:00, after lidarr-drive (03:00) and the message router (04:30). `Persistent = true`: a night the desktop was off runs at the next boot. It waits for Postgres and only starts once `/vault` is mounted.
 - **Keeps:** 7 daily, 4 weekly, 12 monthly snapshots (one year). Old ones are forgotten and pruned after each backup.

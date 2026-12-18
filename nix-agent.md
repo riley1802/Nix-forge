@@ -69,7 +69,7 @@ Every service on any of Riley's devices (this desktop, Minty, the Pi) that is re
 ## Disks
 
 - `/vault` is the ext4 disk labeled vault. Its mount parent stays `root:root`. systemd tmpfiles refuse to create directories there otherwise ("unsafe path transition"). `/vault/media` is a bindfs view of the game drive, group `media`, mode `0770`. `mirror-only=@media` left the group as `users` and Sonarr and Lidarr could not see the download folders.
-- `/data` is the Samsung 256 GB NVMe (UUID `b4205a07-a02d-4812-90bc-827d72a56683`). It is owned by rileyt. Do not add tmpfiles under it. The 8 GB swap on the same disk stays unused.
+- `/data` is the Samsung 256 GB NVMe (UUID `b4205a07-a02d-4812-90bc-827d72a56683`). It is owned by rileyt and is Cassini's home for non-default data (`services/cassini-data`: `/data/knowledge`, the Postgres tablespace `cassini_index` in `/data/postgres-index`, `/data/cache`, and `/data/mail`). Core records stay in the shared Postgres on `/`. The backup copies `/data` but skips mail, the index tablespace and cache. Put new Cassini data folders in that module, not ad hoc. The 8 GB swap on the same disk stays unused.
 - "0 B free" on `/vault` has meant the filesystem was full, with the last free blocks inside ext4's reserved space, which non-root services cannot use. Check `df` and reserved blocks before treating it as an unmounted disk.
 - Sonarr and Radarr hardlink imports. A download and a library file can be one inode. Adding the two directory sizes double-counts.
 - The 4 TB game drive is NTFS at `/mnt/game-drive`, mounted with ntfs-3g so the existing "old stuff" directory stays rileyt-only. Apps keep using `/vault/media/…`, which is a view onto the game drive. The unit name for that mount is escaped: `mnt-game\x2ddrive.mount`.

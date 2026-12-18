@@ -16,7 +16,7 @@ in
         fsType = "ext4";
       };
 
-      # Samsung 256 GB NVMe. Notes from the old Obsidian vault stay on this disk.
+      # Samsung 256 GB NVMe. Cassini's data lives here (services/cassini-data).
       "/data" = {
         device = "/dev/disk/by-uuid/b4205a07-a02d-4812-90bc-827d72a56683";
         fsType = "ext4";
