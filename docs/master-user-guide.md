@@ -306,6 +306,16 @@ The Cassini hub is the one service the Cassini app on your phone talks to.
 - **Key file:** `secrets/cassini-hub-polystrata.age`, the hub's own PolyStrata key. Models: Auto and Fast Qwen3.6, Smart Qwen4, Flint Flint (PolyStrata on Minty). Code: Cassini's `backend/hub`, pinned in the module
 - **Full guide:** [guides/jarvis-hub.md](guides/jarvis-hub.md)
 
+### Agent access (password-free service control)
+Lets the user `rileyt` (and so agents working as him) start, stop, restart and reset-failed a fixed list of units with no password, and run read-only `psql -d jarvis` checks. No passwordless sudo or root; `pkexec` still asks, and every other unit and action still prompts.
+
+- **Where:** NixOS desktop (`nixos`)
+- **Unit:** `cassini-db-readonly.service` and `.timer` (the read-only database role)
+- **Restart:** `systemctl restart cassini-db-readonly.service` (no password)
+- **Health:** `systemctl status cassini-db-readonly.service --no-pager`
+- **Key file:** none
+- **Full guide:** [guides/agent-access.md](guides/agent-access.md)
+
 ### Cassini /data layout
 `/data` (the Samsung NVMe) is Cassini's home for non-default data: `/data/knowledge` (the knowledge-base folder), `/data/postgres-index` (a Postgres tablespace for the search-index tables), `/data/cache`, and `/data/mail` (mail sync). Core records stay in the shared Postgres on `/`. The backup copies `/data` but skips mail, the index tablespace and cache.
 

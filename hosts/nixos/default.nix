@@ -69,6 +69,7 @@
   my.infra.fluent-bit.enable = true; # Fluent Bit: sends the journal to Loki
   my.infra.portainer.enable = true; # Portainer: container dashboard, HTTPS on :9443 through Tailscale Serve
   # Off until secrets/restic-password.age and secrets/rclone-drive.age exist (README, "Backups").
+  my.infra.agent-access.enable = true; # Agents: password-free start/stop/restart of a fixed list of units, read-only Postgres role on the jarvis database; see docs/guides/agent-access.md
   my.infra.backup.enable = false; # Backup: nightly 5 AM restic copy to Google Drive, one year kept
   my.infra.backup.alertTopic = "backup"; # ntfy topic for a failed backup (a good night sends nothing)
   my.services.podman.enable = true; # Podman: container engine, with a Docker-compatible socket
