@@ -38,7 +38,7 @@ modules/services/arr/             Sonarr, Radarr, Lidarr, Bazarr, Prowlarr, Seer
                                   check), and the shared media directories
 modules/services/                 Immich, n8n, ntfy, Uptime Kuma, Podman, Spark,
                                   nixctl-bridge, homelab-ask-bot, status-pages,
-                                  nemotron-speech, fluid-speech,
+                                  nemotron-speech, fluid-speech, minicpm-ocr,
                                   message-router, jarvis-voice
 modules/services/homelab-ask-bot.nix
 modules/services/status-pages.nix
@@ -481,6 +481,17 @@ parakeet.cpp v0.6.1 (`packages/parakeet-cpp.nix`), unit `fluid-speech` on
 port 8090. It is in the config but off: turning it on needs its GPU
 (`my.services.fluid-speech.gpu` and `gpuName`) and VRAM cap (`capMiB`), and
 the model hash, which the first build prints.
+
+## Document OCR (services/minicpm-ocr)
+
+MiniCPM-OCR 1.0 for Cassini: llama.cpp recognition on the GTX 1660 SUPER
+(`packages/llama-cpp-upstream.nix`, unit `minicpm-ocr`, default
+<http://127.0.0.1:8112>) plus a CPU layout step (`minicpm-ocr-parse` on
+<http://127.0.0.1:8113>). It runs on the GTX 1660 SUPER next to
+jarvis-voice (Q6_K, everything on the GPU, context 4096, unload after 5 idle
+minutes), set in `hosts/nixos/default.nix`.
+Tailnet Serve uses ports 8112 and 8113 when it is on. Full guide:
+`docs/guides/minicpm-ocr.md`.
 
 ## Message router (services/message-router)
 

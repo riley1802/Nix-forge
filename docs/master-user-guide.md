@@ -426,6 +426,16 @@ Nemotron Speech Streaming EN 0.6B turns speech into text, live or from a file.
 - **Key file:** none (no key yet)
 - **Full guide:** [guides/nemotron-speech.md](guides/nemotron-speech.md)
 
+### MiniCPM-OCR (document OCR)
+**Status: ON after the next deploy.** Recognition runs on the GTX 1660 SUPER next to Jarvis's voice (Q6_K, context 4,096, VRAM cap 1,900 MiB) and unloads the model after 5 idle minutes.
+
+- **Where:** NixOS desktop (`nixos`); parse API on the tailnet at `https://nixos.taile9f484.ts.net:8113` once on
+- **Units:** `minicpm-ocr.service` (recognition), `minicpm-ocr-parse.service` (layout + markdown)
+- **Restart:** `pkexec systemctl restart minicpm-ocr.service minicpm-ocr-parse.service`
+- **Health:** `curl -s http://127.0.0.1:8113/health` (parse API; does not wake a sleeping model)
+- **Key file:** none
+- **Full guide:** [guides/minicpm-ocr.md](guides/minicpm-ocr.md)
+
 ### NetworkManager
 NetworkManager brings up the desktop's wired (and any Wi-Fi) connection and keeps it up.
 

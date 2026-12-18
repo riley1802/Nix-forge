@@ -29,6 +29,7 @@ in
 
   cmakeFlags = builtins.filter (flag: !lib.hasPrefix "-DLLAMA_BUILD_COMMIT" flag) old.cmakeFlags ++ [
     (lib.cmakeFeature "LLAMA_BUILD_COMMIT" commit)
+    (lib.cmakeBool "LLAMA_BUILD_APP" false)
   ];
 
   meta = old.meta // {

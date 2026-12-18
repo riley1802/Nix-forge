@@ -129,6 +129,15 @@ let
       port = 8098;
       on = config.my.services.whats-running.enable;
     }
+    # MiniCPM-OCR recognition (llama-server) and parse API (services/minicpm-ocr).
+    {
+      port = config.my.services.minicpm-ocr.port;
+      on = config.my.services.minicpm-ocr.enable;
+    }
+    {
+      port = config.my.services.minicpm-ocr.parsePort;
+      on = config.my.services.minicpm-ocr.enable;
+    }
   ];
   # The one public route: Funnel on 443 serves only Cassini's passkey file
   # (assetlinks.py on 127.0.0.1, port hub.passkey.filePort), and only once
