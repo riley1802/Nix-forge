@@ -15,7 +15,12 @@
 #   2. Refuses to start unless cap + reserve MiB is free on it.
 #   3. Runs COMMAND with CUDA_VISIBLE_DEVICES set to that card only.
 #   4. Every 2 seconds: kills COMMAND if it uses more than cap MiB, or if
-#      free VRAM on the card drops under floor MiB.
+#      free VRAM on the card drops under floor MiB. The per-process figure
+#      comes from nvidia-smi's compute-apps list, matched on COMMAND's own pid,
+#      so COMMAND must be the GPU program itself (not a wrapper script). It
+#      appears a moment after the program makes its CUDA context; the guard
+#      logs "watching the cap" when it first sees it, and warns only if there
+#      is still none after 60 s.
 # ggml has no hard VRAM limit on GeForce cards, so the cap is enforced by
 # watching, not by the driver. A refusal or a kill exits 75, which the
 # services list in RestartPreventExitStatus: the unit stays failed and the
@@ -87,20 +92,31 @@ writeShellApplication {
     child=$!
     trap 'kill -TERM "$child" 2>/dev/null || true; wait "$child"; exit $?' TERM INT
 
+    # The first polls come before the program has made its CUDA context, so
+    # nvidia-smi lists no row for it yet. That is not "no figure": say so only
+    # if there is still none after the grace period, and say once, on the first
+    # figure, that the cap is being watched.
     warned=0
+    seen=0
+    grace=60
+    started=$SECONDS
     while kill -0 "$child" 2>/dev/null; do
       used="$("$smi" --id="$uuid" --query-compute-apps=pid,used_memory \
         --format=csv,noheader,nounits | awk -F', ' -v pid="$child" '$1 == pid { print $2 }' || true)"
       free="$("$smi" --id="$uuid" --query-gpu=memory.free --format=csv,noheader,nounits || true)"
       if [[ "$used" =~ ^[0-9]+$ ]]; then
+        if (( ! seen )); then
+          echo "$label: watching the $cap MiB cap ($used MiB used so far)"
+          seen=1
+        fi
         if (( used > cap )); then
           echo "$label: using $used MiB of VRAM, over the $cap MiB cap; stopping it" >&2
           kill -KILL "$child" 2>/dev/null || true
           wait "$child" || true
           exit "$guard_exit"
         fi
-      elif (( ! warned )); then
-        echo "$label: nvidia-smi gives no per-process VRAM figure; only the free-VRAM floor applies" >&2
+      elif (( ! seen && ! warned && SECONDS - started >= grace )); then
+        echo "$label: nvidia-smi still gives no per-process VRAM figure after $grace s; only the free-VRAM floor applies" >&2
         warned=1
       fi
       if [[ "$free" =~ ^[0-9]+$ ]] && (( free < floor )); then
