@@ -1,10 +1,11 @@
 # Jarvis's voice: Chatterbox Turbo text-to-speech on the GTX 1660 SUPER,
 # picked by Riley by ear on Dec 1 2026 over Qwen3-TTS and Kokoro.
 #
-# The voice is voice.flac, a 11 s clip that Qwen3-TTS VoiceDesign made from
-# a text description (a calm, smooth British AI butler; no real person's
-# voice). Chatterbox copies its timbre, so the service sounds like the test
-# clip Riley chose (run 2026-12-01d of the old jarvis-voice-samples job).
+# The voice is voice.flac, a 6.6 s clip that Qwen3-TTS VoiceDesign made from
+# a text description (a low, steady male voice with a touch of warmth; no
+# real person's voice). Chatterbox copies its timbre. Riley picked it by ear
+# on Dec 17 2026 (seed 7103); the earlier clip (a calm British AI butler,
+# picked Dec 1) is in git history.
 #
 # OpenAI-style API on 127.0.0.1:8092, loopback only, no key yet:
 #   POST /v1/audio/speech  {"input": "...", "response_format": "mp3"}

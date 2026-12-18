@@ -23,7 +23,11 @@ Sources: `modules/services/jarvis-voice/jarvis-voice.nix`, `modules/services/jar
 - `gpu-vram-guard` runs it on the GTX 1660 SUPER only (by its UUID, name checked for "1660"), capped at 5,000 MiB of VRAM, with 256 MiB reserve at start and a 128 MiB free floor. The RTX 3050 (display) is never used.
 - Measured on this card (Dec 1 2026): 0.6 s for the first sentence, 2.9 s for 10 s of speech, 3.4 GB VRAM at peak.
 - Restart: on failure, every 60 seconds, with no start limit. A guard stop (exit 75) is not restarted. Memory cap 8 GB.
-- The voice is `voice.flac`, an 11 s clip that Qwen3-TTS VoiceDesign made from a text description (no real person's voice). Chatterbox copies its timbre.
+- The voice is `voice.flac`, a 6.6 s clip (24 kHz, 16-bit, mono) that Qwen3-TTS VoiceDesign made from a text description (no real person's voice). Chatterbox copies its timbre.
+  - Description: "Male voice, low and steady, a touch of warmth, unhurried, crisp consonants, no robotic effect".
+  - Seed 7103 (the third of three takes). Riley picked it by ear on Dec 17, 2026.
+  - The text it speaks: "Good evening, Sir. Your build finished, two checks passed, and the third is still running. I'll let you know when it's done."
+  - The earlier clip (a calm British AI butler, picked Dec 1, 11 s) is recoverable from git history.
 - It cannot run together with [Spark](spark.md): both need the GTX 1660 SUPER, and the config refuses to build with both on.
 
 ## Hook it up
@@ -121,7 +125,7 @@ There are no options besides `enable`. Everything is in the module's `let` block
 - `gpu` (the 1660 SUPER's UUID from `nvidia-smi -L`).
 - `revision` (the pinned Hugging Face revision of chatterbox-turbo).
 - `port = 8092`.
-- The voice: replace `modules/services/jarvis-voice/voice.flac` with another clip.
+- The voice: replace `modules/services/jarvis-voice/voice.flac` with another clip (24 kHz, 16-bit, mono FLAC, about 6 to 11 s).
 - Python packages: `requirements.txt` (a change rebuilds the venv on the next start, a few minutes).
 
 ## Troubleshooting
