@@ -2,9 +2,9 @@
 
 **Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/minicpm-ocr/minicpm-ocr.nix` · **Last checked:** 2026-12-17
 
-**Status: OFF.** The module is in the config with `my.services.minicpm-ocr.enable = false`. It was not run on this machine: the recognition GPU, VRAM cap, and idle unload time are not chosen, and the weights were not started.
+**Status: ON once this change deploys.** Recognition runs on the GTX 1660 SUPER next to Jarvis's voice, with the Q6_K model, everything on the GPU, context 4,096, and the model unloaded after 5 idle minutes. The numbers come from a hand test on Dec 17, 2026 (below); the service itself has not run yet.
 
-MiniCPM-OCR 1.0 turns document images and PDFs into Markdown. Recognition runs in llama.cpp on a GPU you pick, with idle unload via `--sleep-idle-seconds`. Full pages go through OpenBMB's layout step first (PaddleX on the CPU), then the recognizer.
+MiniCPM-OCR 1.0 turns document images and PDFs into Markdown. Recognition runs in llama.cpp on the GTX 1660 SUPER, with idle unload via `--sleep-idle-seconds`. Full pages go through OpenBMB's layout step first (PaddleX on the CPU), then the recognizer.
 
 ## At a glance
 | | |
@@ -19,9 +19,9 @@ MiniCPM-OCR 1.0 turns document images and PDFs into Markdown. Recognition runs i
 ## How it's set up
 Sources: `modules/services/minicpm-ocr/minicpm-ocr.nix`, `packages/llama-cpp-upstream.nix`, README section "Document OCR".
 
-- `hosts/nixos/default.nix` has `my.services.minicpm-ocr.enable = false` until you set `gpu`, `gpuName`, `capMiB`, and `idleSeconds` in that file (no defaults on purpose).
-- Recognition: `llama-cpp-upstream` v0.8.0 `llama-server` on `127.0.0.1:8112` (default port), Q8_0 main weights and F16 mmproj from OpenBMB's Hugging Face repo (about 1.7 GB on disk before KV). No DSpark draft: v0.8.0 could use `--spec-type draft-dspark`, but DSpark adds about 0.33 GB of VRAM and the GPU is not chosen yet.
-- `gpu-vram-guard` uses the PCI bus id or UUID and name substring you set, plus `capMiB`, `reserveMiB` (default 1,024), and `floorMiB` (default 512). Exit 75 stops recognition and is not restarted in a loop.
+- `hosts/nixos/default.nix` sets `enable = true`, `gpu` (the 1660 SUPER's UUID), `gpuName = "1660"`, `capMiB = 1900`, `reserveMiB = 256`, `floorMiB = 384` and `idleSeconds = 300`. The module has no defaults for `gpu`, `gpuName`, `capMiB` and `idleSeconds` on purpose.
+- Recognition: `llama-cpp-upstream` v0.8.0 `llama-server` on `127.0.0.1:8112` (default port), Q6_K main weights (630 MB) and the F16 4x mmproj (901 MB) from OpenBMB's Hugging Face repo, all layers (`-ngl 99`) and the image encoder on the GPU, `-c 4096`. A page is about 2,560 prompt tokens plus its text, so a very dense page can overflow 4,096. No DSpark draft: v0.8.0 could use `--spec-type draft-dspark`, but it adds about 0.33 GB of VRAM.
+- `gpu-vram-guard` uses the UUID and name substring from the host file, plus `capMiB`, `reserveMiB` and `floorMiB` (module defaults 1,024 and 512; the host sets 256 and 384). Exit 75 stops recognition and is not restarted in a loop.
 - Idle: `--sleep-idle-seconds` unloads the model and KV from RAM; the next parse request loads again. `GET /health` on the parse port does not wake a sleeping model.
 - Parse: fixed user `minicpm-ocr`, Python 3.12 uv venv in `/var/lib/minicpm-ocr/venv`, rebuilt when `requirements.txt` changes. CPU `paddlepaddle` only; layout does not use the recognition GPU's VRAM (OpenBMB's own instruction). The first start may download PP-DocLayout weights into the state dir.
 - `parse.py` listens on `127.0.0.1:8113`: `GET /health` → `{"status":"ok"}`; `POST /v1/parse` with raw file bytes and header `X-Filename` (basename only) runs `minicpmvocr parse` and returns `{"markdown":"..."}`.
@@ -30,18 +30,24 @@ Sources: `modules/services/minicpm-ocr/minicpm-ocr.nix`, `packages/llama-cpp-ups
 ### GPU picture on Dec 17, 2026 (from `nvidia-smi` during this work)
 - **RTX 3050** — PCI `00000000:02:00.0`, UUID `GPU-d80211d0-ecb1-e279-4f4d-34c53d278895`, 6,144 MiB total; about 3,728 MiB used (Nemotron and the display), about 2,400 MiB free.
 - **GTX 1660 SUPER** — PCI `00000000:85:00.0`, UUID `GPU-f2ae9716-6783-f900-4fed-c05b9cb3a6aa`, 6,144 MiB total. Earlier the same day [Jarvis's voice](jarvis-voice.md) was using about 4,045 MiB. At 15:54 local the voice unit exited 143 (SIGTERM); this change did not stop it. After that the card showed about 2 MiB used.
-- Q8 main model plus the F16 projector is about 1.7 GB of weights before KV cache.
+- Q6_K plus the F16 projector is about 1.5 GB of weights before KV cache.
 
-## What Riley still has to set
-In `hosts/nixos/default.nix` (same file as the enable line):
+### The test behind the numbers (Dec 17, 2026, by hand, not the service)
+`llama-server` from `llama-cpp-upstream` v0.8.0, three pages (a plain text page and a table page from PDFs, and a photographed scan), VRAM read from `nvidia-smi` every 0.2 s.
 
-1. `my.services.minicpm-ocr.gpu` — PCI bus id or UUID as `nvidia-smi` prints it.
-2. `my.services.minicpm-ocr.gpuName` — substring of that card's name (guard check).
-3. `my.services.minicpm-ocr.capMiB` — VRAM cap for recognition.
-4. `my.services.minicpm-ocr.idleSeconds` — idle seconds before llama.cpp unloads the model.
-5. `my.services.minicpm-ocr.enable = true;`
+| Setup | GPU | Load | Process VRAM peak | Card free (before, after load, lowest) | Seconds per page (plain, table, scan) |
+|---|---|---|---|---|---|
+| Q6_K, all on GPU, c4096 (this config) | 1660 SUPER, jarvis-voice resident | 3.2 s | 1,780 MiB | 2,566, 894, 786 | 10.0, 7.1, 6.6 |
+| Q6_K, all on GPU, c4096 | 3050, Nemotron stopped by its own guard | 1.2 s | 1,724 MiB | 2,084, 3,048, 2,955 | 9.1, 5.4, 5.0 |
+| Q8_0, encoder on CPU, c8192 | 3050 | 3.4 s | 1,018 MiB | 2,115, 1,094, 1,092 | 34.5, 30.4, 27.5 |
+| Q8_0, encoder on CPU, c8192 | 1660 SUPER | 1.6 s | 1,006 MiB | 2,566, 1,562, 1,560 | 34.8, 31.6, 28.5 |
 
-Do not turn it on by guessing the GPU or idle time.
+- On the 3050, loading Q6_K with Nemotron resident left under 416 MiB free, so Nemotron's own guard stopped it. That is why this config uses the 1660.
+- Accuracy (character error rate): plain text 6.9% (mostly math wrapper marks, not wrong words), table 7.3% against the table part of the text layer (the text layer scrambles cell order), scan 0.23% against a hand transcription. Output text was identical in every setup.
+- With the card holding jarvis-voice (3,178 MiB idle, 3,392 MiB while rendering), OCR at its 1,780 MiB peak leaves about 577 MiB free in the worst case, above the 384 MiB floor.
+
+## What can be changed
+All in `hosts/nixos/default.nix`: `capMiB` (peak was 1,780), `reserveMiB`, `floorMiB`, `idleSeconds` (300), and `enable`. The GPU is the 1660 SUPER because the 3050 cannot hold Nemotron and the model together.
 
 ## Hook it up
 Programs on this computer or on the tailnet (once on) call the parse API. There is no API key. Recognition stays on loopback; other devices reach the parse port through Tailscale Serve.
@@ -104,7 +110,7 @@ nvidia-smi
 ## Turn it on or off for good
 The full deploy flow is in [GitOps and deploys](gitops-and-deploys.md).
 
-1. Set the four options and `enable = true` in `hosts/nixos/default.nix` (or `false` to turn off).
+1. Set `enable = true` in `hosts/nixos/default.nix` (or `false` to turn off).
 2. Commit, push, wait for CI and Comin.
 3. It needs `my.hardware.nvidia.enable = true`.
 
@@ -125,4 +131,4 @@ The full deploy flow is in [GitOps and deploys](gitops-and-deploys.md).
 2. `/var/lib/minicpm-ocr` stays on disk until you remove it.
 
 ## Tested
-Not run on 2026-12-17: GPU, idle seconds, and model load were intentionally not chosen for this change.
+The settings come from the by-hand test above. The service itself (guard, sleep and wake, the parse API) has not run on this machine yet; check `systemctl status minicpm-ocr.service` after the deploy.

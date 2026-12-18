@@ -484,11 +484,12 @@ the model hash, which the first build prints.
 
 ## Document OCR (services/minicpm-ocr)
 
-MiniCPM-OCR 1.0 for Cassini: llama.cpp recognition on a GPU you pick
+MiniCPM-OCR 1.0 for Cassini: llama.cpp recognition on the GTX 1660 SUPER
 (`packages/llama-cpp-upstream.nix`, unit `minicpm-ocr`, default
 <http://127.0.0.1:8112>) plus a CPU layout step (`minicpm-ocr-parse` on
-<http://127.0.0.1:8113>). It is in the config but off until you set
-`gpu`, `gpuName`, `capMiB`, and `idleSeconds` in `hosts/nixos/default.nix`.
+<http://127.0.0.1:8113>). It runs on the GTX 1660 SUPER next to
+jarvis-voice (Q6_K, everything on the GPU, context 4096, unload after 5 idle
+minutes), set in `hosts/nixos/default.nix`.
 Tailnet Serve uses ports 8112 and 8113 when it is on. Full guide:
 `docs/guides/minicpm-ocr.md`.
 

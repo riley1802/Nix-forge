@@ -1,7 +1,8 @@
 # MiniCPM-OCR 1.0 on the desktop: llama.cpp recognition (GPU, idle unload)
 # plus a CPU PaddleX layout step (OpenBMB minicpm-ocr SDK).
 #
-# Off until Riley picks gpu, gpuName, capMiB, and idleSeconds (no defaults).
+# gpu, gpuName, capMiB and idleSeconds have no defaults: hosts/nixos sets them
+# (GTX 1660 SUPER next to jarvis-voice, Q6_K, context 4096, idle unload 5 min).
 # Recognition: 127.0.0.1:<port> (llama-server). Parse API: 127.0.0.1:<parsePort>.
 {
   config,
@@ -64,10 +65,10 @@ in
       python = pkgs.python312;
       requirements = ./requirements.txt;
 
-      modelQ8 = pkgs.fetchurl {
-        name = "MiniCPM-OCR-1_0-Q8_0.gguf";
-        url = "https://huggingface.co/openbmb/MiniCPM-OCR-1.0-gguf/resolve/main/MiniCPM-OCR-1_0-Q8_0.gguf";
-        hash = "sha256-eRSGpHa9rLSKyz8xqjoY27W+h+cjpAdLzROjfWHIUuI=";
+      modelQ6 = pkgs.fetchurl {
+        name = "MiniCPM-OCR-1_0-Q6_K.gguf";
+        url = "https://huggingface.co/openbmb/MiniCPM-OCR-1.0-gguf/resolve/main/MiniCPM-OCR-1_0-Q6_K.gguf";
+        hash = "sha256-l81gO+KrSIuCwGWE6OUx5n3Q5VFRZ8/zBXNcSNDxqrw=";
       };
 
       modelMmproj = pkgs.fetchurl {
@@ -85,9 +86,9 @@ in
           --floor ${toString cfg.floorMiB} --label minicpm-ocr \
           -- ${pkgs.llama-cpp-upstream}/bin/llama-server \
           --host 127.0.0.1 --port ${toString cfg.port} \
-          -m ${modelQ8} --mmproj ${modelMmproj} \
+          -m ${modelQ6} --mmproj ${modelMmproj} \
           --alias minicpm-ocr \
-          -c 8192 -np 1 -ngl 99 \
+          -c 4096 -np 1 -ngl 99 \
           --jinja --reasoning off \
           --sleep-idle-seconds ${toString cfg.idleSeconds}
       '';

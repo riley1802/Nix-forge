@@ -427,7 +427,7 @@ Nemotron Speech Streaming EN 0.6B turns speech into text, live or from a file.
 - **Full guide:** [guides/nemotron-speech.md](guides/nemotron-speech.md)
 
 ### MiniCPM-OCR (document OCR)
-**Status: OFF.** It is in the config but switched off until you pick which GPU runs recognition, its VRAM cap, and how many idle seconds before llama.cpp unloads the model.
+**Status: ON after the next deploy.** Recognition runs on the GTX 1660 SUPER next to Jarvis's voice (Q6_K, context 4,096, VRAM cap 1,900 MiB) and unloads the model after 5 idle minutes.
 
 - **Where:** NixOS desktop (`nixos`); parse API on the tailnet at `https://nixos.taile9f484.ts.net:8113` once on
 - **Units:** `minicpm-ocr.service` (recognition), `minicpm-ocr-parse.service` (layout + markdown)
