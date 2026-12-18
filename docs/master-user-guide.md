@@ -296,6 +296,16 @@ The Cassini hub is the one service the Cassini app on your phone talks to.
 - **Key file:** `secrets/cassini-hub-polystrata.age`, the hub's own PolyStrata key. Models: Auto and Fast Qwen3.6, Smart Qwen4, Flint Flint (PolyStrata on Minty). Code: Cassini's `backend/hub`, pinned in the module
 - **Full guide:** [guides/jarvis-hub.md](guides/jarvis-hub.md)
 
+### Cassini knowledge models
+Harrier embeddings and a Qwen3 re-ranker for Cassini's knowledge base, both on the CPU only.
+
+- **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:8086 (embeddings) and https://nixos.taile9f484.ts.net:8110 (re-ranker), tailnet only
+- **Unit:** `cassini-harrier.service`, `cassini-reranker.service`
+- **Restart:** `pkexec systemctl restart cassini-harrier.service` (or `cassini-reranker.service`)
+- **Health:** `curl -s http://127.0.0.1:8086/health`, `curl -s http://127.0.0.1:8110/health`
+- **Key file:** none
+- **Full guide:** [guides/cassini-knowledge.md](guides/cassini-knowledge.md)
+
 ### Voice (tap to talk)
 Tap the orb in Cassini. The phone streams what you say, the hub writes it into the chat, and the reply is spoken on the phone that tapped last.
 
