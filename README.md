@@ -539,9 +539,12 @@ Formats: mp3 (default), wav, flac, opus, aac, pcm (raw 24 kHz 16-bit mono).
 model is loaded. Input up to 4,096 characters is spoken in pieces of whole
 sentences of up to 350 characters, one request at a time.
 
-The voice is `modules/services/jarvis-voice/voice.flac`: an 11 s clip that
-Qwen3-TTS VoiceDesign made from a text description (a calm, smooth British AI
-butler, no real person's voice). Chatterbox copies its timbre on start-up.
+The voice is `modules/services/jarvis-voice/voice.flac`: a 6.6 s clip that
+Qwen3-TTS VoiceDesign made from a text description ("Male voice, low and
+steady, a touch of warmth, unhurried, crisp consonants, no robotic effect",
+seed 7103, no real person's voice), picked by Riley by ear on Dec 17, 2026.
+Chatterbox copies its timbre on start-up. The earlier clip (a calm British AI
+butler, picked Dec 1) is in git history.
 Python packages are pinned in `requirements.txt` and installed into a uv
 venv in `/var/lib/jarvis-voice-tts` (rebuilt only when that file changes); the
 weights come from Hugging Face at a pinned revision, once. So the first
