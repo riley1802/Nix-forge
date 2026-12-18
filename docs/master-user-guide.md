@@ -127,13 +127,13 @@ Bazarr finds and downloads subtitles for the shows in Sonarr and the movies in R
 - **Full guide:** [guides/bazarr.md](guides/bazarr.md)
 
 ### Cassini mail sync
-Pulls IMAP into a local Maildir with mbsync, watches with goimapnotify, and re-syncs every 15 minutes if IDLE misses mail. **Off** until the two age secrets exist and `enable` is true. Not on the tailnet; no Homepage card.
+Pulls IMAP into a local Maildir with mbsync, watches with goimapnotify, and re-syncs every 15 minutes if IDLE misses mail. **Off** until the three age secrets exist, Outlook is signed in by hand (oama), and `enable` is true. The Maildir is under `/data/mail`. Not on the tailnet; no Homepage card.
 
 - **Where:** NixOS desktop (`nixos`); outbound IMAP only
 - **Unit:** `cassini-mail-idle.service`, `cassini-mail-sync.service`, `cassini-mail-sync.timer`
 - **Restart:** `pkexec systemctl restart cassini-mail-idle.service`
 - **Health:** `systemctl is-active cassini-mail-idle.service`
-- **Key file:** `secrets/cassini-mail-mbsyncrc.age`, `secrets/cassini-mail-imapnotify.age` (**missing**; account names and passwords stay in those files only, not in git)
+- **Key file:** `secrets/cassini-mail-mbsyncrc.age`, `secrets/cassini-mail-imapnotify.age`, `secrets/cassini-mail-oama.age` (**missing**; account names and passwords stay in those files only, not in git)
 - **Full guide:** [guides/cassini-mail.md](guides/cassini-mail.md)
 
 ### Cassini release and signing

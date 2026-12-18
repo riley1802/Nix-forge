@@ -39,4 +39,6 @@ in
   # The files hold account names and passwords. Never commit them in the clear.
   "cassini-mail-mbsyncrc.age".publicKeys = recipients;
   "cassini-mail-imapnotify.age".publicKeys = recipients;
+  # oama's config.yaml for the Outlook sign-in (the Microsoft app's client id).
+  "cassini-mail-oama.age".publicKeys = recipients;
 }

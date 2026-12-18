@@ -1,6 +1,8 @@
-# Cassini mail sync: mbsync pulls IMAP into a Maildir; goimapnotify runs IDLE
-# and calls the same sync script. A 15-minute timer is the backup when IDLE
-# misses a message. Account names, passwords, and Maildir paths live only in
+# Cassini mail sync: mbsync pulls IMAP into a Maildir under /data/mail;
+# goimapnotify runs IDLE and calls the same sync script. A 15-minute timer is
+# the backup when IDLE misses a message. Outlook signs in with OAuth2: oama
+# (nixpkgs) fetches the access token, mbsync uses it through the Cyrus SASL
+# XOAUTH2 plugin. Account names, passwords and the oama app id live only in
 # agenix secrets (see docs/guides/cassini-mail.md). Outbound IMAP only; no
 # tailnet listener and no Homepage card.
 {
@@ -11,6 +13,21 @@
 }:
 let
   cfg = config.my.services.cassini-mail;
+  stateDir = "/var/lib/cassini-mail";
+  mailDir = "/data/mail";
+  # isync with the Cyrus SASL XOAUTH2 plugin, for Outlook's OAuth2-only IMAP.
+  isync = pkgs.isync.override { withCyrusSaslXoauth2 = true; };
+  # What `oama access <address>` (the PassCmd / passwordCMD in the secrets) needs:
+  # its config symlink, a token store, and gpg to encrypt the tokens.
+  oamaEnv = {
+    XDG_CONFIG_HOME = "${stateDir}/config";
+    XDG_STATE_HOME = "${stateDir}/state";
+    GNUPGHOME = "${stateDir}/gnupg";
+  };
+  oamaPath = lib.makeBinPath [
+    pkgs.oama
+    pkgs.gnupg
+  ];
 in
 {
   options.my.services.cassini-mail.enable =
@@ -20,7 +37,9 @@ in
     let
       # Store path, not config.system.path: that closure includes this unit.
       sync = pkgs.writeShellScriptBin "cassini-mail-sync" ''
-        exec ${pkgs.isync}/bin/mbsync -c ${config.age.secrets.cassini-mail-mbsyncrc.path} -a
+        export PATH=${oamaPath}:$PATH
+        ${lib.concatLines (lib.mapAttrsToList (k: v: "export ${k}=${v}") oamaEnv)}
+        exec ${isync}/bin/mbsync -c ${config.age.secrets.cassini-mail-mbsyncrc.path} -a
       '';
     in
     {
@@ -28,7 +47,7 @@ in
       users.users.cassini-mail = {
         isSystemUser = true;
         group = "cassini-mail";
-        home = "/var/lib/cassini-mail";
+        home = stateDir;
         createHome = true;
       };
 
@@ -44,18 +63,55 @@ in
         owner = "root";
         group = "cassini-mail";
       };
+      # oama's config.yaml: the Microsoft app's client id (and tenant, if not common).
+      age.secrets.cassini-mail-oama = {
+        file = ../../secrets/cassini-mail-oama.age;
+        mode = "0440";
+        owner = "root";
+        group = "cassini-mail";
+      };
 
       environment.systemPackages = [ sync ];
 
       systemd = {
+        tmpfiles.settings.cassini-mail = {
+          "${mailDir}".d = {
+            mode = "0750";
+            user = "cassini-mail";
+            group = "cassini-mail";
+          };
+          "${stateDir}/config".d = {
+            mode = "0750";
+            user = "cassini-mail";
+            group = "cassini-mail";
+          };
+          "${stateDir}/config/oama".d = {
+            mode = "0750";
+            user = "cassini-mail";
+            group = "cassini-mail";
+          };
+          "${stateDir}/state".d = {
+            mode = "0700";
+            user = "cassini-mail";
+            group = "cassini-mail";
+          };
+          "${stateDir}/gnupg".d = {
+            mode = "0700";
+            user = "cassini-mail";
+            group = "cassini-mail";
+          };
+          "${stateDir}/config/oama/config.yaml"."L+".argument = config.age.secrets.cassini-mail-oama.path;
+        };
+
         services.cassini-mail-sync = {
           description = "Pull every channel in the secret mbsync config";
+          unitConfig.RequiresMountsFor = [ mailDir ];
           serviceConfig = {
             Type = "oneshot";
             User = "cassini-mail";
             Group = "cassini-mail";
             ExecStart = lib.getExe sync;
-            WorkingDirectory = "/var/lib/cassini-mail";
+            WorkingDirectory = stateDir;
             Nice = 10;
           };
         };
@@ -75,13 +131,19 @@ in
           wantedBy = [ "multi-user.target" ];
           after = [ "network-online.target" ];
           wants = [ "network-online.target" ];
+          unitConfig.RequiresMountsFor = [ mailDir ];
+          path = [
+            pkgs.oama
+            pkgs.gnupg
+          ];
+          environment = oamaEnv;
           serviceConfig = {
             User = "cassini-mail";
             Group = "cassini-mail";
             Restart = "on-failure";
             RestartSec = 10;
             ExecStart = "${lib.getExe pkgs.goimapnotify} -conf ${config.age.secrets.cassini-mail-imapnotify.path} -log-level info";
-            WorkingDirectory = "/var/lib/cassini-mail";
+            WorkingDirectory = stateDir;
           };
         };
       };

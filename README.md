@@ -319,10 +319,12 @@ encrypted. It is not published on the home LAN.
 ## Cassini mail sync (`services/cassini-mail`)
 
 **Off** on this host (`my.services.cassini-mail.enable = false`). When enabled,
-`mbsync` and `goimapnotify` pull IMAP using two agenix secrets
-(`cassini-mail-mbsyncrc.age`, `cassini-mail-imapnotify.age`). Riley creates
-those with `agenix` after merge; the module does not ship OAuth helpers for
-Outlook. Outbound IMAP only — not on Tailscale and not on Homepage.
+`mbsync` (isync with the XOAUTH2 plugin) and `goimapnotify` pull IMAP into a
+Maildir under `/data/mail`, using three agenix secrets
+(`cassini-mail-mbsyncrc.age`, `cassini-mail-imapnotify.age`,
+`cassini-mail-oama.age`). `oama` fetches the Outlook OAuth2 token. Riley
+creates the secrets with `agenix` and does the one-time sign-in by hand.
+Outbound IMAP only — not on Tailscale and not on Homepage.
 Guide: `docs/guides/cassini-mail.md`.
 
 ## ntfy
