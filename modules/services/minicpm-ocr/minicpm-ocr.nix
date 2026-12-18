@@ -208,6 +208,9 @@ in
             TimeoutStopSec = 120;
             MemoryMax = "8G";
             ProtectSystem = "strict";
+            # strict makes / read-only; the venv, uv cache, Hugging Face and
+            # Paddle downloads and the work folder are all under the state dir.
+            ReadWritePaths = [ stateDir ];
             ProtectHome = true;
             PrivateTmp = true;
             NoNewPrivileges = true;

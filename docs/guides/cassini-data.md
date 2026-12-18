@@ -32,6 +32,7 @@
 - **Nothing creates the index tables yet.** When the hub builds the search index, its tables and indexes must be created with `TABLESPACE cassini_index`, for example `CREATE TABLE chunk_embeddings (...) TABLESPACE cassini_index;`.
 - Postgres itself does not wait for `/data`. If `/data` is not mounted, Postgres still starts and the core data works; only queries on the index tables fail until `/data` is back.
 - Do not move or delete `/data/postgres-index` by hand while Postgres is using it.
+- `postgresql.service` is sandboxed (`ProtectSystem=strict`), so the module adds `/data/postgres-index` to its `ReadWritePaths` (with a leading `-`, so Postgres still starts when `/data` is missing). Without that, `CREATE TABLESPACE` fails with "could not set permissions on directory ... Read-only file system" (seen on the first deploy). Adding it restarts Postgres once on the deploy that carries it.
 
 ## Backup
 The backup (still off: `my.infra.backup.enable = false`) now includes `/data`, and `my.infra.backup.exclude` leaves out `/data/mail` (the provider still has the mail), `/data/postgres-index` and `/data/cache`. The knowledge folder is copied.
