@@ -106,12 +106,11 @@ let
   cassini = pkgs.fetchFromGitHub {
     owner = "riley1802";
     repo = "Cassini";
-    # Head of Cassini PR #44 (Med sheet reads the full med history from the hub:
-    # health.meds.get / health.meds), not a merge commit. It sits on PR #43 (the
-    # Health tab's log buttons), so it also holds #43's app changes. After #43 and
-    # #44 merge, move this pin to the merge commit on main. The pin before this
-    # (f4b81f7) was Cassini main at the merge of PR #40 (jobs 1-4 and 8).
-    rev = "f046815013d0137021758eb94ba2479c78fc55a1";
+    # Cassini main at the merge of PR #44 (Dec 18 2026): the Med sheet's full med
+    # history (health.meds.get / health.meds) on top of #43 (the Health tab's log
+    # buttons) and jobs 1-4 and 8. The pins before this were the head of #44
+    # (f046815) and Cassini main at the merge of PR #40 (f4b81f7).
+    rev = "ecfcd3c154d81ec5895a372d157c3a03ed6c52b6";
     hash = "sha256-gg62Xh5JR8GbXWxO2/hhFkHPvR/MWU+udBfE6swjhV8=";
   };
   src = "${cassini}/backend/hub";
