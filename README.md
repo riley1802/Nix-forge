@@ -316,6 +316,17 @@ attached to every monitor.
 The dashboard is HTTP inside the Tailscale tunnel, which is already
 encrypted. It is not published on the home LAN.
 
+## Cassini mail sync (`services/cassini-mail`)
+
+**Off** on this host (`my.services.cassini-mail.enable = false`). When enabled,
+`mbsync` (isync with the XOAUTH2 plugin) and `goimapnotify` pull IMAP into a
+Maildir under `/data/mail`, using three agenix secrets
+(`cassini-mail-mbsyncrc.age`, `cassini-mail-imapnotify.age`,
+`cassini-mail-oama.age`). `oama` fetches the Outlook OAuth2 token. Riley
+creates the secrets with `agenix` and does the one-time sign-in by hand.
+Outbound IMAP only — not on Tailscale and not on Homepage.
+Guide: `docs/guides/cassini-mail.md`.
+
 ## ntfy
 
 ntfy is the push server for the phone. On this computer the web app is
