@@ -139,9 +139,21 @@ in
       # The nightly SQLite-safe copy (services/vaultwarden.nix), made at 04:45.
       ++ lib.optional config.my.services.vaultwarden.enable config.my.services.vaultwarden.backupDir
       # FreshRSS settings (articles and feeds are in Postgres, in the dump).
-      ++ lib.optional config.my.services.freshrss.enable config.services.freshrss.dataDir;
+      ++ lib.optional config.my.services.freshrss.enable config.services.freshrss.dataDir
+      # Cassini's /data (the knowledge folder), minus `exclude` below.
+      ++ lib.optional config.my.services.cassini-data.enable "/data";
       defaultText = lib.literalExpression ''[ "/var/backup/postgresql" "/vault/immich" … "/home/''${config.my.user}" ]'';
       description = "What the backup copies. A missing path fails the run.";
+    };
+
+    exclude = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [
+        "/data/mail" # a copy of mail the provider still has
+        "/data/postgres-index" # the search-index tablespace, rebuilt from the knowledge folder
+        "/data/cache" # caches that can be rebuilt
+      ];
+      description = "Paths restic skips even when a folder above them is in `paths`.";
     };
 
     alertTopic = lib.mkOption {
@@ -191,7 +203,7 @@ in
       # `check <checkOpts>`, as root, and adds the restic-desktop wrapper
       # for restores (`sudo restic-desktop snapshots`).
       services.restic.backups.desktop = {
-        inherit (cfg) repository paths;
+        inherit (cfg) repository paths exclude;
         initialize = true;
         passwordFile = config.age.secrets.restic-password.path;
         environmentFile = config.age.secrets.rclone-drive.path;

@@ -28,6 +28,7 @@ Databases in it:
 - Connections: apps connect over the socket folder `/run/postgresql` as their own system user (`freshrss`, `jarvis`, Immich's user). Postgres's peer auth lets a Linux user in as the database role with the same name. No passwords.
 - Version and data folder: not set in this repo, so they follow nixos-26.05's defaults. `psql --version` shows the version.
 - `postgresql-setup.service` creates the databases and roles. **Any change to a module's `ensureDatabases` or `ensureUsers` restarts Postgres, and Immich and the Cassini hub with it, for a few seconds** on that deploy (seen on Dec 2 2026). Say so before merging such a change.
+- A second tablespace, `cassini_index`, lives on `/data/postgres-index` for the search-index tables ([Cassini's /data layout](cassini-data.md)). Everything else, including every table above, is in the default tablespace on the root disk.
 - Not in this server: [Nod](nod.md) has its own Postgres 17 container inside its stack. Vaultwarden uses SQLite.
 - Backup ([Backup](backup.md)): `modules/infra/backup.nix` would dump every database nightly with `pg_dumpall` to `/var/backup/postgresql/all.sql` before the 05:00 restic run. `my.infra.backup.enable` is `false` today, so **no automatic dump runs yet**. Use the manual dump below.
 

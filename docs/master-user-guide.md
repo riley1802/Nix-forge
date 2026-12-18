@@ -306,6 +306,16 @@ The Cassini hub is the one service the Cassini app on your phone talks to.
 - **Key file:** `secrets/cassini-hub-polystrata.age`, the hub's own PolyStrata key. Models: Auto and Fast Qwen3.6, Smart Qwen4, Flint Flint (PolyStrata on Minty). Code: Cassini's `backend/hub`, pinned in the module
 - **Full guide:** [guides/jarvis-hub.md](guides/jarvis-hub.md)
 
+### Cassini /data layout
+`/data` (the Samsung NVMe) is Cassini's home for non-default data: `/data/knowledge` (the knowledge-base folder), `/data/postgres-index` (a Postgres tablespace for the search-index tables), `/data/cache`, and `/data/mail` (mail sync). Core records stay in the shared Postgres on `/`. The backup copies `/data` but skips mail, the index tablespace and cache.
+
+- **Where:** NixOS desktop (`nixos`), `/data`
+- **Unit:** `cassini-index-tablespace.service` (one-shot, creates the tablespace)
+- **Restart:** `pkexec systemctl restart cassini-index-tablespace.service`
+- **Health:** `systemctl status cassini-index-tablespace.service --no-pager`
+- **Key file:** none
+- **Full guide:** [guides/cassini-data.md](guides/cassini-data.md)
+
 ### Cassini knowledge models
 Harrier embeddings and a Qwen3 re-ranker for Cassini's knowledge base, both on the CPU only.
 

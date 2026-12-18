@@ -91,6 +91,7 @@
   };
   my.services.message-router.enable = true; # Message router: SetFit classifier on the CPU that sends each message to the phone's model or Flint; retrains nightly
   my.services.jarvis-hub.enable = true; # Cassini hub: chat from the app to the router and Flint; tailnet-only on :8443 with sign-in; "jarvis" database in the existing Postgres
+  my.services.cassini-data.enable = true; # Cassini's /data: knowledge folder, search-index Postgres tablespace, cache; see docs/guides/cassini-data.md
   my.services.cassini-knowledge.enable = true; # Cassini knowledge models, Harrier embeddings and Qwen3 re-ranker, CPU only, tailnet HTTPS on 8086 and 8110
   # Passkeys' relying party: this machine's tailnet name.
   my.services.jarvis-hub.passkey.rpId = "nixos.taile9f484.ts.net";
