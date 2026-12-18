@@ -106,13 +106,12 @@ let
   cassini = pkgs.fetchFromGitHub {
     owner = "riley1802";
     repo = "Cassini";
-    # Head of Cassini PR #28 (chat-history), not a merge commit. It holds the hub
-    # changes of #26 (closes the speech stream when a tap is replaced, the phone
-    # drops, or no audio comes) and #28 (chat.history), plus the app changes of
-    # #27. After those PRs merge, move this pin to the merge commit on main.
-    # The pin before this (d37fa8b) was the merge commit of Cassini #22.
-    rev = "a09ec76e201d8811f8be61686a9e8b9baf52229d";
-    hash = "sha256-3L3Jx6UkV8KS/gx6E7b5VtuOKNHDqs7dRhnCZp2EZ80=";
+    # Cassini main at the merge of PR #40 (Dec 18 2026): jobs 1-4 and 8 (chat
+    # window and search_history, the tool registry and first tools, Cassini's
+    # files, the 4 AM dreaming run, the Health tab's hub side). The pin before
+    # this (a09ec76) was the head of Cassini PR #28.
+    rev = "f4b81f7c354a3e5566fd42394ecdaff99e22ad2d";
+    hash = "sha256-mWoJju/I6v9Zjunvn4jHW8o/KnNtgYsV5DOEhReBe8Y=";
   };
   src = "${cassini}/backend/hub";
   hardening = {
