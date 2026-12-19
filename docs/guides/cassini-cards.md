@@ -27,7 +27,22 @@ The hub pin is **not** moved in this change. Cards start only after the Cassini 
 
 Midnight belongs to the day that started at 10 AM. The hub never back-fills a missed hour after a restart. If Minty is off or busy, the slot is retried once 15 minutes later, then skipped for the day.
 
-Current FreshRSS categories: NixOS, Self-hosting, Local AI, Rust, Astronomy, Gaming, Tech news. Homelab, Local news, U.S. news, National news, and World news are not added until you pick the feeds.
+Category names match `hub/cards.py` in Cassini exactly: `Local news`, `Gaming`, `World news`, `U.S. news`, `Self-hosting`, `Homelab`, `National news`. Cassini picks reads every category.
+
+## Feeds for card topics
+These are the starter feeds in `modules/services/freshrss.nix`. Riley can cut any of them.
+
+| Category | Feeds |
+|---|---|
+| Homelab | Lawrence Systems, Craft Computing, Raid Owl, Wolfgang's Channel, Jim's Garage, Hardware Haven, Techno Tim, TrueNAS |
+| Self-hosting | selfh.st, ServeTheHome, Jeff Geerling, Home Assistant, Docker blog, Noted, XDA Developers, How-To Geek |
+| Gaming | MX Bikes news (Steam), BeamNG.drive news (Steam), Rust (Facepunch), PC Gamer, Rock Paper Shotgun, Eurogamer, IGN |
+| Local news | KFDA NewsChannel 10, ABC 7 Amarillo, MyHighPlains |
+| U.S. news | NPR News, BBC US & Canada, PBS NewsHour, The Guardian US, CBS News US, ABC News US, NBC News US |
+| National news | The Hill, NPR Politics, PBS NewsHour Politics, Roll Call, SCOTUSblog, Federal News Network |
+| World news | BBC World, NPR World, The Guardian World, Al Jazeera, France 24, DW, UN News, ABC News World |
+
+Local news stayed at three feeds: other Canyon / Amarillo / Panhandle sources did not return a usable free feed from here (Globe-News HTTP 402, Canyon News TLS failure, HPPR empty, Amarillo Tribune 403).
 
 ## Turn it on
 1. In FreshRSS, open Profile and set the API password.
