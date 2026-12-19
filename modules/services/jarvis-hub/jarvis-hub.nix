@@ -145,6 +145,26 @@ in
       defaultText = lib.literalExpression "config.age.secrets.cassini-hub-polystrata.path";
       description = "The hub's own PolyStrata key (secrets/cassini-hub-polystrata.age).";
     };
+    freshrssUrl = lib.mkOption {
+      type = lib.types.str;
+      default = "http://127.0.0.1:8095/api/greader.php";
+      description = "FreshRSS Google Reader API on this desktop (loopback).";
+    };
+    freshrssUser = lib.mkOption {
+      type = lib.types.str;
+      default = "admin";
+      description = "FreshRSS user the hub signs in as.";
+    };
+    freshrssPasswordFile = lib.mkOption {
+      type = lib.types.nullOr lib.types.path;
+      default =
+        if builtins.pathExists ../../../secrets/freshrss-api-password.age then
+          config.age.secrets.freshrss-api-password.path
+        else
+          null;
+      defaultText = lib.literalExpression "config.age.secrets.freshrss-api-password.path when secrets/freshrss-api-password.age exists";
+      description = "File holding the FreshRSS API password (an agenix secret). Null until Riley creates the secret.";
+    };
     modeModels = lib.mkOption {
       type = lib.types.attrsOf lib.types.str;
       # Riley's picks, Dec 15 2026. A mode left out keeps its old way: the
@@ -213,6 +233,16 @@ in
       group = "root";
     };
 
+    # FreshRSS API password for Cards and feed tools. Off until Riley
+    # creates secrets/freshrss-api-password.age; the hub then reports
+    # "FreshRSS not set up" and writes no cards.
+    age.secrets.freshrss-api-password = lib.mkIf (builtins.pathExists ../../../secrets/freshrss-api-password.age) {
+      file = ../../../secrets/freshrss-api-password.age;
+      mode = "0400";
+      owner = "root";
+      group = "root";
+    };
+
     users.users.jarvis = {
       isSystemUser = true;
       group = "jarvis";
@@ -268,10 +298,15 @@ in
         # Schedule: which desktop timers to show, and when each next fires.
         JARVIS_SCHEDULE_TIMERS = builtins.toJSON scheduleTimers;
         JARVIS_SYSTEMD_ANALYZE = "${config.systemd.package}/bin/systemd-analyze";
+        JARVIS_FRESHRSS_URL = cfg.freshrssUrl;
+        JARVIS_FRESHRSS_USER = cfg.freshrssUser;
       }
       // lib.optionalAttrs passkeysOn {
         JARVIS_RP_ID = cfg.passkey.rpId;
         JARVIS_APP_CERTS = lib.concatStringsSep "," cfg.passkey.appCertSha256;
+      }
+      // lib.optionalAttrs (cfg.freshrssPasswordFile != null) {
+        JARVIS_FRESHRSS_PASSWORD_FILE = "%d/freshrss-api-password";
       };
       serviceConfig = {
         ExecStart = "${python}/bin/python3 -I ${src}/main.py --host 127.0.0.1 --port ${toString port}";
@@ -279,7 +314,10 @@ in
         Group = "jarvis";
         Restart = "always";
         RestartSec = 2;
-        LoadCredential = [ "polystrata-key:${cfg.polystrataKeyFile}" ];
+        LoadCredential = [
+          "polystrata-key:${cfg.polystrataKeyFile}"
+        ]
+        ++ lib.optional (cfg.freshrssPasswordFile != null) "freshrss-api-password:${cfg.freshrssPasswordFile}";
         MemoryMax = "1G";
         RestrictAddressFamilies = [
           "AF_INET"
