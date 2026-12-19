@@ -1,6 +1,8 @@
 # Nemotron Speech (live speech-to-text)
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/nemotron-speech/nemotron-speech.nix` · **Last checked:** 2026-12-15
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/nemotron-speech/nemotron-speech.nix` · **Last checked:** 2026-12-19
+
+**Status: OFF since Dec 19, 2026** (Riley's pick). The Cassini app now does its own speech-to-text on the phone with Moonshine v2, so nothing in the app uses this service. The module and its files (`/var/lib/nemotron-speech`) are kept. While it is off, an app that still streams audio to the hub (Cassini 0.5.1 and older) gets `stt_down` on a voice turn. The RTX 3050 has its roughly 3 GB back. To bring it back, set `my.services.nemotron-speech.enable = true` in `hosts/nixos/default.nix` and deploy. The rest of this guide describes it as it was while it ran.
 
 Nemotron Speech Streaming EN 0.6B turns speech into text, live or from a file. It is the "ears" for the voice assistant. NeMo toolkit 3.0.0 runs on the RTX 3050 in float32 with about 0.16 s streaming chunks and a 3,072 MiB VRAM cap so the display keeps room.
 

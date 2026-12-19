@@ -337,12 +337,12 @@ Harrier embeddings and a Qwen3 re-ranker for Cassini's knowledge base, both on t
 - **Full guide:** [guides/cassini-knowledge.md](guides/cassini-knowledge.md)
 
 ### Voice (tap to talk)
-Tap the orb in Cassini. The phone streams what you say, the hub writes it into the chat, and the reply is spoken on the phone that tapped last.
+Tap the orb in Cassini. The phone turns what you say into text on the phone itself (Moonshine; speech-to-text on the desktop, Nemotron, is off since Dec 19), sends the text to the hub, and the reply is spoken on the phone that tapped last.
 
-- **Where:** NixOS desktop (`nixos`). Speech-to-text `http://127.0.0.1:8089`, voice `http://127.0.0.1:8092`, hub `http://127.0.0.1:8093`
-- **Unit:** `nemotron-speech.service`, `jarvis-voice.service`, `jarvis-hub.service`. The hub starts after the other two and still starts if they are down
-- **Restart:** `pkexec systemctl restart jarvis-hub.service` (and the same for `nemotron-speech` and `jarvis-voice`)
-- **Health:** `curl -s http://127.0.0.1:8089/health`, `curl -s http://127.0.0.1:8092/health` (503 while the voice is loading), `curl -s http://127.0.0.1:8093/v1/health`
+- **Where:** NixOS desktop (`nixos`). Voice `http://127.0.0.1:8092`, hub `http://127.0.0.1:8093`
+- **Unit:** `jarvis-voice.service`, `jarvis-hub.service`. The hub starts after the voice and still starts if it is down
+- **Restart:** `pkexec systemctl restart jarvis-hub.service` (and the same for `jarvis-voice`)
+- **Health:** `curl -s http://127.0.0.1:8092/health` (503 while the voice is loading), `curl -s http://127.0.0.1:8093/v1/health`
 - **Key file:** none for speech or voice. The live check reads `CASSINI_PIN` from the environment
 - **Full guide:** [guides/cassini-voice.md](guides/cassini-voice.md)
 
@@ -447,7 +447,7 @@ Every night at 4 AM, a JSON copy of every n8n workflow, 30 nights kept: the safe
 - **Full guide:** [guides/n8n-export.md](guides/n8n-export.md)
 
 ### Nemotron Speech (live speech-to-text)
-Nemotron Speech Streaming EN 0.6B turns speech into text, live or from a file.
+**Status: OFF since Dec 19, 2026.** Nemotron Speech Streaming EN 0.6B used to turn speech into text for the voice assistant; the Cassini app now does that on the phone, so the service is switched off (the module is kept). Set `my.services.nemotron-speech.enable = true` to bring it back.
 
 - **Where:** NixOS desktop (`nixos`)
 - **Unit:** `nemotron-speech.service`

@@ -471,7 +471,13 @@ path is `services/spark`.
 
 ## Speech to text (services/nemotron-speech, services/fluid-speech)
 
-Nemotron Speech Streaming EN 0.6B is the live speech-to-text for the voice
+**Nemotron is off since Dec 19, 2026** (Riley's pick): the Cassini app turns
+speech into text on the phone (Moonshine), so nothing here is used by the app.
+The module is kept; `my.services.nemotron-speech.enable = true` brings it back.
+Apps that still stream audio to the hub (0.5.1 and older) get `stt_down` while
+it is off. What follows is how it runs when it is on.
+
+Nemotron Speech Streaming EN 0.6B was the live speech-to-text for the voice
 assistant. It runs NeMo toolkit 3.0.0 (float32, ~0.16 s chunks) in
 `modules/services/nemotron-speech/` on the RTX 3050, unit `nemotron-speech`,
 on <http://127.0.0.1:8089> (loopback only, no key yet):

@@ -58,7 +58,6 @@ in
         # Cassini and Jarvis
         "jarvis-hub.service"
         "jarvis-voice.service"
-        "nemotron-speech.service"
         "minicpm-ocr.service"
         "minicpm-ocr-parse.service"
         "cassini-harrier.service"

@@ -259,7 +259,10 @@ in
           lib.mapAttrsToList (mode: model: "${mode}=${model}") cfg.modeModels
         );
         JARVIS_AUTO_PHONE_MODEL = cfg.autoPhoneModel;
-        # Tap to talk. Nemotron on 8089, Chatterbox on 8092, both on this machine.
+        # Tap to talk. The app now turns speech into text on the phone (voice.text). The
+        # desktop speech-to-text on 8089 (Nemotron) is off since Dec 19 2026; this URL is
+        # only used by apps that still stream audio (0.5.1 and older), who get stt_down.
+        # Chatterbox on 8092 speaks the reply.
         JARVIS_STT_URL = "http://127.0.0.1:8089";
         JARVIS_TTS_URL = "http://127.0.0.1:8092";
         # Schedule: which desktop timers to show, and when each next fires.
