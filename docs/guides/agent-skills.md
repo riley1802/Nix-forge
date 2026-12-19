@@ -13,6 +13,7 @@ Qwen Code and opencode on Minty read them from links into your Nix-forge clone, 
 | Where the skills live | `~/Nix-forge/agent-skills/skills/<name>/SKILL.md` (plus `~/Nix-forge/pi/skills/nixos-managing/`) |
 | Qwen Code reads | `~/.qwen/skills/<name>` (links) and `~/.qwen/QWEN.md` (always-on rules) |
 | opencode reads | `~/.config/opencode/skills/<name>` (links) and `~/.config/opencode/AGENTS.md` → `agent-skills/riley-core.md` |
+| Claude Code and Cursor read | `~/.claude/skills/<name>` (links; your pick Dec 19 2026). Cursor's docs list `~/.claude/skills` among the folders it loads |
 | Overnight agent | its own skill only, put into each task by the night script on the desktop |
 | Link command | `bash ~/Nix-forge/minty/agent-skills/link-skills.sh` |
 | Check command | `bash ~/Nix-forge/minty/agent-skills/link-skills.sh --check` |
@@ -45,7 +46,7 @@ Each is about 600 to 1,100 tokens, except `working-with-riley` (about 6,600). On
 
 - Every skill is a folder with a `SKILL.md`: a `name`, a `description` that says when to use it, then the facts. The description is what the model sees first, so it lists the words a task would use (port numbers, unit names, "Flint", "emulator").
 - Facts in the skills come from the master guide, the service guides, `nix-agent.md`, the host config and the Cassini and Ledger Rush repos' own rules, as of Dec 8 2026.
-- `link-skills.sh` makes one link per skill in both agents' skill folders. It never deletes, and it leaves a real folder with the same name alone (it says SKIP).
+- `link-skills.sh` makes one link per skill in each agent's skill folder (Qwen Code, opencode, and `~/.claude/skills` for Claude Code and Cursor). It never deletes, and it leaves a real folder with the same name alone (it says SKIP).
 - Your other ~200 skills in `~/.agents/skills` stay as they are. Your skills' names are distinct so they don't collide.
 
 ## Hook it up (once, after the merge)
@@ -102,7 +103,7 @@ Every line `OK` and `RESULT: OK` means both agents have every skill.
 ## Remove it
 
 ```bash
-for t in ~/.qwen/skills ~/.config/opencode/skills; do find "$t" -maxdepth 1 -type l -lname "$HOME/Nix-forge/*" ! -name overnight-agent -print -delete; done
+for t in ~/.qwen/skills ~/.config/opencode/skills ~/.claude/skills; do find "$t" -maxdepth 1 -type l -lname "$HOME/Nix-forge/*" ! -name overnight-agent -print -delete; done
 ```
 
 That removes only links into the Nix-forge clone (including the four older ones), and keeps the overnight agent's own skill link. The files in the repo stay.
@@ -110,4 +111,5 @@ That removes only links into the Nix-forge clone (including the four older ones)
 ## Tested
 
 - **Dec 8 2026, from the cloud:** `link-skills.sh` run in an empty test home: links all 15, `--check` passes, a real folder with a skill's name is skipped and reported. Every skill's name and description parsed; descriptions 224 to 674 characters (limit 1,024).
+- **Dec 19 2026, from the cloud:** after adding `cassini-feature-add` and `~/.claude/skills`, `link-skills.sh` in an empty test home linked all 16 into each of the three folders, and `--check` ended in `RESULT: OK, 16 skills linked`. Skill format checked with skill-creator's validator. Not yet run on Minty.
 - **Not yet run on Minty.** Before these skills, the same eight questions to Qwen4 in Qwen Code got Flint ("retired"), the Minty key names and the new-service checklist (Homepage card and guides missing) wrong, and two timed out.

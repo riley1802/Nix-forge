@@ -18,6 +18,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 MODULE_SKILLS = os.path.join(HERE, "skills")
 AGENT_SKILLS = os.path.join(ROOT, "agent-skills")
+# Riley's pick, Dec 19 2026: needs him at the computer, pushes, merges and SSH to
+# the desktop, which neither copy can do.
+LEFT_OUT = ("cassini-feature-add",)
 
 
 def front_matter(text):
@@ -88,10 +91,12 @@ class RileyCore(unittest.TestCase):
 
 class AgentSkills(unittest.TestCase):
     def test_all_fourteen_are_there(self):
+        # cassini-feature-add is in agent-skills too, but no copy gets it (LEFT_OUT).
         folders = [
             name
             for name in os.listdir(os.path.join(AGENT_SKILLS, "skills"))
             if os.path.isfile(os.path.join(AGENT_SKILLS, "skills", name, "SKILL.md"))
+            and name not in LEFT_OUT
         ]
         self.assertEqual(len(folders), 14)
 
@@ -124,6 +129,8 @@ class Assembled(unittest.TestCase):
             self.assertEqual(len(got), 15, got)
             for name in ("planning", "overnight-agent", "working-with-riley"):
                 self.assertIn(name, got)
+            for name in LEFT_OUT:
+                self.assertNotIn(name, got)
 
     def test_riley_core_is_a_plain_file_in_both(self):
         for copy in ("day", "night"):

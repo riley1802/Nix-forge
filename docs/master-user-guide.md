@@ -746,10 +746,10 @@ A read-only page of every service, container and listening program, who started 
 
 ## Minty
 
-### Agent skills (Qwen Code and opencode)
-Short skills that teach your local agents your setup, one area each (machines, local models, desktop changes, phone tools, services, the app repos), with `my-setup` as the index. Qwen Code, opencode and the overnight agent load only the one a task needs.
+### Agent skills (Qwen Code, opencode, Claude Code, Cursor)
+Short skills that teach your local agents your setup, one area each (machines, local models, desktop changes, phone tools, services, the app repos), with `my-setup` as the index. Qwen Code, opencode and the overnight agent load only the one a task needs. `cassini-feature-add` takes one Cassini feature from your idea to the Fold while you're at the computer.
 
-- **Where:** Minty; files in `~/Nix-forge/agent-skills/skills/`, linked into `~/.qwen/skills/` and `~/.config/opencode/skills/`
+- **Where:** Minty; files in `~/Nix-forge/agent-skills/skills/`, linked into `~/.qwen/skills/`, `~/.config/opencode/skills/` and `~/.claude/skills/` (Claude Code and Cursor)
 - **Use:** nothing to do; ask as usual. Update with `git -C ~/Nix-forge pull`; after a pull that adds a skill, `bash ~/Nix-forge/minty/agent-skills/link-skills.sh`
 - **Health:** `bash ~/Nix-forge/minty/agent-skills/link-skills.sh --check` ends in `RESULT: OK`
 - **Key file:** none
