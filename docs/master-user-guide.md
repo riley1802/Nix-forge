@@ -306,6 +306,14 @@ The Cassini hub is the one service the Cassini app on your phone talks to.
 - **Key file:** `secrets/cassini-hub-polystrata.age`, the hub's own PolyStrata key. Models: Auto and Fast Qwen3.6, Smart Qwen4, Flint Flint (PolyStrata on Minty). Code: Cassini's `backend/hub`, pinned in the module
 - **Full guide:** [guides/jarvis-hub.md](guides/jarvis-hub.md)
 
+### Cassini cards
+Hourly cards from your FreshRSS feeds, written by Qwen3.6, from 10 AM to midnight Central. They show in the Cassini app once the Cards tab is placed. A missing card is a skipped slot, not a made-up story.
+
+- **Where:** Cassini hub on the NixOS desktop; FreshRSS at `127.0.0.1:8095`
+- **Turn off:** leave `secrets/freshrss-api-password.age` unset, or stop the hub. Without that secret the hub reports FreshRSS isn't set up and writes no cards
+- **When a card is missing:** `journalctl -u jarvis-hub -n 80 --no-pager` and look for `Cards slot` or `skipped:`
+- **Full guide:** [guides/cassini-cards.md](guides/cassini-cards.md)
+
 ### Agent access (password-free service control)
 Lets the user `rileyt` (and so agents working as him) start, stop, restart and reset-failed a fixed list of units with no password, and run read-only `psql -d jarvis` checks. No passwordless sudo or root; `pkexec` still asks, and every other unit and action still prompts.
 

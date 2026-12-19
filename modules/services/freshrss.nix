@@ -13,9 +13,11 @@
 #   for a few seconds on the deploy that adds them (see jarvis-hub.nix).
 #   Peer auth over /run/postgresql as the freshrss system user, no password.
 #   The nightly pg_dumpall in infra/backup.nix covers it.
-# - Starting feeds: the 20 Riley picked (Dec 5), imported once by
-#   freshrss-feeds. Changing the list below imports it again; FreshRSS skips
-#   feeds that already exist, and ones he deleted stay deleted until then.
+# - Starting feeds: Riley's Dec 5 list, plus the Dec 19 2026 Cards sources
+#   (Homelab, Local news, U.S. news, National news, World news, and extra
+#   Self-hosting and Gaming feeds). Imported by freshrss-feeds. Changing
+#   the list below imports it again; FreshRSS skips feeds that already
+#   exist, and ones he deleted stay deleted until then.
 # https://github.com/NixOS/nixpkgs/blob/nixos-26.05/nixos/modules/services/web-apps/freshrss.nix
 # https://github.com/NixOS/nixpkgs/blob/nixos-26.05/nixos/tests/freshrss/pgsql.nix
 # https://freshrss.github.io/FreshRSS/en/admins/09_AccessControl.html
@@ -29,7 +31,9 @@ let
   cfg = config.my.services.freshrss;
   frss = config.services.freshrss;
 
-  # Checked from the desktop Dec 4 2026: each answered 200 with recent posts.
+  # Original 20 checked from the desktop Dec 4 2026. Cards feeds checked
+  # from Minty Dec 19 2026: each URL returned a valid feed with a post in
+  # the last 7 days, except MX Bikes (already on the Dec 5 list).
   feeds = {
     NixOS = [
       {
@@ -53,6 +57,60 @@ let
       {
         title = "Jeff Geerling";
         url = "https://www.jeffgeerling.com/blog.xml";
+      }
+      {
+        title = "Home Assistant";
+        url = "https://www.home-assistant.io/atom.xml";
+      }
+      {
+        title = "Docker blog";
+        url = "https://www.docker.com/blog/feed/";
+      }
+      {
+        title = "Noted";
+        url = "https://noted.lol/rss/";
+      }
+      {
+        title = "XDA Developers";
+        url = "https://www.xda-developers.com/feed/";
+      }
+      {
+        title = "How-To Geek";
+        url = "https://www.howtogeek.com/feed/";
+      }
+    ];
+    Homelab = [
+      {
+        title = "Lawrence Systems";
+        url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCHkYOD-3fZbuGhwsADBd9ZQ";
+      }
+      {
+        title = "Craft Computing";
+        url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCp3yVOm6A55nx65STpm3tXQ";
+      }
+      {
+        title = "Raid Owl";
+        url = "https://www.youtube.com/feeds/videos.xml?channel_id=UC9evhW4JB_UdXSLeZGy8lGw";
+      }
+      {
+        title = "Wolfgang's Channel";
+        url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCsnGwSIHyoYN0kiINAGUKxg";
+      }
+      {
+        title = "Jim's Garage";
+        url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCUUTdohVElFLSP4NBnlPEwA";
+      }
+      {
+        title = "Hardware Haven";
+        url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCgdTVe88YVSrOZ9qKumhULQ";
+      }
+      {
+        title = "Techno Tim";
+        url = "https://www.youtube.com/feeds/videos.xml?channel_id=UC5UAwBUum7CPN5buc-_N1Fw";
+      }
+      {
+        title = "TrueNAS";
+        url = "https://www.truenas.com/feed/";
       }
     ];
     "Local AI" = [
@@ -98,6 +156,135 @@ let
         # Steam app 655500 is MX Bikes (store.steampowered.com/app/655500/MX_Bikes/).
         title = "MX Bikes news (Steam)";
         url = "https://store.steampowered.com/feeds/news/app/655500/";
+      }
+      {
+        # Steam app 284160 is BeamNG.drive.
+        title = "BeamNG.drive news (Steam)";
+        url = "https://store.steampowered.com/feeds/news/app/284160/";
+      }
+      {
+        title = "Rust (Facepunch)";
+        url = "https://rust.facepunch.com/rss/blog/";
+      }
+      {
+        title = "PC Gamer";
+        url = "https://www.pcgamer.com/rss/";
+      }
+      {
+        title = "Rock Paper Shotgun";
+        url = "https://www.rockpapershotgun.com/feed";
+      }
+      {
+        title = "Eurogamer";
+        url = "https://www.eurogamer.net/feed";
+      }
+      {
+        title = "IGN";
+        url = "https://feeds.ign.com/ign/games-all";
+      }
+    ];
+    "Local news" = [
+      {
+        title = "KFDA NewsChannel 10";
+        url = "https://www.newschannel10.com/arc/outboundfeeds/rss/?outputType=xml";
+      }
+      {
+        title = "ABC 7 Amarillo";
+        url = "https://abc7amarillo.com/news/local.rss";
+      }
+      {
+        title = "MyHighPlains";
+        url = "https://www.myhighplains.com/news/local-news/feed/";
+      }
+    ];
+    "U.S. news" = [
+      {
+        title = "NPR News";
+        url = "https://feeds.npr.org/1003/rss.xml";
+      }
+      {
+        title = "BBC US & Canada";
+        url = "https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml";
+      }
+      {
+        title = "PBS NewsHour";
+        url = "https://www.pbs.org/newshour/feeds/rss/headlines";
+      }
+      {
+        title = "The Guardian US";
+        url = "https://www.theguardian.com/us-news/rss";
+      }
+      {
+        title = "CBS News US";
+        url = "https://www.cbsnews.com/latest/rss/us";
+      }
+      {
+        title = "ABC News US";
+        url = "https://abcnews.go.com/abcnews/usheadlines";
+      }
+      {
+        title = "NBC News US";
+        url = "https://feeds.nbcnews.com/nbcnews/public/us-news";
+      }
+    ];
+    "National news" = [
+      {
+        title = "The Hill";
+        url = "https://thehill.com/feed/";
+      }
+      {
+        title = "NPR Politics";
+        url = "https://feeds.npr.org/1014/rss.xml";
+      }
+      {
+        title = "PBS NewsHour Politics";
+        url = "https://www.pbs.org/newshour/feeds/rss/politics";
+      }
+      {
+        title = "Roll Call";
+        url = "https://rollcall.com/feed/";
+      }
+      {
+        title = "SCOTUSblog";
+        url = "https://www.scotusblog.com/feed/";
+      }
+      {
+        title = "Federal News Network";
+        url = "https://federalnewsnetwork.com/feed/";
+      }
+    ];
+    "World news" = [
+      {
+        title = "BBC World";
+        url = "https://feeds.bbci.co.uk/news/world/rss.xml";
+      }
+      {
+        title = "NPR World";
+        url = "https://feeds.npr.org/1004/rss.xml";
+      }
+      {
+        title = "The Guardian World";
+        url = "https://www.theguardian.com/world/rss";
+      }
+      {
+        title = "Al Jazeera";
+        url = "https://www.aljazeera.com/xml/rss/all.xml";
+      }
+      {
+        title = "France 24";
+        url = "https://www.france24.com/en/rss";
+      }
+      {
+        title = "DW";
+        url = "https://rss.dw.com/rdf/rss-en-world";
+      }
+      {
+        title = "UN News";
+        url = "https://news.un.org/feed/subscribe/en/news/all/rss.xml";
+      }
+      {
+        title = "ABC News World";
+        url = "https://abcnews.go.com/abcnews/internationalheadlines";
       }
     ];
     "Tech news" = [
