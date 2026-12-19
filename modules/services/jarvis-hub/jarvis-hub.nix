@@ -106,12 +106,11 @@ let
   cassini = pkgs.fetchFromGitHub {
     owner = "riley1802";
     repo = "Cassini";
-    # Cassini main at the merge of PR #44 (Dec 18 2026): the Med sheet's full med
-    # history (health.meds.get / health.meds) on top of #43 (the Health tab's log
-    # buttons) and jobs 1-4 and 8. The pins before this were the head of #44
-    # (f046815) and Cassini main at the merge of PR #40 (f4b81f7).
-    rev = "ecfcd3c154d81ec5895a372d157c3a03ed6c52b6";
-    hash = "sha256-gg62Xh5JR8GbXWxO2/hhFkHPvR/MWU+udBfE6swjhV8=";
+    # Cassini main at the merge of PR #46 (Dec 18 2026): the model line can no
+    # longer be held by one stuck job (stream silent 120 s, chat 600 s, tool
+    # 90 s, all logged). The pin before this (ecfcd3c) was the merge of PR #44.
+    rev = "7cbdd4f45f12a8e4e4a8c7612ac8653cc4b9e997";
+    hash = "sha256-2j65Ovl/7MLzcWfz7YwmpfXf+GWjotQxBZvDlS9yHSg=";
   };
   src = "${cassini}/backend/hub";
   hardening = {
