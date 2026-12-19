@@ -28,7 +28,7 @@ Which card does what:
 
 | Card | How it is picked | Used by | Limit |
 |---|---|---|---|
-| **RTX 3050** (PCI `0000:02:00.0`) | Display card. KWin is pinned to it through `/run/display-gpu` (a symlink to `/dev/dri/by-path/pci-0000:02:00.0-card`) | Plasma desktop and both monitors; [`nemotron-speech`](nemotron-speech.md) (live speech-to-text, 127.0.0.1:8089) | gpu-vram-guard: cap 3,072 MiB; needs about 4 GiB free to start (cap + 1,024 MiB); stops if free VRAM on the card drops under 512 MiB |
+| **RTX 3050** (PCI `0000:02:00.0`) | Display card. KWin is pinned to it through `/run/display-gpu` (a symlink to `/dev/dri/by-path/pci-0000:02:00.0-card`) | Plasma desktop and both monitors; [`nemotron-speech`](nemotron-speech.md) (live speech-to-text, 127.0.0.1:8089; **off since Dec 19, 2026**, so the card has its roughly 3 GB back) | gpu-vram-guard: cap 3,072 MiB; needs about 4 GiB free to start (cap + 1,024 MiB); stops if free VRAM on the card drops under 512 MiB |
 | **GTX 1660 SUPER** (UUID `GPU-f2ae9716-6783-f900-4fed-c05b9cb3a6aa`) | By UUID | [`jarvis-voice`](jarvis-voice.md) (Chatterbox Turbo TTS, 127.0.0.1:8092). `llama-cpp-spark` ([Spark](spark.md)) also uses it but is **off** since Dec 1 (it filled the card) | gpu-vram-guard: cap 5,000 MiB, reserve 256 MiB, floor 128 MiB |
 | **Intel iGPU** (`/dev/dri/by-path/pci-0000:00:02.0-render`) | By PCI path | [Jellyfin](jellyfin.md) transcoding (its VA-API driver pinned to `iHD`, so NVIDIA's VA-API doesn't affect it); the AV1 trial's QuickSync check | none |
 | Not chosen yet | `my.services.fluid-speech.gpu` / `gpuName` / `capMiB` | [`fluid-speech`](fluid-speech.md) (off until a card and cap are picked) | gpu-vram-guard |

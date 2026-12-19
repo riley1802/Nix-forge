@@ -107,7 +107,7 @@
   my.services.cassini-release.enable = true; # Cassini runner: signs and publishes release APKs; off until its token file exists
   my.services.ledger-rush-signing-key.enable = true; # Ledger Rush's signing key, decrypted and checked at boot
   my.services.ledger-rush-release.enable = true; # Ledger Rush runner: signs and publishes release APKs; off until its token file exists
-  my.services.nemotron-speech.enable = true; # NeMo live STT on the RTX 3050, ~0.16 s chunks, 3 GB VRAM cap
+  my.services.nemotron-speech.enable = false; # OFF since Dec 19 2026 (Riley's pick): the Cassini app does its own speech-to-text on the phone now (Moonshine). Module kept; set true to bring back the 3050 STT (~3 GB VRAM). Apps that still stream audio (0.5.1 and older) get stt_down
   my.services.ntfy.enable = true; # ntfy: simple HTTP-based push notifications
   my.services.freshrss.enable = true; # FreshRSS: feed reader, HTTPS on :8095 through Tailscale Serve, data in the shared Postgres
   my.services.vaultwarden.enable = true; # Vaultwarden: password server, HTTPS on :8222 through Tailscale Serve

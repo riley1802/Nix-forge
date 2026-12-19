@@ -20,7 +20,6 @@ Agents that work on this desktop as `rileyt` kept stopping at a password prompt 
 |---|---|
 | `jarvis-hub.service` | the Cassini hub |
 | `jarvis-voice.service` | Jarvis's voice (Chatterbox) |
-| `nemotron-speech.service` | speech-to-text |
 | `minicpm-ocr.service`, `minicpm-ocr-parse.service` | document OCR |
 | `cassini-harrier.service`, `cassini-reranker.service` | knowledge embeddings and re-ranker |
 | `cassini-assetlinks.service` | the passkey assetlinks file |
