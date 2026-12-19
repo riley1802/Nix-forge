@@ -106,11 +106,11 @@ let
   cassini = pkgs.fetchFromGitHub {
     owner = "riley1802";
     repo = "Cassini";
-    # Cassini main at the merge of PR #51 (Dec 19 2026): the Cards hub (PR #50) and app
-    # (PR #51): hourly cards from FreshRSS, the card pop-up score, archive and deep page.
-    # The pin before this (7ac4fbf) was the merge of PR #48 (voice.text).
-    rev = "c8d4b73408f2c6adce253751b47bc689b2b842d5";
-    hash = "sha256-edGJy/ZfRAESWjbwpkSEzAKvlC6e4x3SEOnJ152kO98=";
+    # Cassini main at the merge of PR #52 (Dec 19 2026): the live local date and time on
+    # each chat turn, on top of Cards (PRs #50, #51) and the v0.6.1 release (PR #53).
+    # The pin before this (c8d4b73) was the merge of PR #51 (Cards).
+    rev = "e28216d2892983438c39e3bb76b6d03b6919e0d0";
+    hash = "sha256-WSh8ilrmjCY5sJX4y4hWUJqOA87RjHs8Vj042Ck9eWM=";
   };
   src = "${cassini}/backend/hub";
   hardening = {
