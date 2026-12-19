@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Links Riley's skills from this Nix-forge clone into Qwen Code (~/.qwen/skills)
-# and opencode (~/.config/opencode/skills) on Minty. Safe to run again: it only
+# Links Riley's skills from this Nix-forge clone into Qwen Code (~/.qwen/skills),
+# opencode (~/.config/opencode/skills) and ~/.claude/skills (read by Claude Code
+# and by Cursor; Riley's pick Dec 19 2026) on Minty. Safe to run again: it only
 # adds or refreshes links, never deletes anything. A real folder (not a link)
 # with the same name is left alone and reported.
 # Usage: bash ~/Nix-forge/minty/agent-skills/link-skills.sh [--check]
 set -euo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-targets=("$HOME/.qwen/skills" "$HOME/.config/opencode/skills")
+targets=("$HOME/.qwen/skills" "$HOME/.config/opencode/skills" "$HOME/.claude/skills")
 check_only=0
 [ "${1:-}" = "--check" ] && check_only=1
 
@@ -41,7 +42,7 @@ for t in "${targets[@]}"; do
 done
 
 if [ "$fail" = 0 ]; then
-  echo "RESULT: OK, ${#src[@]} skills linked for Qwen Code and opencode"
+  echo "RESULT: OK, ${#src[@]} skills linked for Qwen Code, opencode, Claude Code and Cursor"
 else
   echo "RESULT: FAIL, see the SKIP or MISSING lines above"
   exit 1
