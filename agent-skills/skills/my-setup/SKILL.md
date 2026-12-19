@@ -24,6 +24,7 @@ Load the one narrow skill that fits; load a second only when the task really spa
 | `desktop-core` | disks, Postgres, Podman, Tailscale Serve, firewall, DNS, GPUs, Vaultwarden, runners, Homepage |
 | `media-stack` | Jellyfin, Immich, the *arr apps, qBittorrent, the PIA VPN, media folders, the AV1 loop |
 | `cassini-and-ledger-rush` | working in the Cassini or Ledger Rush repos: what to read, test, never touch |
+| `cassini-feature-add` | adding or changing a Cassini feature end to end, with Riley at the computer (not for Gemini) |
 
 The many other skills in `~/.agents/skills` are general-purpose. For anything about Riley's own machines, these come first.
 

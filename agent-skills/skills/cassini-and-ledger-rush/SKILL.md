@@ -11,6 +11,8 @@ Two Android apps, two repos. Both build and test on GitHub; release signing happ
 
 Riley's assistant app ("Jarvis" in older names means Cassini). Kotlin + Jetpack Compose app in `app/`, package `dev.riley.cassini` (code still says `dev.riley.jarvis`; leave it). The hub (`backend/hub/`, FastAPI, WebSocket, Postgres + pgvector) runs on the desktop as `jarvis-hub`.
 
+Adding or changing a Cassini feature with Riley at the computer: load skill `cassini-feature-add`; it carries the whole flow, including the one version-bump exception he allowed.
+
 Read before you change anything, in order: `QWEN.md`, then `docs/build-plan/rules.md` (Riley's rules: they win), `status.md`, `roadmap.md`, `open-picks.md`. The approved plan is `docs/plan/cassini-plan.md`; where it and `docs/build-plan/` disagree, `docs/build-plan/` is newer.
 
 - Tests with every change: app `gradle testDebugUnitTest` (JVM) and Compose UI tests in `app/src/androidTest` (CI compiles them); hub `nix-shell backend/hub/shell.nix --run 'cd backend/hub && python3 -m pytest -q'`.
