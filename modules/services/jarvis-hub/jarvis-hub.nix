@@ -236,12 +236,14 @@ in
     # FreshRSS API password for Cards and feed tools. Off until Riley
     # creates secrets/freshrss-api-password.age; the hub then reports
     # "FreshRSS not set up" and writes no cards.
-    age.secrets.freshrss-api-password = lib.mkIf (builtins.pathExists ../../../secrets/freshrss-api-password.age) {
-      file = ../../../secrets/freshrss-api-password.age;
-      mode = "0400";
-      owner = "root";
-      group = "root";
-    };
+    age.secrets.freshrss-api-password =
+      lib.mkIf (builtins.pathExists ../../../secrets/freshrss-api-password.age)
+        {
+          file = ../../../secrets/freshrss-api-password.age;
+          mode = "0400";
+          owner = "root";
+          group = "root";
+        };
 
     users.users.jarvis = {
       isSystemUser = true;
@@ -317,7 +319,9 @@ in
         LoadCredential = [
           "polystrata-key:${cfg.polystrataKeyFile}"
         ]
-        ++ lib.optional (cfg.freshrssPasswordFile != null) "freshrss-api-password:${cfg.freshrssPasswordFile}";
+        ++ lib.optional (
+          cfg.freshrssPasswordFile != null
+        ) "freshrss-api-password:${cfg.freshrssPasswordFile}";
         MemoryMax = "1G";
         RestrictAddressFamilies = [
           "AF_INET"
