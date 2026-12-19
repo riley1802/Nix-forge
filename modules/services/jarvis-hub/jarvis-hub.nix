@@ -106,11 +106,11 @@ let
   cassini = pkgs.fetchFromGitHub {
     owner = "riley1802";
     repo = "Cassini";
-    # Cassini main at the merge of PR #46 (Dec 18 2026): the model line can no
-    # longer be held by one stuck job (stream silent 120 s, chat 600 s, tool
-    # 90 s, all logged). The pin before this (ecfcd3c) was the merge of PR #44.
-    rev = "7cbdd4f45f12a8e4e4a8c7612ac8653cc4b9e997";
-    hash = "sha256-2j65Ovl/7MLzcWfz7YwmpfXf+GWjotQxBZvDlS9yHSg=";
+    # Cassini main at the merge of PR #48 (Dec 19 2026): the hub's voice.text message
+    # (a turn the phone already transcribed on-device with Moonshine, PRs #47 and #48).
+    # The pin before this (7cbdd4f) was the merge of PR #46 (stuck-job timeouts).
+    rev = "7ac4fbf249c34547e81faa620c261cac79721349";
+    hash = "sha256-e8PRWzCEH+YSsrNZlxOszaHGrbk92JtqIqye73qV4RE=";
   };
   src = "${cassini}/backend/hub";
   hardening = {
