@@ -106,12 +106,12 @@ let
   cassini = pkgs.fetchFromGitHub {
     owner = "riley1802";
     repo = "Cassini";
-    # Cassini main at the merge of PR #56 (Dec 20 2026): a card request that ends empty now
-    # says when web search is blocked, and chat no longer says a card is ready before it is
-    # written; on top of cards on command (PRs #54, #55).
-    # The pin before this (f7daecd) was the merge of PR #55.
-    rev = "e2040e435d0fee232cf18ed00b8bd273069dd0c7";
-    hash = "sha256-AKCMhc2EEWya5roCFBnggj5fWTAlgGUWVIK0fV7uNUo=";
+    # Cassini main at the merge of PR #57 (Dec 21 2026): a card asked for in chat only picks
+    # an item whose topic the writer can actually see (title, feed, first 800 characters),
+    # and is told not to invent the link. On top of PRs #54 to #56.
+    # The pin before this (e2040e4) was the merge of PR #56.
+    rev = "0f0cf7ecced765b9a8114fa6ce03609120882c43";
+    hash = "sha256-czbJ2MK7Fva6r/uDr6AvWRY+sjP7N444wd7/7c+ghxA=";
   };
   src = "${cassini}/backend/hub";
   hardening = {
