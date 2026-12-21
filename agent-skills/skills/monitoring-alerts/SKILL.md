@@ -1,6 +1,6 @@
 ---
 name: "monitoring-alerts"
-description: "Use when checking whether Riley's machines or services are healthy, reading logs from the desktop or Minty, querying Prometheus or Loki, using Grafana or Uptime Kuma, or sending or deciding on an ntfy phone alert (topics deploy, backup, overnight, uptime)."
+description: "Use when checking whether Riley's machines or services are healthy, reading logs from the desktop or Minty, querying Prometheus or Loki, using Grafana or Uptime Kuma, or sending or deciding on an ntfy phone alert (topics deploy, backup, uptime)."
 ---
 
 # Monitoring, logs and alerts
@@ -36,8 +36,7 @@ Server `https://nixos.taile9f484.ts.net:2586`. Riley's rule: **"observed silence
 | Topic | Who posts | When |
 | --- | --- | --- |
 | `deploy` | the desktop's deploy report | a deploy failed |
-| `backup` | nightly backup, nightly n8n export | a run failed |
-| `overnight` | the overnight agent on Minty | a night's task failed |
+| `backup` | nightly n8n export | a run failed |
 | `uptime` | Uptime Kuma | a monitor changed state |
 | `movies`, `shows`, `music` | Radarr, Sonarr, Lidarr | something was imported |
 

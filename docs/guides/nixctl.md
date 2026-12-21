@@ -15,7 +15,7 @@
 | Secrets | none (it refuses edits under `secrets/`) |
 
 ## How it's set up
-Source files: `tools/nixctl.sh`, `modules/core/nixctl.nix`, `README.md`, `nix-agent.md`.
+Source files: `tools/nixctl.sh`, `modules/core/nixctl.nix`, `README.md`, `docs/agents/nix-agent.md`.
 
 - Installed for everyone as `/run/current-system/sw/bin/nixctl`. Always on (core module).
 - Works on the repo at `/etc/nixos` (override with `NIXCTL_REPO`) and the host file `hosts/<hostname>/default.nix`.

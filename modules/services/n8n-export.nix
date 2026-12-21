@@ -1,9 +1,5 @@
-# Nightly copy of every n8n workflow as JSON, the safety net for letting Nod
-# (services/nod) edit workflows. Riley's picks, Dec 8 2026, one at a time:
-# - Nod connects through n8n's instance-level MCP with an access token, and
-#   every existing workflow is switched on for MCP. Nod asks first before it
-#   publishes, unpublishes, archives or runs a workflow (a rule set in Nod).
-# - Safety net: this nightly export, kept 30 nights.
+# Nightly copy of every n8n workflow as JSON, the safety net for edits that
+# break a workflow. Riley's pick, Dec 8 2026: kept 30 nights.
 #
 # Why: n8n keeps old workflow versions, but without a paid licence it prunes
 # them after 24 hours (DEFAULT_WORKFLOW_HISTORY_PRUNE_LIMIT in n8n 2.34.6).
@@ -22,9 +18,8 @@
 # newest folder is never deleted.
 #
 # When: daily at `time`, and once at each boot and at the deploy that adds
-# this unit (so there is a copy before Nod is connected). Persistent, so a
-# night the desktop was off runs at next boot. A failed run posts to ntfy
-# (alertTopic); a good night sends nothing.
+# this unit. Persistent, so a night the desktop was off runs at next boot.
+# A failed run posts to ntfy (alertTopic); a good night sends nothing.
 #
 # Read or restore: `n8n-export-copy` lists the nights; `n8n-export-copy NIGHT`
 # copies that night into ~/n8n-restore/NIGHT (asks for your password). Import
@@ -116,7 +111,7 @@ let
     exec /run/wrappers/bin/pkexec ${lib.getExe copyAsRoot} "$@"
   '';
 
-  # Same pattern as backup-alert in modules/infra/backup.nix.
+  # Posts the last lines of a failed run to ntfy, as the "apps" user.
   alertScript = pkgs.writeShellApplication {
     name = "n8n-export-alert";
     runtimeInputs = [
@@ -188,8 +183,7 @@ in
       services.n8n-export = {
         description = "Export every n8n workflow to JSON";
         after = [ "n8n.service" ];
-        # Runs once when it first appears in a deploy and at each boot, so a
-        # copy exists before Nod is connected.
+        # Runs once when it first appears in a deploy and at each boot.
         wantedBy = [ "multi-user.target" ];
         inherit (n8nUnit) environment;
         unitConfig.OnFailure = [ "n8n-export-alert.service" ];

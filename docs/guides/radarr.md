@@ -16,7 +16,7 @@ Radarr runs the movie library: it tracks the movies Riley wants, asks Prowlarr f
 
 ## How it's set up
 
-Source files: `modules/services/arr/radarr.nix`, `modules/core/overlays.nix`, `modules/services/arr/media.nix`, `modules/network/pia.nix`, `modules/infra/backup.nix`, `README.md` ("Media stack", "ntfy"), `lessons.md`.
+Source files: `modules/services/arr/radarr.nix`, `modules/core/overlays.nix`, `modules/services/arr/media.nix`, `modules/network/pia.nix`, `README.md` ("Media stack", "ntfy"), `docs/agents/lessons.md`.
 
 - Stock NixOS `services.radarr` module, group `media`.
 - The package comes from the nixpkgs-unstable pin (`modules/core/overlays.nix`). `pia.nix` notes it is Radarr 6, which takes commands on `/api/v3`.
@@ -25,7 +25,6 @@ Source files: `modules/services/arr/radarr.nix`, `modules/core/overlays.nix`, `m
 - Needs `services/arr/media` (build check) and stops if the game drive goes away. See [Media layout](media-layout.md).
 - Not on the VPN itself; searches go through [Prowlarr](prowlarr.md) and downloads through [qBittorrent](qbittorrent.md), both on the tunnel.
 - `pia-health` ([PIA VPN](pia-vpn.md)) can stop and start Radarr after the VPN recovers and then triggers an RSS sync.
-- The nightly backup (`modules/infra/backup.nix`, currently off) lists `/var/lib/radarr`.
 
 Menu names inside Radarr come from the app, not from this repo.
 
@@ -150,7 +149,7 @@ Then `systemctl is-active radarr.service`.
 
 1. Turn it off as above.
 2. To delete the code: remove `modules/services/arr/radarr.nix`, its line in `hosts/nixos/default.nix`, `"radarr"` in the list near the end of `media.nix` and in the `media-stack-boot` loop, and the `radarr` lines in `pia-health` in `pia.nix`. Run `nixctl check`, then commit and push.
-3. What stays: `/var/lib/radarr` and every movie in `/vault/media/library/movies`. The AV1 trial reads that same folder.
+3. What stays: `/var/lib/radarr` and every movie in `/vault/media/library/movies`.
 4. To get it back: turn it on again; it reuses `/var/lib/radarr`.
 
 ## Tested

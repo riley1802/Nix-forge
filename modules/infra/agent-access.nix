@@ -64,14 +64,8 @@ in
         "cassini-reranker.service"
         "cassini-assetlinks.service"
         "cassini-index-tablespace.service"
-        "cassini-mail-idle.service"
-        "cassini-mail-sync.service"
-        "cassini-mail-sync.timer"
         "cassini-db-readonly.service"
         "cassini-db-readonly.timer"
-        # The AV1 re-encode loop and its timer (the loop is stopped for games).
-        "av1-loop.service"
-        "av1-loop.timer"
       ];
       description = "Units the user may start, stop, restart and reset-failed with no password. Full names, with .service or .timer. Naming a unit that does not exist is harmless.";
     };

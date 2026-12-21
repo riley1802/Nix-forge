@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Links Riley's skills from this Nix-forge clone into Qwen Code (~/.qwen/skills),
 # opencode (~/.config/opencode/skills) and ~/.claude/skills (read by Claude Code
-# and by Cursor; Riley's pick Dec 19 2026) on Minty. Safe to run again: it only
-# adds or refreshes links, never deletes anything. A real folder (not a link)
-# with the same name is left alone and reported.
+# and by Cursor; Riley's pick Dec 19 2026) on Minty. Safe to run again: it adds
+# or refreshes links, and clears links into this clone whose skill is gone. It
+# deletes nothing else. A real folder (not a link) with the same name is left
+# alone and reported.
 # Usage: bash ~/Nix-forge/minty/agent-skills/link-skills.sh [--check]
 set -euo pipefail
 
@@ -18,11 +19,22 @@ for d in "$repo"/agent-skills/skills/*/; do
   [ -f "$d/SKILL.md" ] || continue
   src[$(basename "$d")]="${d%/}"
 done
-src[nixos-managing]="$repo/pi/skills/nixos-managing"
 
 fail=0
 for t in "${targets[@]}"; do
   [ "$check_only" = 1 ] || mkdir -p "$t"
+  # A skill that was moved or removed leaves a dead link behind.
+  for link in "$t"/*; do
+    [ -L "$link" ] && [ ! -e "$link" ] || continue
+    case "$(readlink "$link")" in "$repo"/*) ;; *) continue ;; esac
+    if [ "$check_only" = 1 ]; then
+      echo "DEAD    $link"
+      fail=1
+    else
+      rm "$link"
+      echo "PRUNED  $link"
+    fi
+  done
   for name in $(printf '%s\n' "${!src[@]}" | sort); do
     want="${src[$name]}"
     link="$t/$name"
@@ -44,6 +56,6 @@ done
 if [ "$fail" = 0 ]; then
   echo "RESULT: OK, ${#src[@]} skills linked for Qwen Code, opencode, Claude Code and Cursor"
 else
-  echo "RESULT: FAIL, see the SKIP or MISSING lines above"
+  echo "RESULT: FAIL, see the SKIP, MISSING or DEAD lines above"
   exit 1
 fi

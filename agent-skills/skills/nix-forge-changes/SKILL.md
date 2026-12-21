@@ -54,4 +54,4 @@ A service is not done until all of these are in the same PR:
 - After an agenix change the service keeps the old secret until the next switch; a restart alone does not re-read it.
 - `*.ts.net` in Chrome is HTTPS-only; check pages with `https://`.
 
-Background: `~/Nix-forge/nix-agent.md`, `docs/guides/gitops-and-deploys.md`.
+Background: `~/Nix-forge/docs/agents/nix-agent.md`, `docs/guides/gitops-and-deploys.md`.

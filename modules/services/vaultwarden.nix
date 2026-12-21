@@ -16,8 +16,9 @@
 #
 # Backup: the module's backup-vaultwarden copies the database with SQLite's
 # online backup and the other files (keys, attachments) to
-# /var/backup/vaultwarden at 04:45, just before the nightly restic run at
-# 05:00 picks that folder up (infra/backup.nix).
+# /var/backup/vaultwarden at 04:45. That copy is on this same computer;
+# nothing sends it anywhere else (the off-site backup module, which never ran,
+# was removed Dec 21 2026).
 # https://github.com/NixOS/nixpkgs/blob/nixos-26.05/nixos/modules/services/security/vaultwarden/default.nix
 # https://github.com/dani-garcia/vaultwarden/wiki/Backing-up-your-vault
 # https://github.com/dani-garcia/vaultwarden/blob/main/src/config.rs
@@ -44,7 +45,7 @@ in
     backupDir = lib.mkOption {
       type = lib.types.str;
       default = "/var/backup/vaultwarden";
-      description = "Where the nightly copy goes; infra/backup.nix sends it to Drive.";
+      description = "Where the nightly copy goes, on this computer.";
     };
   };
 

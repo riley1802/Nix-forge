@@ -34,29 +34,26 @@ modules/desktop/                  Plasma, Cinnamon (off), KDE Connect, Chrome DN
 modules/network/                  Tailscale, DNS, SSH, NetworkManager, PIA, firewall
 modules/services/arr/             Sonarr, Radarr, Lidarr, Bazarr, Prowlarr, Seerr,
                                   qBittorrent, Cleanuparr, Jellyfin, lidarr-drive,
-                                  the AV1 trial (whole-movie encode and QuickSync
-                                  check), and the shared media directories
-modules/services/                 Immich, n8n, ntfy, Uptime Kuma, Podman, Spark,
+                                  and the shared media directories
+modules/services/                 Immich, n8n, ntfy, Uptime Kuma, Podman,
                                   nixctl-bridge, homelab-ask-bot, status-pages,
-                                  nemotron-speech, fluid-speech, minicpm-ocr,
-                                  message-router, jarvis-voice
+                                  minicpm-ocr, message-router, jarvis-voice
 modules/services/homelab-ask-bot.nix
 modules/services/status-pages.nix
-modules/apps/                     openlogi.nix, rustdesk.nix, pi.nix
-pi/                               Pi agent config (models, settings, skills, extensions)
-agent-skills/                     skills for Riley's local agents (Nod, coding agent);
-                                  not loaded anywhere yet
-packages/                         Lidarr build, llama-cpp, agy, homelab-ask-bot, setfit,
-                                  parakeet-cpp, gpu-vram-guard,
-                                  llama-cpp-upstream
+modules/apps/                     openlogi.nix, rustdesk.nix
+agent-skills/                     skills for Riley's local agents, linked in on Minty
+packages/                         Lidarr build, agy, homelab-ask-bot, setfit,
+                                  gpu-vram-guard, llama-cpp-cpu, llama-cpp-upstream,
+                                  llama-cpp (only as the base of llama-cpp-upstream)
 packages/agy.nix
 packages/homelab-ask-bot/
 .github/workflows/check.yml       lint, build, promote on the nix-forge runner
 tools/nixctl.sh                   the nixctl command
 AGENTS.md                         short nixctl loader for agents
-nix-agent.md                      machine rules for agents
+docs/agents/                      what agents read: nix-agent.md (machine rules),
+                                  lessons.md, soul.md (working with Riley), agent.md
+                                  (Cursor pointer), the Nemotron Bolt system prompt
 modules/default.nix               auto-imports every .nix file under modules/
-agent.md                          Cursor pointer to the agent docs
 docs/master-user-guide.md         one section per service, links to docs/guides/
 secrets/                          agenix recipients and encrypted files
 pia/                              public PIA certificate and server list
@@ -94,10 +91,10 @@ by `nixos-generate-config` and should not be edited by hand.
   leftover Serve route on port 19999. PIA's port-forward API also uses
   outbound HTTPS to port 19999. That is not a local listener. The same
   unit turns off retired Serve ports: 19999 (Netdata),
-  7575 (homarr), 8081, 8082, 8084, 8085, 8087, and 8088.
-  Port 8083 is Spark-X2.6-4B when `my.services.spark.enable` is true.
+  7575 (homarr), 8081, 8082, 8084, 8085, 8087, 8088, 8083 (Spark),
+  4310 (Nod), and 8100 and 8101 (OpenHands).
   Active Serve ports are 2283 Immich, 5678 n8n, 2586 ntfy, 3001 Uptime
-  Kuma, 8083 Spark, 11011 Cleanuparr, 3000 Grafana, and 3010 Homepage.
+  Kuma, 11011 Cleanuparr, 3000 Grafana, and 3010 Homepage.
 - Jellyfin, lidarr-drive, and the other arr apps live in
   `modules/services/arr/`. With `lidarr-drive` enabled, the nightly copy
   timer is installed and uses the desktop user's rclone config at
@@ -110,9 +107,6 @@ by `nixos-generate-config` and should not be edited by hand.
   `/run/agenix/pia-credentials` and is not in git. `secrets/ntfy-auth.age`
   and `secrets/ntfy-passwords.age` are the ntfy credentials. Decrypted
   copies are `/run/agenix/ntfy-auth` and `/run/agenix/ntfy-passwords`.
-  `secrets/llama-api-key.age` is the Spark / llama.cpp API key; the decrypted copy is
-  `/run/agenix/llama-api-key` (mode `0440`, group `users`, so the desktop
-  user can call the API from Pi).
   `secrets/cassini-keystore.age` and `secrets/cassini-keystore-password.age`
   are the Cassini app's signing key and its password, decrypted root-only
   (`0400`) to `/run/agenix/`. Every release of the app must be signed with
@@ -140,8 +134,7 @@ The workstation uses:
 - unfree packages and redistributable firmware
 - the proprietary stable NVIDIA driver with modesetting
 - two NVIDIA GPUs, 6 GiB each. The RTX 3050 is the display card. The GTX
-  1660 SUPER runs Jarvis's voice (Chatterbox Turbo); Spark is off and d1-2B
-  removed, both Dec 1, 2026.
+  1660 SUPER runs Jarvis's voice (Chatterbox Turbo) and document OCR.
 - KDE Plasma 6 on Wayland with SDDM. KWin is pinned to the RTX 3050 through
   `/run/display-gpu`, because `KWIN_DRM_DEVICES` is split on `:` and the PCI
   path contains colons. Plasma (X11) stays in the SDDM menu. Cinnamon remains
@@ -172,10 +165,7 @@ installed system-wide from `hosts/nixos/packages.nix`. OpenLogi comes from `modu
 and is the local manager for the MX Master 4; its agent starts with the
 graphical session. RustDesk is `rustdesk-flutter` from the unstable overlay,
 installed by `modules/apps/rustdesk.nix`, because nixos-26.05 `rustdesk` is
-the old Sciter client. Pi (`pi-coding-agent` 1.4.0 from the unstable overlay)
-is installed by `modules/apps/pi.nix`. Its config is `pi/` in this repo, and
-the `pi` command points at that directory from any working directory. It
-talks to Spark on loopback and must not start its own llama.cpp. The `uinput` kernel module is loaded at boot so
+the old Sciter client. The `uinput` kernel module is loaded at boot so
 OpenLogi's device node receives a seat ACL. The menu also has a Chrome app
 entry for Cleanuparr that opens `http://127.0.0.1:11011`.
 
@@ -237,10 +227,6 @@ The NixOS firewall stays enabled.
   `http://127.0.0.1:5678`. The editor base URL is that loopback address
   because Spotify OAuth allows plain HTTP only for `127.0.0.1` and rejects
   the tailnet host.
-- Spark-X2.6-4B accepts TCP port 8083 on `tailscale0` only. `llama-server`
-  listens on `127.0.0.1:8083`. Tailscale Serve presents HTTPS for
-  `nixos.taile9f484.ts.net:8083`. The API key is the age secret
-  `secrets/llama-api-key.age` (decrypted at `/run/agenix/llama-api-key`).
 - RustDesk accepts TCP port 21118 on `tailscale0` only, for Android direct
   access. That port is not on the LAN or the VPN.
 - nixctl-bridge listens on `127.0.0.1:8094` only. It is not on Tailscale.
@@ -316,17 +302,6 @@ attached to every monitor.
 The dashboard is HTTP inside the Tailscale tunnel, which is already
 encrypted. It is not published on the home LAN.
 
-## Cassini mail sync (`services/cassini-mail`)
-
-**Off** on this host (`my.services.cassini-mail.enable = false`). When enabled,
-`mbsync` (isync with the XOAUTH2 plugin) and `goimapnotify` pull IMAP into a
-Maildir under `/data/mail`, using three agenix secrets
-(`cassini-mail-mbsyncrc.age`, `cassini-mail-imapnotify.age`,
-`cassini-mail-oama.age`). `oama` fetches the Outlook OAuth2 token. Riley
-creates the secrets with `agenix` and does the one-time sign-in by hand.
-Outbound IMAP only — not on Tailscale and not on Homepage.
-Guide: `docs/guides/cassini-mail.md`.
-
 ## ntfy
 
 ntfy is the push server for the phone. On this computer the web app is
@@ -352,7 +327,7 @@ pkexec cat /run/agenix/ntfy-passwords
 | `shows` | Sonarr | An episode file is imported |
 | `music` | Lidarr | A release is imported |
 | `uptime` | Uptime Kuma | A monitor changes state |
-| `backup` | The nightly backup | A run fails (a good night sends nothing) |
+| `backup` | The nightly n8n workflow export | A run fails (a good night sends nothing) |
 
 A grab, which is the moment a torrent is added, does not notify. An
 upgrade to a better copy does not notify either. Those switches are in
@@ -434,71 +409,6 @@ Spotify OAuth must be started from a browser on this PC. The editor base
 URL stays on loopback HTTP because Spotify only allows that for
 `127.0.0.1`.
 
-## Nod (services/nod)
-
-Nod is n8n Labs' open-source personal agent (a research preview), run as a
-trial. It is the upstream self-host Docker Compose stack, pinned to one Nod
-commit and run by the `nod-server` unit on Podman's Docker-compatible socket.
-On this computer it is `http://127.0.0.1:4310`. On the tailnet it is
-`https://nixos.taile9f484.ts.net:4310`. Run `nod-token` for the sign-in token.
-
-- Analytics, the feedback collector and the onboarding email signup are off.
-- The safety check uses the selected model (`NOD_TRUST_MODEL=selected`).
-- The model is set with `my.services.nod.model` (url, name, keyFile). Until
-  then Nod starts with no model and one can be added in its page.
-- n8n is connected in Nod's page (Apps, n8n) with the token from n8n's
-  Settings, Instance-level MCP, at `https://nixos.taile9f484.ts.net:5678`
-  (inside Nod's container, localhost is the container).
-- The first start builds three images here; `nixctl logs nod-server` shows it.
-- Remove: `my.services.nod.enable = false`. Data stays in the Podman volumes
-  `nod_*` and in `/var/lib/nod-server` until deleted by hand.
-
-## Spark (services/spark)
-
-Off since Dec 1, 2026 (Riley): it filled the GTX 1660 SUPER. Pi is off with it, because Pi only talks to
-Spark. Nothing is deleted; turning `my.services.spark.enable` and
-`my.apps.pi.enable` back on restores both.
-
-Spark-X2.6-4B Q4_K_M runs in `llama-server` from `packages/llama-cpp.nix`
-(the XHToken fork for DSpark speculative decoding). The target GGUF is
-`Spark-X2.6-4B-Q4_K_M.gguf`; the drafter is `Spark-X2.6-4B-DSpark.gguf`.
-The model alias is `spark`. On this computer the API is
-`http://127.0.0.1:8083`. On the tailnet it is
-`https://nixos.taile9f484.ts.net:8083`. Model files live under
-`/var/lib/llama-cpp/models`. Inference uses the GTX 1660 SUPER with context
-32768. The API key comes from `secrets/llama-api-key.age`. The Nix module
-path is `services/spark`.
-
-## Speech to text (services/nemotron-speech, services/fluid-speech)
-
-**Nemotron is off since Dec 19, 2026** (Riley's pick): the Cassini app turns
-speech into text on the phone (Moonshine), so nothing here is used by the app.
-The module is kept; `my.services.nemotron-speech.enable = true` brings it back.
-Apps that still stream audio to the hub (0.5.1 and older) get `stt_down` while
-it is off. What follows is how it runs when it is on.
-
-Nemotron Speech Streaming EN 0.6B was the live speech-to-text for the voice
-assistant. It runs NeMo toolkit 3.0.0 (float32, ~0.16 s chunks) in
-`modules/services/nemotron-speech/` on the RTX 3050, unit `nemotron-speech`,
-on <http://127.0.0.1:8089> (loopback only, no key yet):
-
-- `GET /health`, `GET /ready`, `GET /v1/models`
-- `POST /v1/audio/transcriptions` for whole files
-- `WS /v1/audio/transcriptions/realtime` for live Opus or 16 kHz PCM16 audio
-
-The 3050 also drives the display, so `packages/gpu-vram-guard.nix` runs it:
-it refuses to start unless 3,072 MiB + 1 GiB is free on the 3050, and stops
-the server if it uses more than 3,072 MiB (Riley's cap) or if free VRAM on
-the card drops under 512 MiB. A stop exits 75: the unit stays failed instead
-of restarting, and the deploy report lists it. See what it uses with
-`nvidia-smi` and `/var/lib/nemotron-speech/service.log`.
-
-Fluid Speech Pro (Q8_0, 940 MB) is the more accurate model for files, in
-parakeet.cpp v0.6.1 (`packages/parakeet-cpp.nix`), unit `fluid-speech` on
-port 8090. It is in the config but off: turning it on needs its GPU
-(`my.services.fluid-speech.gpu` and `gpuName`) and VRAM cap (`capMiB`), and
-the model hash, which the first build prints.
-
 ## Document OCR (services/minicpm-ocr)
 
 MiniCPM-OCR 1.0 for Cassini: llama.cpp recognition on the GTX 1660 SUPER
@@ -539,7 +449,7 @@ all of it from the desktop.
 ## Agent access (infra/agent-access)
 
 A narrow polkit rule lets `rileyt` start, stop, restart and reset-failed a
-fixed list of units (the Cassini and Jarvis services and the AV1 loop) with no
+fixed list of units (the Cassini and Jarvis services) with no
 password, and a read-only Postgres role lets him run `psql -d jarvis` checks.
 No passwordless sudo; `pkexec` and every other action still ask. Run
 `systemctl ...` directly (not through pkexec) for the listed units.
@@ -549,9 +459,8 @@ Guide: [docs/guides/agent-access.md](docs/guides/agent-access.md).
 
 `/data` is Cassini's home for non-default data: `/data/knowledge` (the
 knowledge-base folder), `/data/postgres-index` (the Postgres tablespace
-`cassini_index` for the search-index tables), `/data/cache`, and `/data/mail`.
-Core records stay in the shared Postgres on `/`. The backup (still off) copies
-`/data` but skips mail, the index tablespace and cache.
+`cassini_index` for the search-index tables), and `/data/cache`.
+Core records stay in the shared Postgres on `/`. Nothing backs `/data` up.
 Guide: [docs/guides/cassini-data.md](docs/guides/cassini-data.md).
 
 ## Cassini knowledge models (services/cassini-knowledge)
@@ -600,28 +509,9 @@ logs to `/var/lib/jarvis-voice-tts/service.log` (the one before is
 `service.log.1`), readable without sudo.
 
 `.github/workflows/tts-check.yml` (run by hand) speaks a test script on the
-desktop, prints the timings, has Nemotron Speech write down what it heard,
-and prints the clip as base64. The voice samples that led to the pick
+desktop, prints the timings, and prints the clip as base64. The voice samples that led to the pick
 (Kokoro George, Qwen3-TTS, Chatterbox Turbo, CPU and GPU) were made by a
 one-off job, since removed; they are in the project files, `jarvis-voice/`.
-
-## Pi
-
-Pi is the terminal coding agent (`pi` from `pi-coding-agent`). It uses
-`http://127.0.0.1:8083` with model `spark`. The agent directory is
-`/etc/nixos/pi` (`PI_CODING_AGENT_DIR`), so the same `models.json`,
-`settings.json`, `APPEND_SYSTEM.md`, and skills apply in any working
-directory. That directory is this repo. Extensions go in `pi/extensions/`
-and load everywhere: a `name.ts` file, or a folder with `index.ts` or a
-`package.json` `pi.extensions` list. Pi reads TypeScript directly. Session transcripts go to
-`~/.local/state/pi/sessions` and are not committed. `auth.json`,
-`trust.json`, and `models-store.json` are gitignored because Pi writes them
-beside the config. The nixos-managing skill there is Part 1 only. Force it
-with `/skill:nixos-managing`. Installed packages are
-`@juicesharp/rpiv-ask-user-question` (the model asks with fixed choices)
-and `pi-memory` (markdown notes in `~/.local/state/pi/memory`). Search
-across those notes needs `qmd`, which is not installed. Pi must not start its own llama.cpp server;
-Spark on the GTX 1660 SUPER is the only inference backend.
 
 ## RustDesk
 
@@ -632,10 +522,6 @@ access is TCP port 21118 on `tailscale0` only. The client is
 ## Rust game server
 
 `modules/gaming/rust-server.nix` runs a Rust dedicated server with the Carbon mod framework as a native systemd service, tailnet only (game 28015/UDP, query 28017/UDP, RCON 28016/TCP on `tailscale0`). Everything is 10000x, crafting is instant, the map is 3000 with a new random seed each forced wipe, 10 slots. It restarts itself on wipe day (first Thursday, 2 PM) to install Facepunch's update. Game files live in `/var/lib/rust-server`. Guide: `docs/guides/rust-server.md`.
-
-## Steam
-
-Steam is `modules/gaming/steam.nix`. The client comes from Nix. Games, workshop files, and Wallpaper Engine stay in `/games/steam-library` on the root disk (`~/.local/share/Steam/steamapps` points there). That directory is not in the Nix store, so a reboot or rebuild does not delete it. Install Wallpaper Engine from inside Steam after logging in. Do not put the library on the NTFS drive at `/mnt/game-drive`.
 
 ## nixctl-bridge
 
@@ -660,40 +546,6 @@ n8n homelab workflows: Prometheus node exporter metrics at
 `http://127.0.0.1:19531`. Nothing is opened on the LAN. Since Dec 7, 2026
 Tailscale Serve also publishes both on the tailnet, with no sign-in
 (`nixos.taile9f484.ts.net:9100` and `:19531`), for their Homepage cards.
-
-## Backups
-
-`modules/infra/backup.nix` backs the desktop up to Google Drive every night
-at 5:00 AM with restic, through rclone (`gdrive:Backups/desktop`). It dumps
-every Postgres database first, then copies Immich, the dump, the Sonarr,
-Radarr, Lidarr, Jellyfin and Grafana settings, `/var/lib/private` and the
-home folder. It keeps 7 daily, 4 weekly and 12 monthly snapshots, prunes
-after each run, and then checks the structure plus 1% of the data. The music
-library is left out (lidarr-drive copies it).
-
-It is off until two secrets exist. Run both from `/etc/nixos`, then commit
-and push the two `.age` files:
-
-1. The repository password. This makes a random one and encrypts it without
-   showing it, and refuses to replace an existing one (a new password would
-   lock out the backups made with the old one):
-
-   ```
-   [ ! -e secrets/restic-password.age ] && head -c 32 /dev/urandom | base64 | AGENIX_RULES=secrets/secrets.nix agenix -e restic-password.age
-   ```
-
-2. The Drive sign-in, once you have your own Google client ID (rclone's
-   shared one stops working during 2026). The app must be published, not left
-   in Testing, or the sign-in expires after a week
-   (https://rclone.org/drive/#making-your-own-client-id):
-
-   ```
-   drive-signin
-   ```
-
-Restores: `sudo restic-desktop snapshots`, then
-`sudo restic-desktop restore latest --target /tmp/restore --include <path>`.
-The Postgres dump is `/var/backup/postgresql/all.sql` inside the snapshot.
 
 ## lidarr-drive
 
@@ -849,8 +701,8 @@ they land on `main`.
 Run `nixctl map` to see which modules are on. For work that is not going
 through Git yet, `nixctl apply "what changed"` builds the config, activates it
 as a test, and keeps it only if no new service is broken. It may commit
-locally; it does not push. Agent rules are in `nix-agent.md`. The short loader
-is `AGENTS.md`. `agent.md` points Cursor at those files.
+locally; it does not push. Agent rules are in `docs/agents/nix-agent.md`. The short loader
+is `AGENTS.md`. `docs/agents/agent.md` points Cursor at those files.
 
 nixctl is not on the running system until the next switch. Run this once
 from `/etc/nixos`:

@@ -2,7 +2,7 @@
 
 **Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/searxng.nix` · **Last checked:** 2026-12-08
 
-SearXNG is a private search engine you host yourself. It asks many search engines (Google, Bing, DuckDuckGo, Wikipedia and others) at once and merges the results, with no account and no search history. It's the search half of the local research tools you picked on Dec 8, 2026: agents (the overnight agent on Minty, the Cassini hub's daily research job) search with SearXNG, then read the pages with [Crawl4AI](crawl4ai.md). You can use it in the browser too.
+SearXNG is a private search engine you host yourself. It asks many search engines (Google, Bing, DuckDuckGo, Wikipedia and others) at once and merges the results, with no account and no search history. It's the search half of the local research tools you picked on Dec 8, 2026: agents (such as the Cassini hub's daily research job) search with SearXNG, then read the pages with [Crawl4AI](crawl4ai.md). You can use it in the browser too.
 
 ## At a glance
 | | |

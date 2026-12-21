@@ -35,7 +35,7 @@ flowchart LR
 - **Why Funnel:** Claude's connectors are called from Anthropic's servers, not from your devices, so a tailnet-only address can't be reached. Funnel is Tailscale's way to publish one port of one machine. Only port 443 is published; PolyStrata, qwen serve and everything else stay tailnet-only.
 - **Why port 443:** claude.ai only connects to connectors and their sign-in on the standard HTTPS port, 443. Anthropic said so in [claude-ai-mcp issue 1155](https://github.com/anthropics/claude-ai-mcp/issues/1155) (Oct 18, 2026). The first install used 8443: Funnel worked from the internet (`401` through it), but Claude's attempts never reached Minty and it showed "Couldn't reach". Port 443 on Minty had an old tailnet-only route to `127.0.0.1:7860` that nothing answered (see [Tailscale](tailscale.md)); the installer removes that route only when nothing listens on 7860.
 - **Why a GitHub sign-in:** Claude's custom connectors sign in with OAuth. FastMCP's GitHub provider gives Claude the sign-in it expects (it registers itself, then sends you to GitHub) and asks GitHub who you are. The connector then checks your GitHub account's number, not its name, so a renamed or look-alike account can't get in.
-- **Why read-only:** this is for getting information. Anything that changes files stays with a Claude Code session or the overnight agent.
+- **Why read-only:** this is for getting information. Anything that changes files stays with a Claude Code session.
 - **Lock test mode:** while a file named `lock-test` exists in `~/.config/qwen-mcp`, every account is refused, yours included. `lock-test.sh` uses it so a real sign-in with your own account can prove the lock works.
 
 ## Set it up (once, after the merge)
@@ -123,7 +123,7 @@ Edit `~/.config/qwen-mcp/qwen-mcp.env`, then `systemctl --user restart qwen-mcp`
 ## Things to know
 - **Public address.** Anyone on the internet can reach the sign-in page; only your GitHub account gets past it. If your GitHub account is taken over, so is this. Keep two-factor on GitHub.
 - **Minty asleep = connector down.** Claude's calls fail until Minty wakes.
-- **One model at a time.** PolyStrata loads one model at once, so a call can wait for a model swap, or for the overnight agent (2 to 8 AM).
+- **One model at a time.** PolyStrata loads one model at once, so a call can wait for a model swap.
 - **Reads, doesn't change.** Qwen Code's plan mode forbids file changes and commands. The folder check stops it starting outside the allowed folders; what a running Qwen Code can read beyond the folder is limited by plan mode's read tools, not by a sandbox.
 - **FastMCP is pinned** to 4.2.7 because the lock hooks into its sign-in code. An upgrade must pass the offline tests (`install.sh` runs them).
 

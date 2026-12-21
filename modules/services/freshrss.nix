@@ -12,7 +12,6 @@
 #   postgresql-setup, which stops and starts Postgres, Immich and the hub
 #   for a few seconds on the deploy that adds them (see jarvis-hub.nix).
 #   Peer auth over /run/postgresql as the freshrss system user, no password.
-#   The nightly pg_dumpall in infra/backup.nix covers it.
 # - Starting feeds: Riley's Dec 5 list, plus the Dec 19 2026 Cards sources
 #   (Homelab, Local news, U.S. news, National news, World news, and extra
 #   Self-hosting and Gaming feeds). Imported by freshrss-feeds. Changing

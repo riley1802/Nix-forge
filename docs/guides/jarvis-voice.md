@@ -28,7 +28,6 @@ Sources: `modules/services/jarvis-voice/jarvis-voice.nix`, `modules/services/jar
   - Seed 7103 (the third of three takes). Riley picked it by ear on Dec 17, 2026.
   - The text it speaks: "Good evening, Sir. Your build finished, two checks passed, and the third is still running. I'll let you know when it's done."
   - The earlier clip (a calm British AI butler, picked Dec 1, 11 s) is recoverable from git history.
-- It cannot run together with [Spark](spark.md): both need the GTX 1660 SUPER, and the config refuses to build with both on.
 
 ## Hook it up
 - Any program on this computer can call it like OpenAI's speech API: `POST http://127.0.0.1:8092/v1/audio/speech`. There is no key.
@@ -49,7 +48,7 @@ curl -s http://127.0.0.1:8092/v1/audio/speech -H 'Content-Type: application/json
 ```sh
 curl -s -D - -o /dev/null http://127.0.0.1:8092/v1/audio/speech -H 'Content-Type: application/json' -d '{"input": "Shall I dim the lights?", "response_format": "wav"}'
 ```
-5. Task: full check from GitHub. How: github.com, repo Nix-forge, Actions tab, workflow `tts-check`, "Run workflow". It speaks a test script, times it, has [Nemotron Speech](nemotron-speech.md) write down what it heard, and prints the clip as base64. Nothing is kept on the desktop.
+5. Task: full check from GitHub. How: github.com, repo Nix-forge, Actions tab, workflow `tts-check`, "Run workflow". It speaks a test script, times it, and prints the clip as base64. Nothing is kept on the desktop.
 
 ## Start, stop, restart
 These ask for your password.
@@ -117,7 +116,7 @@ git commit -am "jarvis-voice: off" && git push
 ```sh
 systemctl is-active jarvis-voice.service
 ```
-It needs `my.hardware.nvidia.enable = true`, and `my.services.spark.enable` must be `false`.
+It needs `my.hardware.nvidia.enable = true`.
 
 ## Change its settings
 There are no options besides `enable`. Everything is in the module's `let` block, changed through `staging` like any edit:
@@ -135,11 +134,10 @@ There are no options besides `enable`. Everything is in the module's `let` block
 | `/health` gives 503 `failed` | Model load error | same log, and `service.log.1` | Read the error; restart once it is fixed |
 | Unit failed, log says "not starting" or "over the ... MiB cap" | `gpu-vram-guard` stopped it (exit 75, not restarted) | `nvidia-smi` | Free VRAM on the 1660 SUPER, then `sudo systemctl reset-failed jarvis-voice.service` and `sudo systemctl start jarvis-voice.service` |
 | "failed to map segment from shared object" | The state folder is on a noexec mount (happened with the first DynamicUser deploy) | look for the "test map" line in `service.log` | The module already uses a fixed user and the fresh folder `/var/lib/jarvis-voice-tts`; if it comes back, check the mount lines the start logs |
-| Build fails: "jarvis-voice and spark both need the GTX 1660 SUPER" | Spark turned on | `grep -n "spark.enable\|jarvis-voice.enable" /etc/nixos/hosts/nixos/default.nix` | Turn one off |
 | Request error 400 | Empty input, over 4,096 characters, or unknown format | the error text | Fix the request |
 
 ## Remove it
-1. Turn it off (above). The GTX 1660 SUPER is then free (for example for [Spark](spark.md)).
+1. Turn it off (above). The GTX 1660 SUPER is then free.
 2. What stays: `/var/lib/jarvis-voice-tts` (venv and weights, several GB). Two old folders are also unused: `/var/lib/jarvis-voice` (about 6 GB, the first deploy's venv, owned by nobody) and `/var/lib/jarvis-voice-samples` (a few MB).
 3. To delete for good (needs sudo):
 ```sh

@@ -86,36 +86,6 @@ A full Android testing kit on the desktop: one Android SDK, a test emulator (`ca
 - **Key file:** none (the phone-tools key's public half is in `hosts/nixos/default.nix`)
 - **Full guide:** [guides/android-testing.md](guides/android-testing.md)
 
-### AV1 loop
-Converts the movie library (h264 and VC-1) to AV1 on the CPU, one movie at a time, and replaces each original once the new file passes every check. **Originals are deleted for good**; a movie that fails a check stays as it was. Only starts a movie from 4 AM to 2 PM; the first run stops after 2 movies as a test.
-
-- **Where:** NixOS desktop (`nixos`)
-- **Unit:** `av1-loop.service` (the loop), `av1-loop.timer` (hourly)
-- **Restart:** `pkexec systemctl start --no-block av1-loop.service`
-- **Health:** `cat /var/lib/av1-loop/status.txt`, or Actions > av1-loop-report on GitHub
-- **Key file:** none (failure alerts use `/run/agenix/ntfy-passwords`)
-- **Full guide:** [guides/av1-loop.md](guides/av1-loop.md)
-
-### AV1 trial
-A one-time test Riley asked for on Dec 3 2026: it encodes one whole movie to AV1 on the CPU, measures time, size, quality and decode speed, and puts the copy next to the original in Jellyfin so both can be played back to back.
-
-- **Where:** NixOS desktop (`nixos`)
-- **Unit:** `av1-trial-1.service` (the encode, run id `1`); `av1-trial-qsv.service` + `av1-trial-qsv.timer` (QuickSync check)
-- **Restart:** `sudo systemctl stop av1-trial-1.service`
-- **Health:** `systemctl list-units --all --no-pager 'av1-trial-*'`
-- **Key file:** none
-- **Full guide:** [guides/av1-trial.md](guides/av1-trial.md)
-
-### Backup
-A nightly copy of the desktop's important data to Google Drive, made with restic (the backup program) through rclone (the Google Drive connector).
-
-- **Where:** NixOS desktop (`nixos`)
-- **Unit:** `restic-backups-desktop.service` and `restic-backups-desktop.timer` (05:00 nightly), `backup-alert.service` (on failure)
-- **Restart:** `sudo systemctl start --no-block restic-backups-desktop.service`
-- **Health:** `systemctl list-timers restic-backups-desktop.timer --no-pager`
-- **Key file:** `secrets/restic-password.age` (exists), `secrets/rclone-drive.age` (**missing**); `/run/agenix/ntfy-passwords` for the alert
-- **Full guide:** [guides/backup.md](guides/backup.md)
-
 ### Bazarr
 Bazarr finds and downloads subtitles for the shows in Sonarr and the movies in Radarr, and saves them next to the video files so Jellyfin shows them.
 
@@ -125,16 +95,6 @@ Bazarr finds and downloads subtitles for the shows in Sonarr and the movies in R
 - **Health:** `systemctl status bazarr.service --no-pager`
 - **Key file:** none in the repo; subtitle-site logins and the Sonarr/Radarr API keys live in Bazarr's settings
 - **Full guide:** [guides/bazarr.md](guides/bazarr.md)
-
-### Cassini mail sync
-Pulls IMAP into a local Maildir with mbsync, watches with goimapnotify, and re-syncs every 15 minutes if IDLE misses mail. **Off** until the three age secrets exist, Outlook is signed in by hand (oama), and `enable` is true. The Maildir is under `/data/mail`. Not on the tailnet; no Homepage card.
-
-- **Where:** NixOS desktop (`nixos`); outbound IMAP only
-- **Unit:** `cassini-mail-idle.service`, `cassini-mail-sync.service`, `cassini-mail-sync.timer`
-- **Restart:** `pkexec systemctl restart cassini-mail-idle.service`
-- **Health:** `systemctl is-active cassini-mail-idle.service`
-- **Key file:** `secrets/cassini-mail-mbsyncrc.age`, `secrets/cassini-mail-imapnotify.age`, `secrets/cassini-mail-oama.age` (**missing**; account names and passwords stay in those files only, not in git)
-- **Full guide:** [guides/cassini-mail.md](guides/cassini-mail.md)
 
 ### Cassini release and signing
 Two modules that keep the Cassini app's signing key on this desktop and sign its releases here.
@@ -206,16 +166,6 @@ Fluent Bit reads the systemd journal (every service's log, Podman containers inc
 - **Key file:** none
 - **Full guide:** [guides/fluent-bit.md](guides/fluent-bit.md)
 
-### Fluid Speech Pro (speech-to-text for files)
-**Status: OFF.** It is in the config but switched off until you pick its GPU and VRAM cap. Fluid Speech Pro is the more accurate speech-to-text model, meant for transcribing files on demand; [Nemotron Speech](guides/nemotron-speech.md) is the live one.
-
-- **Where:** NixOS desktop (`nixos`)
-- **Unit:** `fluid-speech.service` (does not exist while off)
-- **Restart:** `sudo systemctl restart fluid-speech.service`
-- **Health:** `systemctl is-active fluid-speech.service`
-- **Key file:** none
-- **Full guide:** [guides/fluid-speech.md](guides/fluid-speech.md)
-
 ### FreshRSS
 FreshRSS is one feed reader for news, blogs, YouTube channels and subreddits, read in the browser or in a phone app that speaks the Google Reader API.
 
@@ -245,16 +195,6 @@ This is how a change to the config reaches the desktop: you push to the `staging
 - **Health:** `systemctl status comin.service --no-pager`
 - **Key file:** `secrets/github-deploy-status.age` (decrypted to `/run/agenix/github-deploy-status`, root-only); `/run/agenix/ntfy-passwords` for the failure push
 - **Full guide:** [guides/gitops-and-deploys.md](guides/gitops-and-deploys.md)
-
-### Gemini CLI
-Google's terminal coding agent, signed in with your own Google account. It builds Cassini's job plans (`docs/build-plan/jobs` in the Cassini repo) here, where the repo, the hub tests and the Android build are.
-
-- **Where:** NixOS desktop (`nixos`); the model runs in Google's cloud
-- **Unit:** none (command you run: `gemini`)
-- **Restart:** quit and run `gemini` again
-- **Health:** `gemini --version`
-- **Key file:** none in Git; your Google sign-in lives in `~/.gemini`
-- **Full guide:** [guides/gemini-cli.md](guides/gemini-cli.md)
 
 ### Grafana
 Grafana is the web page that draws graphs of the desktop's stats (from [Prometheus](guides/prometheus.md)) and lets you search its logs (from [Loki](guides/loki.md)).
@@ -325,7 +265,7 @@ Lets the user `rileyt` (and so agents working as him) start, stop, restart and r
 - **Full guide:** [guides/agent-access.md](guides/agent-access.md)
 
 ### Cassini /data layout
-`/data` (the Samsung NVMe) is Cassini's home for non-default data: `/data/knowledge` (the knowledge-base folder), `/data/postgres-index` (a Postgres tablespace for the search-index tables), `/data/cache`, and `/data/mail` (mail sync). Core records stay in the shared Postgres on `/`. The backup copies `/data` but skips mail, the index tablespace and cache.
+`/data` (the Samsung NVMe) is Cassini's home for non-default data: `/data/knowledge` (the knowledge-base folder), `/data/postgres-index` (a Postgres tablespace for the search-index tables), and `/data/cache`. Core records stay in the shared Postgres on `/`. Nothing backs `/data` up.
 
 - **Where:** NixOS desktop (`nixos`), `/data`
 - **Unit:** `cassini-index-tablespace.service` (one-shot, creates the tablespace)
@@ -345,13 +285,13 @@ Harrier embeddings and a Qwen3 re-ranker for Cassini's knowledge base, both on t
 - **Full guide:** [guides/cassini-knowledge.md](guides/cassini-knowledge.md)
 
 ### Voice (tap to talk)
-Tap the orb in Cassini. The phone turns what you say into text on the phone itself (Moonshine; speech-to-text on the desktop, Nemotron, is off since Dec 19), sends the text to the hub, and the reply is spoken on the phone that tapped last.
+Tap the orb in Cassini. The phone turns what you say into text on the phone itself (Moonshine), sends the text to the hub, and the reply is spoken on the phone that tapped last.
 
 - **Where:** NixOS desktop (`nixos`). Voice `http://127.0.0.1:8092`, hub `http://127.0.0.1:8093`
 - **Unit:** `jarvis-voice.service`, `jarvis-hub.service`. The hub starts after the voice and still starts if it is down
 - **Restart:** `pkexec systemctl restart jarvis-hub.service` (and the same for `jarvis-voice`)
 - **Health:** `curl -s http://127.0.0.1:8092/health` (503 while the voice is loading), `curl -s http://127.0.0.1:8093/v1/health`
-- **Key file:** none for speech or voice. The live check reads `CASSINI_PIN` from the environment
+- **Key file:** none
 - **Full guide:** [guides/cassini-voice.md](guides/cassini-voice.md)
 
 ### Jarvis's voice (Chatterbox TTS)
@@ -445,7 +385,7 @@ n8n is the workflow automation editor: you build workflows out of boxes ("nodes"
 - **Full guide:** [guides/n8n.md](guides/n8n.md)
 
 ### n8n workflow export
-Every night at 4 AM, a JSON copy of every n8n workflow, 30 nights kept: the safety net for letting Nod edit workflows.
+Every night at 4 AM, a JSON copy of every n8n workflow, 30 nights kept: the safety net for an edit that breaks one.
 
 - **Where:** NixOS desktop (`nixos`); saved in `/var/lib/private/n8n-export/` (root only)
 - **Unit:** `n8n-export.service` + `n8n-export.timer`; `n8n-export-alert.service` posts a failed run to ntfy `backup`
@@ -453,16 +393,6 @@ Every night at 4 AM, a JSON copy of every n8n workflow, 30 nights kept: the safe
 - **Health:** `systemctl status n8n-export.service --no-pager`
 - **Key file:** none. Credentials are not in the export. Read a night with `n8n-export-copy`
 - **Full guide:** [guides/n8n-export.md](guides/n8n-export.md)
-
-### Nemotron Speech (live speech-to-text)
-**Status: OFF since Dec 19, 2026.** Nemotron Speech Streaming EN 0.6B used to turn speech into text for the voice assistant; the Cassini app now does that on the phone, so the service is switched off (the module is kept). Set `my.services.nemotron-speech.enable = true` to bring it back.
-
-- **Where:** NixOS desktop (`nixos`)
-- **Unit:** `nemotron-speech.service`
-- **Restart:** `pkexec systemctl restart nemotron-speech.service`
-- **Health:** `curl -s http://127.0.0.1:8089/health`
-- **Key file:** none (no key yet)
-- **Full guide:** [guides/nemotron-speech.md](guides/nemotron-speech.md)
 
 ### MiniCPM-OCR (document OCR)
 **Status: ON after the next deploy.** Recognition runs on the GTX 1660 SUPER next to Jarvis's voice (Q6_K, context 4,096, VRAM cap 1,900 MiB) and unloads the model after 5 idle minutes.
@@ -504,17 +434,6 @@ A small local command gate for the Discord operator.
 - **Key file:** none (it refuses edits under `secrets/`)
 - **Full guide:** [guides/nixctl.md](guides/nixctl.md)
 
-### Nod
-Nod is n8n Labs' open-source personal agent (a research preview), self-hosted here as a trial.
-
-- **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:4310 (tailnet only)
-- **Unit:** `nod-server.service` (runs the whole container stack); `nod-n8n-bridge.socket` (bridge to n8n, port 5690, Podman bridges only)
-- **Restart:** `pkexec systemctl restart nod-server.service`
-- **Health:** `systemctl status nod-server.service --no-pager`
-- **Key file:** `/var/lib/nod-server/secrets.env` (root only; sign-in token, vault key, Postgres password). Optional model key file: `my.services.nod.model.keyFile` (not set). The n8n access token lives in Nod's own app settings, not in this repo
-- **n8n hookup:** Nod's n8n app at `http://host.containers.internal:5690` with n8n's MCP access token, every workflow switched on, ask-first rule for publish, unpublish, archive and run; safety net is the [n8n workflow export](guides/n8n-export.md)
-- **Full guide:** [guides/nod.md](guides/nod.md)
-
 ### ntfy
 ntfy is the push-notification server for the phone.
 
@@ -535,22 +454,6 @@ The desktop has two NVIDIA cards (6 GB each) plus Intel's built-in graphics.
 - **Key file:** none
 - **Full guide:** [guides/nvidia-and-gpus.md](guides/nvidia-and-gpus.md)
 
-### OpenHands
-OpenHands is your coding agent with a web page, running Qwen4 on Minty. The day copy is for you; the night copy is for the [overnight agent](guides/overnight-agent.md). **Neither copy ever asks before an action.** What limits them is the container: root is nobody on this desktop, the home network, tailnet and desktop are walled off (the internet, GitHub, PolyStrata, SearXNG and Crawl4AI are open), and they see only a few folders. Neither can push to GitHub: the day agent asks a helper to open pull requests.
-
-- **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:8100 (day) and :8101 (night), tailnet only
-- **Use it:** open the page, start a chat. After a deploy, start a **New Chat** (a chat keeps the settings, skills and notes it started with). The agent writes `PLAN.md` first and ticks it off
-- **Hook up (once):** `pkexec openhands-keys` (model key and two GitHub tokens), then the page's sign-in key from the full guide
-- **Its folders:** `/home/rileyt/agent-projects` (day clones; don't run git or scripts in there yourself), `/home/rileyt/knowledge-base` (research notes with source links, both copies), read-only copies of Nix-forge and Cassini refreshed every 10 minutes
-- **Tools inside:** one list, `modules/services/openhands/image/tools.list` (zip, 7-Zip, uv, Rust, ripgrep, fd, jq, Java, Gradle, Android SDK)
-- **Start / stop / restart:** `pkexec systemctl restart podman-openhands-day.service` (same with `stop`, `start`, or `night`); the copies will not run without `openhands-wall.service`
-- **Monitor:** `systemctl is-active podman-openhands-day.service`, `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8100/canvas/`, `journalctl -u podman-openhands-day.service -b -n 50 --no-pager`
-- **If the desktop's tailnet address ever changes:** `openhands-tailnet-check.service` goes red and ntfy tells you; set `my.services.openhands.wall.desktopTailnetIp` to the address it names
-- **Prove the walls:** done by itself after every deploy (`openhands-verify.service`, ntfy topic `deploy` only on a failure). Last result, no root: `tail -n 3 /var/log/openhands-verify/latest.log` (ends `failed: 0`). Details: [openhands.md](guides/openhands.md#proved-after-every-deploy)
-- **Key file:** `/var/lib/openhands/day/env` (root only, not in git): the page's sign-in key
-- **Pull requests from the day agent:** ask it in the chat; if none appears, `journalctl -u openhands-pr-helper.service -n 20 --no-pager`
-- **Full guide:** [guides/openhands.md](guides/openhands.md)
-
 ### OpenLogi
 OpenLogi is the local manager for the Logitech MX Master 4 mouse: it sets the extra buttons and gestures, and shows the Actions Ring overlay.
 
@@ -560,16 +463,6 @@ OpenLogi is the local manager for the Logitech MX Master 4 mouse: it sets the ex
 - **Health:** `pgrep -af openlogi`
 - **Key file:** none
 - **Full guide:** [guides/openlogi.md](guides/openlogi.md)
-
-### Pi coding agent
-**Status: OFF.** `my.apps.pi.enable = false;` in `hosts/nixos/default.nix`, because Pi only talks to the Spark model server, and Spark was turned off on Dec 1 (it filled the GTX 1660 SUPER). Nothing was deleted.
-
-- **Where:** NixOS desktop (`nixos`)
-- **Unit:** none (Spark's unit is `llama-cpp-spark.service`)
-- **Restart:** `sudo systemctl restart llama-cpp-spark`
-- **Health:** `grep -n -E 'apps\.pi\.enable|services\.spark\.enable' /etc/nixos/hosts/nixos/default.nix`
-- **Key file:** `/run/agenix/llama-api-key` (from `secrets/llama-api-key.age`), read by `pi-spark-key`
-- **Full guide:** [guides/pi-agent.md](guides/pi-agent.md)
 
 ### PIA VPN
 A Private Internet Access WireGuard tunnel used only by the torrent side of the media stack.
@@ -681,16 +574,6 @@ Sonarr runs the TV library: it tracks the shows Riley wants, asks Prowlarr for t
 - **Key file:** none in the repo; Sonarr's API key is in `config.xml` (never paste it anywhere)
 - **Full guide:** [guides/sonarr.md](guides/sonarr.md)
 
-### Spark (Spark-X2.6-4B llama.cpp server)
-**Status: OFF since Dec 1 2026** (your call: it filled the GTX 1660 SUPER). Nothing was deleted. Spark is a local chat model, Spark-X2.6-4B, served by llama.cpp with a DSpark drafter for faster answers; the [Pi coding agent](guides/pi-agent.md) used it and is off with it.
-
-- **Where:** NixOS desktop (`nixos`); `https://nixos.taile9f484.ts.net:8083` (tailnet only, once on)
-- **Unit:** `llama-cpp-spark.service` (does not exist while off)
-- **Restart:** `sudo systemctl restart llama-cpp-spark.service`
-- **Health:** `systemctl is-active llama-cpp-spark.service`
-- **Key file:** `secrets/llama-api-key.age` -> `/run/agenix/llama-api-key` (mode 0440, group `users`)
-- **Full guide:** [guides/spark.md](guides/spark.md)
-
 ### Rust game server
 A Rust dedicated server with Carbon: everything 10000x, 500,000,000 stacks for anything that stacks, instant crafting, `/mymini` minicopters, a 144-slot `/backpack` kept on death, 3000 map, 10 slots, tailnet only.
 
@@ -702,16 +585,6 @@ A Rust dedicated server with Carbon: everything 10000x, 500,000,000 stacks for a
 - **Health:** `systemctl status rust-server --no-pager` and `journalctl -u rust-server -n 50 --no-pager`; `pkexec journalctl -u rust-server-apply -n 80 --no-pager` ends with a table showing Gather and Stack Manager `True`. Gather at 1x means BetterLoot's gather overrides are back on (guide, "Why gather was 1x")
 - **Key file:** `/var/lib/rust-server/rcon-password` (made on first start, never in the repo)
 - **Full guide:** [guides/rust-server.md](guides/rust-server.md)
-
-### Steam
-Steam is installed from Nix.
-
-- **Where:** NixOS desktop (`nixos`)
-- **Unit:** none (folders are made by systemd-tmpfiles at boot)
-- **Restart:** `steam`
-- **Health:** `command -v steam`
-- **Key file:** none (your Steam login lives inside Steam)
-- **Full guide:** [guides/steam-desktop.md](guides/steam-desktop.md)
 
 ### Uptime Kuma
 Uptime Kuma checks that services answer (web pages, ports, pings) and shows the history on a dashboard and on status pages.
@@ -747,7 +620,7 @@ A read-only page of every service, container and listening program, who started 
 ## Minty
 
 ### Agent skills (Qwen Code, opencode, Claude Code, Cursor)
-Short skills that teach your local agents your setup, one area each (machines, local models, desktop changes, phone tools, services, the app repos), with `my-setup` as the index. Qwen Code, opencode and the overnight agent load only the one a task needs. `cassini-feature-add` takes one Cassini feature from your idea to the Fold while you're at the computer.
+Short skills that teach your local agents your setup, one area each (machines, local models, desktop changes, phone tools, services, the app repos), with `my-setup` as the index. Qwen Code and opencode load only the one a task needs. `cassini-feature-add` takes one Cassini feature from your idea to the Fold while you're at the computer.
 
 - **Where:** Minty; files in `~/Nix-forge/agent-skills/skills/`, linked into `~/.qwen/skills/`, `~/.config/opencode/skills/` and `~/.claude/skills/` (Claude Code and Cursor)
 - **Use:** nothing to do; ask as usual. Update with `git -C ~/Nix-forge pull`; after a pull that adds a skill, `bash ~/Nix-forge/minty/agent-skills/link-skills.sh`
@@ -835,17 +708,12 @@ opencode is a terminal and web coding agent, hooked to your own models on PolySt
 - **Full guide:** [guides/opencode.md](guides/opencode.md)
 
 ### Overnight agent
-The overnight agent works through your `overnight` GitHub issues, then Cassini's build plan, while you sleep: Minty wakes and signals the desktop, Qwen4 codes in the night copy of OpenHands, a script opens the PR, Qwen3.6 posts a short report, and you merge or reply with changes. Problems it finds become `overnight-found` issues that wait for your OK.
+**Status: OFF, and its desktop half is gone.** The night timer on Minty has been off since Dec 16, 2026, and the part that did the work (the night copy of OpenHands on the desktop) was removed on Dec 21, 2026. Nothing runs at night. The scripts for Minty's half are still in the repo.
 
-- **Where:** NixOS desktop (the work), Minty (2:00 wake, start signal, the model). Starts after 30 idle minutes on Minty, stops at 8:00, 2 h per task
-- **Unit:** desktop `openhands-overnight.service` and `.path`; Minty `overnight-agent-wake.timer` and `.service` (system), `overnight-agent.service` (user: use `systemctl --user`)
-- **Use:** add an issue labeled `overnight` (Nix-forge or Cassini); approve one of its finds by adding `overnight`, or close it to say no; comment on its PR to ask for changes; run now with `pkexec systemctl start --no-block openhands-overnight.service` on the desktop
-- **Watch:** https://nixos.taile9f484.ts.net:8101, or `journalctl -u openhands-overnight.service -f`
-- **Stop:** `pkexec systemctl stop openhands-overnight.service`, then `pkexec systemctl restart podman-openhands-night.service`; timer off (on Minty): `pkexec systemctl disable --now overnight-agent-wake.timer`
-- **Health:** `pkexec systemctl start openhands-overnight-check.service`; logs `/var/lib/openhands/overnight/logs/<date>/run.log`
-- **Alerts:** ntfy topic `overnight`, only when something fails
-- **Screen tests:** Cassini work tests on the desktop's emulator (the Fold only while plugged in), with a key that can only run the phone tools. Uninstall and wipe tools are refused, and Maestro is left out. A plugged-in Fold is fully usable by the night copy (install, open apps, tap), so unplug it at night unless you want that
-- **Blocked changes:** a change to protected files is posted as an issue "Needs your ok: ..."; nothing is applied
+- **Where:** Minty (`~/Nix-forge/minty/overnight-agent/`, installed in `~/.local/lib/overnight-agent`)
+- **Unit:** `overnight-agent-wake.timer` and `.service` (system), `overnight-agent.service` (user)
+- **Health:** `systemctl is-enabled overnight-agent-wake.timer` says `disabled`. Leave it off: with no desktop half a run only sends a "not started" alert
+- **Still used from this folder:** `phone-tools`, the daytime agents' way to the desktop's Android tools ([Android app testing](guides/android-testing.md))
 - **Full guide:** [guides/overnight-agent.md](guides/overnight-agent.md)
 
 ### PolyStrata

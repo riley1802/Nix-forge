@@ -5,7 +5,7 @@
 }:
 
 # Runs a GPU program on one chosen card and stops it before it can starve that
-# card of VRAM. Used by services/nemotron-speech and services/fluid-speech.
+# card of VRAM. Used by services/jarvis-voice and services/minicpm-ocr.
 #
 #   gpu-vram-guard --smi PATH --gpu PCI_BUS_ID_OR_UUID --expect NAME_PART \
 #     --cap MIB --reserve MIB --floor MIB --label NAME -- COMMAND [ARGS...]
@@ -60,7 +60,7 @@ writeShellApplication {
     fi
 
     # The NVIDIA nodes show up when the module loads; systemd does not
-    # track them as devices (same wait as services/spark).
+    # track them as devices.
     for _ in $(seq 30); do
       [[ -e /dev/nvidia0 && -e /dev/nvidiactl ]] && break
       sleep 1

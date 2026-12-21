@@ -48,7 +48,7 @@ let
   stateDir = "/var/lib/jarvis-voice-tts";
   smi = "${lib.getBin config.hardware.nvidia.package}/bin/nvidia-smi";
 
-  # GTX 1660 SUPER, from `nvidia-smi -L` on this machine (as services/spark).
+  # GTX 1660 SUPER, from `nvidia-smi -L` on this machine.
   gpu = "GPU-f2ae9716-6783-f900-4fed-c05b9cb3a6aa";
   # Peak was 3,460 MiB for 11 s of speech in the samples; longer pieces
   # (up to 350 characters) need more. The card has about 5.6 GiB free.
@@ -135,10 +135,6 @@ in
       {
         assertion = config.my.hardware.nvidia.enable;
         message = "services/jarvis-voice needs hardware/nvidia (nixctl enable hardware/nvidia)";
-      }
-      {
-        assertion = !config.my.services.spark.enable;
-        message = "services/jarvis-voice and services/spark both need the GTX 1660 SUPER; turn one off";
       }
     ];
 

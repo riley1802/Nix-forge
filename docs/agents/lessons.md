@@ -2,7 +2,7 @@
 
 Each entry: what went wrong, and what resolved it.
 
-Taken from the saved Cursor chats on this computer, 2026-06-29 through 2026-11-03 (99 chats). An entry marked **historical** describes a setup that was later removed. Leave it removed unless Riley asks for it again. Standing rules from these entries live in `nix-agent.md`.
+Taken from the saved Cursor chats on this computer, 2026-06-29 through 2026-11-03 (99 chats). An entry marked **historical** describes a setup that was later removed. Leave it removed unless Riley asks for it again. Standing rules from these entries live in `nix-agent.md`, next to this file in `docs/agents/`.
 
 ## Changing the system
 

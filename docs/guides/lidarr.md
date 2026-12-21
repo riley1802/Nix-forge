@@ -16,7 +16,7 @@ Lidarr runs the music library: add an artist, and it finds albums through Prowla
 
 ## How it's set up
 
-Source files: `modules/services/arr/lidarr.nix`, `modules/services/arr/lidarr-drive.nix`, `packages/lidarr.nix`, `modules/services/arr/media.nix`, `modules/network/pia.nix`, `README.md` ("Media stack", "lidarr-drive", "ntfy", "Backups"), `lessons.md`, `nix-agent.md`.
+Source files: `modules/services/arr/lidarr.nix`, `modules/services/arr/lidarr-drive.nix`, `packages/lidarr.nix`, `modules/services/arr/media.nix`, `modules/network/pia.nix`, `README.md` ("Media stack", "lidarr-drive", "ntfy"), `docs/agents/lessons.md`, `docs/agents/nix-agent.md`.
 
 **Lidarr**
 
@@ -33,8 +33,7 @@ Source files: `modules/services/arr/lidarr.nix`, `modules/services/arr/lidarr-dr
 - `lidarr-drive.service` runs as `rileyt`, group `media`, and does `rclone copy /vault/media/library/music gdrive:Lidarr` with `--ignore-existing` (files already on Drive are skipped, never re-uploaded), `--create-empty-src-dirs`, 4 transfers, stats every minute.
 - It is `copy`, not `sync`: files removed from the library stay on Drive. Nothing on Drive is ever deleted by this job.
 - Safety checks before it copies; any failure stops the run with a message: the rclone config file must exist, the source folder must exist and not be empty, and the source must really be on the `/vault/media` mount. If `/vault/media` is not mounted at all, the run is skipped, not failed.
-- It uses the rclone remote `gdrive` from Riley's own rclone config, which Home Manager does not manage (`nix-agent.md`).
-- The nightly restic backup leaves the music library out because this job already copies it.
+- It uses the rclone remote `gdrive` from Riley's own rclone config, which Home Manager does not manage (`docs/agents/nix-agent.md`).
 
 Menu names inside Lidarr come from the app, not from this repo.
 

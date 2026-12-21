@@ -24,9 +24,7 @@ Agents that work on this desktop as `rileyt` kept stopping at a password prompt 
 | `cassini-harrier.service`, `cassini-reranker.service` | knowledge embeddings and re-ranker |
 | `cassini-assetlinks.service` | the passkey assetlinks file |
 | `cassini-index-tablespace.service` | creates the search-index tablespace |
-| `cassini-mail-idle.service`, `cassini-mail-sync.service`, `cassini-mail-sync.timer` | mail sync (off until its secrets exist) |
 | `cassini-db-readonly.service`, `cassini-db-readonly.timer` | the read-only role's grants |
-| `av1-loop.service`, `av1-loop.timer` | the AV1 re-encode loop and its timer |
 
 **2. Read-only database checks** on the `jarvis` database: as `rileyt`, `psql -d jarvis` signs in with no password (peer auth) as a role named `rileyt` that can only `SELECT`.
 
@@ -38,7 +36,7 @@ Run `systemctl` directly, **without** `pkexec`, for the listed units:
 systemctl restart jarvis-hub.service
 ```
 ```sh
-systemctl stop av1-loop.timer av1-loop.service
+systemctl stop minicpm-ocr.service
 ```
 ```sh
 systemctl reset-failed minicpm-ocr-parse.service

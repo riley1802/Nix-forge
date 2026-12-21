@@ -15,7 +15,7 @@ This module mounts the desktop's three extra disks: the vault SSD at `/vault`, t
 | Secrets | none |
 
 ## How it's set up
-Source files: `modules/hardware/disks.nix`, `hosts/nixos/hardware-configuration.nix`, `modules/services/arr/media.nix`, `modules/core/users.nix`, `modules/infra/backup.nix`, `README.md`, `nix-agent.md`, `lessons.md`.
+Source files: `modules/hardware/disks.nix`, `hosts/nixos/hardware-configuration.nix`, `modules/services/arr/media.nix`, `modules/core/users.nix`, `README.md`, `docs/agents/nix-agent.md`, `docs/agents/lessons.md`.
 
 Every disk:
 
@@ -35,12 +35,11 @@ Details:
 - **Retry:** if the game drive shows up late, `media-stack-boot.timer` (from 30 s after boot, every 30 s, at most 6 tries) mounts it and starts the view and the media apps.
 - `systemd-tmpfiles` waits for `vault.mount`. `/vault` itself must stay owned by `root:root`, or tmpfiles refuses to make folders there ("unsafe path transition").
 - The unit name for `/mnt/game-drive` escapes the hyphen: `mnt-game\x2ddrive.mount`. In a shell, wrap it in single quotes.
-- The backup only starts once `/vault` is mounted ([Backup](backup.md)).
 
 ## Hook it up
-- **A program that needs a disk:** order its unit after the mount (e.g. `after = [ "vault.mount" ]`) or use `RequiresMountsFor = [ "/vault" ]`, as the backup does. For the game drive use the escaped name.
-- **Steam:** keep games on `/games/steam-library` (root disk). Do not put the Steam library on the NTFS game drive (README).
-- **[Immich](immich.md):** stays on `/vault/immich` (ext4). Files copied onto NTFS do not show up in Immich (`lessons.md`).
+- **A program that needs a disk:** order its unit after the mount (e.g. `after = [ "vault.mount" ]`) or use `RequiresMountsFor = [ "/vault" ]`. For the game drive use the escaped name.
+- **Steam** is no longer installed here (removed Dec 21, 2026). Its games are still in `/games/steam-library` until you delete them.
+- **[Immich](immich.md):** stays on `/vault/immich` (ext4). Files copied onto NTFS do not show up in Immich (`docs/agents/lessons.md`).
 
 ## Use it
 1. **See every disk and how full it is.**
@@ -121,11 +120,11 @@ In `modules/hardware/disks.nix`, commit, push `staging` ([GitOps and deploys](gi
 | Symptom | Cause | Check | Fix |
 |---|---|---|---|
 | Media apps all down after boot | Game drive came up late or cable out | `findmnt /mnt/game-drive` | Plug in, then `sudo systemctl start 'mnt-game\x2ddrive.mount'` and `sudo systemctl start media-stack-boot.service` |
-| `/vault` shows 0 B free | ext4 full, last blocks are root's reserve (`lessons.md`) | `df -h /vault` | Free space; it is not an unmounted disk |
+| `/vault` shows 0 B free | ext4 full, last blocks are root's reserve (`docs/agents/lessons.md`) | `df -h /vault` | Free space; it is not an unmounted disk |
 | Downloads + library look twice as big | Sonarr/Radarr hardlink: two paths, one file | none | Not a problem |
 | `/vault/media` empty | bindfs view down | `systemctl is-active vault-media.service` | `sudo systemctl restart vault-media.service` |
 | "unsafe path transition" in the journal | `/vault` owned by someone other than root | `stat -c '%U:%G' /vault` | `sudo chown root:root /vault` (leave `home-backup` alone) |
-| A deploy reports an error reloading the game drive | ntfs-3g can't remount a live volume; the generation is fine (`lessons.md`) | `findmnt /mnt/game-drive` | Nothing to fix |
+| A deploy reports an error reloading the game drive | ntfs-3g can't remount a live volume; the generation is fine (`docs/agents/lessons.md`) | `findmnt /mnt/game-drive` | Nothing to fix |
 | A unit ordered on `mnt-game-drive.mount` never starts | Unescaped name | none | Use `mnt-game\x2ddrive.mount` |
 | Shutdown hangs on the USB disk | Enclosure autosuspended | `cat /sys/bus/usb/devices/*/power/control` | The udev rule should set `on`; check the USB id still matches `0bc2:ab08` |
 

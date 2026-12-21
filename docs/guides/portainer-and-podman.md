@@ -2,7 +2,7 @@
 
 **Device:** NixOS desktop (`nixos`) · **Modules:** `modules/services/podman.nix`, `modules/infra/portainer.nix` · **Last checked:** 2026-12-06
 
-Podman is the container engine on the desktop (Riley's call, Dec 2: "Podman only", no Docker). Portainer CE is a web dashboard to see and manage those containers. Today three things run in Podman: Portainer itself, the [Nod](nod.md) stack, and [Crawl4AI](crawl4ai.md) (since Dec 8, 2026).
+Podman is the container engine on the desktop (Riley's call, Dec 2: "Podman only", no Docker). Portainer CE is a web dashboard to see and manage those containers. Today two things run in Podman: Portainer itself and [Crawl4AI](crawl4ai.md) (since Dec 8, 2026).
 
 ## At a glance
 | | |
@@ -18,7 +18,7 @@ Podman is the container engine on the desktop (Riley's call, Dec 2: "Podman only
 Sources: `modules/services/podman.nix`, `modules/infra/portainer.nix`, `modules/network/tailscale.nix`, `modules/core/users.nix`, `README.md` (System configuration).
 
 **Podman**
-- `virtualisation.podman.enable` with `dockerSocket.enable`: Podman serves a Docker-compatible API on `/run/docker.sock`, so tools that expect Docker (Nod's compose stack, OpenHands' sandbox) work. Only members of the `podman` group can use it. `rileyt` is in that group (`modules/core/users.nix`). That group is effectively root on this PC.
+- `virtualisation.podman.enable` with `dockerSocket.enable`: Podman serves a Docker-compatible API on `/run/docker.sock`, so tools that expect Docker work. Only members of the `podman` group can use it. `rileyt` is in that group (`modules/core/users.nix`). That group is effectively root on this PC.
 - `virtualisation.oci-containers.backend = "podman"`: containers declared in Nix run as systemd units named `podman-<name>.service`.
 - Safety rule: Podman's port rules skip the NixOS firewall, so a container port with no address would be open on the home network. The module refuses to build if any declared container publishes a port that doesn't start with `127.0.0.1:`. Tailscale Serve publishes what the tailnet needs.
 
@@ -48,7 +48,7 @@ Sources: `modules/services/podman.nix`, `modules/infra/portainer.nix`, `modules/
 4. **Point other tools at Podman.** Anything that speaks the Docker API uses `DOCKER_HOST=unix:///run/docker.sock`.
 
 ## Use it
-**In Portainer** (menu names are Portainer's own): open the local environment, then Containers to see each container, its state, logs (the Logs button), and a console. Images and Volumes list what Podman stores. Don't remove `nod_*` volumes unless you mean to wipe Nod.
+**In Portainer** (menu names are Portainer's own): open the local environment, then Containers to see each container, its state, logs (the Logs button), and a console. Images and Volumes list what Podman stores. Volumes and images named `nod*` and `openhands-*` are leftovers: Nod and OpenHands were removed on Dec 21, 2026, and removing a service never deletes its data.
 
 **In a terminal** (as yourself, through the root Podman socket):
 ```sh
@@ -81,7 +81,7 @@ sudo systemctl start podman-portainer.service
 ```sh
 sudo systemctl restart podman.socket
 ```
-Restarting `podman.socket` cuts Nod and Portainer off from the engine for a moment; restart `nod-server.service` and `podman-portainer.service` after it if they misbehave. Check:
+Restarting `podman.socket` cuts Portainer off from the engine for a moment; restart `podman-portainer.service` after it if it misbehaves. Check:
 ```sh
 systemctl is-active podman.socket podman-portainer.service
 ```
@@ -134,11 +134,11 @@ Lines in `hosts/nixos/default.nix`:
 my.infra.portainer.enable = true; # Portainer: container dashboard, HTTPS on :9443 through Tailscale Serve
 my.services.podman.enable = true; # Podman: container engine, with a Docker-compatible socket
 ```
-Portainer and Nod both require Podman: turn them off before Podman, or the build fails.
+Portainer and Crawl4AI both require Podman: turn them off before Podman, or the build fails.
 1. ```sh
    cd /etc/nixos && git switch staging && git pull
    ```
-2. Set the line(s) to `false`, or `nixctl disable infra/portainer` (and `nixctl disable services/podman` after Nod and Portainer are off).
+2. Set the line(s) to `false`, or `nixctl disable infra/portainer` (and `nixctl disable services/podman` after Portainer and Crawl4AI are off).
 3. ```sh
    git commit -am "portainer: turn off" && git push
    ```
@@ -169,7 +169,7 @@ my.infra.portainer.ntfyTopic = "deploy"; # where the setup code goes
 
 ## Remove it
 1. Portainer: set `my.infra.portainer.enable = false` and deploy. The container, its helper units and the Tailscale route go. What stays: `/var/lib/portainer` (Portainer's settings and admin user) and the image in Podman. Set it back to `true` to get the same admin back.
-2. Podman: only after Nod and Portainer are off. Set `my.services.podman.enable = false` and deploy. What stays: Podman's stored images and volumes (including Nod's `nod_*` data). Turning it back on finds them again.
+2. Podman: only after Portainer and Crawl4AI are off. Set `my.services.podman.enable = false` and deploy. What stays: Podman's stored images and volumes. Turning it back on finds them again.
 3. To wipe for good (root, cannot be undone): delete `/var/lib/portainer`; remove Podman volumes and images with `sudo podman volume rm NAME` and `sudo podman image rm NAME`.
 
 ## Tested

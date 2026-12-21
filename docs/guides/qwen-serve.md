@@ -35,7 +35,7 @@ flowchart LR
 - **Token:** on any address other than loopback, qwen serve requires the token on every API call. The page's static files load without it; the page then reads the token from the `#token=` part of the link, removes it from the address bar, and keeps it in that tab. The `#…` part never leaves the phone in a request.
 - **`--allow-origin https://rileys-minty.taile9f484.ts.net:4170`:** the page's terminal and voice parts use WebSockets, which have their own origin check.
 - **Certificate:** `qwen-serve-cert.sh` runs `tailscale cert` as root once a day, copies the certificate (644) and key (640, your group) to `/var/lib/qwen-serve-cert/`, and restarts `qwen-serve` when the certificate changed. Tailscale caches the certificate and renews it before it runs out (Let's Encrypt certificates last 90 days). A renewal restart drops the open connection; reload the page and open the chat again.
-- **Start order:** `qwen-serve.sh` loads nvm's default Node (where Qwen Code lives), reads the token and PolyStrata key, waits up to 2 minutes for a Tailscale address, then starts `qwen serve`. Lingering (already on for the overnight agent) keeps it running without a login.
+- **Start order:** `qwen-serve.sh` loads nvm's default Node (where Qwen Code lives), reads the token and PolyStrata key, waits up to 2 minutes for a Tailscale address, then starts `qwen serve`. Lingering (already on, set up with the overnight agent) keeps it running without a login.
 
 Command it runs (from `qwen-serve.sh`):
 ```sh
@@ -124,8 +124,8 @@ rm ~/.config/qwen-serve/token && bash ~/Nix-forge/minty/qwen-serve/install.sh
 Check: new QR codes print. The Fold's saved token and any bookmark now get `401`, so scan the new codes and save the new token.
 
 ## Things to know
-- **Minty asleep = page down.** Nothing here keeps Minty awake (your pick, Dec 8: leave sleep alone), and the Fold can't wake it. The overnight agent's 2 AM timer can wake it, and puts it back to sleep afterwards if it woke it.
-- **One model at a time.** PolyStrata loads one model at once. If you chat from the phone while the overnight agent runs (2 to 8 AM), requests take turns and may swap models (about 7 to 14 s a swap), and the overnight agent uses Qwen4 256K.
+- **Minty asleep = page down.** Nothing here keeps Minty awake (your pick, Dec 8: leave sleep alone), and the Fold can't wake it.
+- **One model at a time.** PolyStrata loads one model at once. If something else uses another model while you chat from the phone, requests take turns and swap models (about 7 to 14 s a swap).
 - **Whole home folder.** Qwen Code can read and change anything under `/home/riley`, including keys and configs. It can't use pkexec without your password.
 - **Experimental.** `qwen serve` is marked "Stage 1 experimental" in Qwen Code 0.29.6's help.
 
@@ -136,7 +136,7 @@ Check: new QR codes print. The Fold's saved token and any bookmark now get `401`
 | Page asks for the token, or `401` errors | The tab was closed, or opened without the `#token=` part | the address you opened | Open your bookmark; if that asks too, scan code 1 again (`bash minty/qwen-serve/phone-qr.sh` on Minty) and bookmark again |
 | Service keeps restarting | No certificate, no Tailscale address, or `qwen` not found | `journalctl --user -u qwen-serve -n 50` | `pkexec systemctl start qwen-serve-cert.service`; `tailscale ip -4`; `nvm alias default` |
 | Certificate expired in the browser | Renewal failed | `journalctl -u qwen-serve-cert -n 20` | `pkexec systemctl start qwen-serve-cert.service` |
-| Answers very slow | Model loading or swapping, or the overnight agent is using PolyStrata | `curl -s http://127.0.0.1:8090/status` | Wait |
+| Answers very slow | Model loading or swapping | `curl -s http://127.0.0.1:8090/status` | Wait |
 | `403` on the page's terminal or voice | Address in the browser differs from `--allow-origin` | the address bar | Use exactly https://rileys-minty.taile9f484.ts.net:4170 |
 
 ## Remove it

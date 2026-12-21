@@ -12,8 +12,8 @@ A full Android testing kit on the desktop: one Android SDK, a test emulator (`ca
 | Unit | none (commands you run: `android-emu`, `android-agents-setup`) |
 | Config | `modules/dev/android-testing.nix`, `modules/dev/android-testing-guide.md`, `/etc/android-testing/mcp-servers.json` |
 | Data | `~/.android/avd/cassini-test.avd` (the emulator), `~/.local/state/android-emu.log` |
-| Secrets | none (the overnight agent's phone-tools key is a public key in `hosts/nixos/default.nix`; its private half stays on Minty) |
-| From Minty | daytime agents there reach these tools with the phone-tools key; see [Night tests from Minty](#night-tests-from-minty). The overnight agent runs on the desktop and has its own key |
+| Secrets | none (Minty's phone-tools key is a public key in `hosts/nixos/default.nix`; its private half stays on Minty) |
+| From Minty | daytime agents there reach these tools with the phone-tools key; see [Phone tests from Minty](#phone-tests-from-minty) |
 
 ## How it's set up
 
@@ -99,15 +99,13 @@ Sources: `modules/dev/android-testing.nix`, `modules/dev/android-testing-guide.m
 
 Rules for the agents on the real Fold (never uninstall, clear data, send, pay or change settings without your yes) are in `/etc/android-testing/GUIDE.md`.
 
-## Night tests from Minty
+## Phone tests from Minty
 
-**Dec 13, 2026:** the night's work moved to OpenHands on this desktop. Its container reaches these tools through the same gate with its own key, made by `openhands-phone-key.service`, where only a fixed list of mobile-mcp tools gets through (no uninstall, no wipe) and Maestro is refused: see [Screen tests](overnight-agent.md#screen-tests). What follows still works for daytime sessions on Minty; the Qwen Code night settings in it are no longer used.
-
-The [overnight agent](overnight-agent.md) on Minty tested Android apps on this desktop's emulator, and on the Fold only when it happens to be plugged in. Your picks, Dec 8 2026: the emulator runs on the desktop; the Fold too, but only when it's connected (the agent never asks you to plug it in); the agent signs in with its own phone-tools key, not Minty's full login.
+Agents on Minty can test Android apps on this desktop's emulator, and on the Fold only when it happens to be plugged in. Your picks, Dec 8 2026: the emulator runs on the desktop; the Fold too, but only when it's connected (the agent never asks you to plug it in); the agent signs in with its own phone-tools key, not Minty's full login. This was first built for the [overnight agent](overnight-agent.md), which is off; the names still say so.
 
 How it fits together:
 ```
-Minty (overnight agent, Qwen Code)
+Minty (a daytime agent, e.g. Qwen Code)
   phone-tools … / the mobile and maestro MCP servers
     → ssh -i ~/.ssh/overnight-phone rileyt@nixos.taile9f484.ts.net <request>
       → desktop sshd sees the phone-tools key → runs android-remote-gate
@@ -125,12 +123,10 @@ What the gate allows (anything else gets a usage message and exit code 2):
 | `put-apk NAME.apk` | saves the APK sent on stdin to `~/.local/share/android-remote/inbox/NAME.apk` and prints that path. 500 MB at most; files older than 3 days are removed |
 | `logcat SERIAL` / `logcat SERIAL crash` | the device's last 3,000 log lines, or its crash log |
 
-On Minty (all in `minty/overnight-agent/`, put in place by its `install.sh`):
+On Minty (the script is `minty/overnight-agent/phone-tools.sh`):
 - `~/.ssh/overnight-phone`: the phone-tools key. You made it on Dec 8 2026.
 - `~/.local/bin/phone-tools`: the agent's command for the gate (`phone-tools devices`, `phone-tools emu start`, `phone-tools put-apk app/build/outputs/apk/debug/app-debug.apk`, …). It offers only that key (`IdentitiesOnly=yes`), so it can never fall back to Minty's full login.
-- `~/.config/overnight-agent/qwen-home/settings.json`: the `mobile` and `maestro` MCP servers, each an `ssh` to the gate. Allowed without the night-time check: every `mobile` and `maestro` tool and `Bash(phone-tools *)`. Always refused: `mobile_uninstall_app`, `mobile_clear_app_data` and mobile-mcp's four cloud-device tools.
-- The agent's rules are the `android-tooling` skill (`agent-skills/skills/android-tooling/SKILL.md`, linked into `~/.qwen/skills` by `minty/agent-skills/link-skills.sh`): emulator first, the Fold only if it is listed, never ask you to plug it in, nothing on the Fold beyond installing a newer build of the app under test. The overnight agent's own skill tells it to stop the emulator when done.
-- The night script stops the emulator after the last task, in case a task left it running.
+- The agent's rules are the `android-tooling` skill (`agent-skills/skills/android-tooling/SKILL.md`, linked into `~/.qwen/skills` by `minty/agent-skills/link-skills.sh`): emulator first, the Fold only if it is listed, never ask you to plug it in, nothing on the Fold beyond installing a newer build of the app under test.
 
 ### Set it up (once, after the merge)
 
@@ -138,12 +134,12 @@ On Minty (all in `minty/overnight-agent/`, put in place by its `install.sh`):
    Why: the desktop has to know the phone-tools key before Minty can use it.
    Check: GitHub shows `deploy/desktop` green on the merge commit.
 
-2. On Minty, update Nix-forge and run the overnight agent's installer again.
-   Why: puts `phone-tools` and the new settings in place. It asks for your password once (pkexec), for the system timer, the same as before.
+2. On Minty, update Nix-forge and copy the command in place.
+   Why: `phone-tools` is how agents on Minty reach the gate. (`minty/overnight-agent/install.sh` used to do this; it stops early now, because the desktop's night half is gone.)
    ```sh
-   cd ~/Nix-forge && git pull && bash minty/overnight-agent/install.sh
+   cd ~/Nix-forge && git pull && install -m 0755 minty/overnight-agent/phone-tools.sh ~/.local/bin/phone-tools
    ```
-   Check: near the end it prints `OK   phone-tools key ~/.ssh/overnight-phone` and `OK   phone-tools reaches the desktop: N device(s)`.
+   Check: `phone-tools devices` prints a list, even an empty one.
 
 3. On Minty, try the key by hand.
    Why: proves the key works and gets nothing else.
@@ -160,7 +156,7 @@ On Minty (all in `minty/overnight-agent/`, put in place by its `install.sh`):
 
 - Another key: add its public line to `my.dev.android-testing.remoteAgentKeys` in `hosts/nixos/default.nix`.
 - Take the agent's access away: remove the line from that list (and delete `~/.ssh/overnight-phone*` on Minty).
-- What the agent may do: the gate is `android-remote-gate` in `modules/dev/android-testing.nix`; the allow and deny lists are in `minty/overnight-agent/qwen-home/settings.json`; the rules are in `agent-skills/skills/android-tooling/SKILL.md`.
+- What the agent may do: the gate is `android-remote-gate` in `modules/dev/android-testing.nix`; the rules are in `agent-skills/skills/android-tooling/SKILL.md`.
 
 ### When it goes wrong
 
@@ -172,10 +168,10 @@ On Minty (all in `minty/overnight-agent/`, put in place by its `install.sh`):
 - Cause: the desktop is off, asleep or off the tailnet.
 - Check: `tailscale ping nixos` on Minty.
 
-**`emu start` fails at night but works by hand**
+**`emu start` fails from Minty but works on the desktop**
 - Check: on the desktop `tail -n 40 ~/.local/state/android-emu.log`.
 
-**The emulator is still running in the morning**
+**The emulator is still running after an agent finished**
 - Fix: `android-emu stop` on the desktop, or `phone-tools emu stop` on Minty.
 
 ## Start, stop, restart

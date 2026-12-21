@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# phone-tools: the overnight agent's way to the Android test tools on the
+# phone-tools: the way for agents on Minty to the Android test tools on the
 # NixOS desktop. It signs in with the phone-tools key (~/.ssh/overnight-phone),
 # which the desktop only lets run android-remote-gate, so these are the only
 # things it can do there:
@@ -9,9 +9,7 @@
 #   phone-tools put-apk PATH/TO/app.apk  copy an APK over; prints its path on the desktop
 #   phone-tools logcat SERIAL [crash]    recent log lines, or the crash log
 # The mobile and maestro MCP servers go the same way (qwen-home/settings.json).
-# Installed to ~/.local/bin/phone-tools by install.sh.
-# The night copy of OpenHands has it in its image as well
-# (modules/services/openhands/image).
+# Installed to ~/.local/bin/phone-tools (docs/guides/android-testing.md).
 set -euo pipefail
 
 : "${PHONE_HOST:=rileyt@nixos.taile9f484.ts.net}"

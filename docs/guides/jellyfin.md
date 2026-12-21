@@ -16,7 +16,7 @@ Jellyfin is the home media server: it plays the TV shows, movies and music that 
 
 ## How it's set up
 
-Source files: `modules/services/arr/jellyfin.nix`, `modules/services/arr/media.nix`, `hosts/nixos/default.nix`, `README.md` ("System configuration" and "Media stack"), `modules/infra/backup.nix`.
+Source files: `modules/services/arr/jellyfin.nix`, `modules/services/arr/media.nix`, `hosts/nixos/default.nix`, `README.md` ("System configuration" and "Media stack").
 
 - The stock NixOS `services.jellyfin` module runs it, as user `jellyfin` in group `media`, so it can read the library on the game drive. The user is also in the `render` and `video` groups so it can use the graphics chip.
 - Firewall: TCP 8096 is open on `tailscale0` (the tailnet) and on `enp132s0` (the home network) on purpose, so phones and TVs on the home Wi-Fi can play. It is not open on the VPN interface. There is no Tailscale Serve (HTTPS) route for Jellyfin.
@@ -24,7 +24,6 @@ Source files: `modules/services/arr/jellyfin.nix`, `modules/services/arr/media.n
 - `UMask=0002` so files Jellyfin writes stay writable for the `media` group.
 - `TimeoutStopSec=2min`: Jellyfin gets two minutes to shut down. The library database is on the USB drive, and killing it early left a broken library before.
 - It starts only after the media folders exist (`media-directories.service`, see [Media layout](media-layout.md)) and stops if the game drive goes away. `media-stack-boot.timer` starts it later if the drive was slow to show up at boot.
-- The nightly backup (`modules/infra/backup.nix`, currently off) lists `/var/lib/jellyfin`.
 
 Menu names inside Jellyfin's own pages (Dashboard, Libraries and so on) come from the app, not from this repo.
 
@@ -35,7 +34,7 @@ Menu names inside Jellyfin's own pages (Dashboard, Libraries and so on) come fro
   - On the tailnet: `http://nixos.taile9f484.ts.net:8096`.
   - On the home Wi-Fi without Tailscale: `http://192.168.50.101:8096`.
   - Check: the app shows the login screen for this server.
-- **Seerr** talks to Jellyfin to know what is already in the library. Its Jellyfin setting must have an empty URL base (`lessons.md`, Oct 28). See [Seerr](seerr.md).
+- **Seerr** talks to Jellyfin to know what is already in the library. Its Jellyfin setting must have an empty URL base (`docs/agents/lessons.md`, Oct 28). See [Seerr](seerr.md).
 - **Uptime Kuma** checks Jellyfin every 60 seconds (`README.md`, "Media stack").
 
 ## Use it
@@ -104,7 +103,7 @@ systemctl show -p ExecStart jellyfin.service --no-pager
 
 ## Turn it on or off for good
 
-The on/off line is `my.services.arr.jellyfin.enable = true;` in `hosts/nixos/default.nix`. The AV1 trial needs Jellyfin; turn `services/arr/av1-trial` off first if you turn Jellyfin off.
+The on/off line is `my.services.arr.jellyfin.enable = true;` in `hosts/nixos/default.nix`.
 
 1. Go to the repo on the staging branch. Why: changes deploy from `staging` through GitHub. Check: `git status` says `On branch staging`.
 
@@ -155,15 +154,15 @@ After it is green and a minute has passed, `systemctl is-active jellyfin.service
 | Symptom | Cause | Check | Fix |
 |---|---|---|---|
 | Page does not load anywhere | Service down, often because the game drive is not mounted | `systemctl is-active jellyfin.service` and `findmnt /vault/media` | Plug in or wake the drive; see [Media layout](media-layout.md). Then `sudo systemctl start jellyfin.service` |
-| Loads on the desktop, not in Chrome at `http://nixos.taile9f484.ts.net:8096` | Chrome upgrades every `http://*.ts.net` address to HTTPS (`lessons.md`), and port 8096 has no certificate | open `http://127.0.0.1:8096` on the desktop | In Chrome use the desktop's tailnet IP instead (`tailscale ip -4` shows it), or use the Jellyfin app |
+| Loads on the desktop, not in Chrome at `http://nixos.taile9f484.ts.net:8096` | Chrome upgrades every `http://*.ts.net` address to HTTPS (`docs/agents/lessons.md`), and port 8096 has no certificate | open `http://127.0.0.1:8096` on the desktop | In Chrome use the desktop's tailnet IP instead (`tailscale ip -4` shows it), or use the Jellyfin app |
 | Not reachable on the home Wi-Fi | Wrong address or the device is not on the home network | `ss -ltn 'sport = :8096'` shows it listening | Use `http://192.168.50.101:8096` |
-| Playback stutters while transcoding | iGPU not used, or the USB drive is saturated | `journalctl -u jellyfin.service -b --no-pager \| grep 'jellyfin encoding'` and the render node check above | If the line is missing, restart Jellyfin. Disk stalls under transcode are a known issue (`nix-agent.md`); prefer direct play |
+| Playback stutters while transcoding | iGPU not used, or the USB drive is saturated | `journalctl -u jellyfin.service -b --no-pager \| grep 'jellyfin encoding'` and the render node check above | If the line is missing, restart Jellyfin. Disk stalls under transcode are a known issue (`docs/agents/nix-agent.md`); prefer direct play |
 | Dashboard hardware setting "won't stick" | The start script rewrites it | the `jellyfin encoding` log line | Change it in `jellyfin.nix` instead |
-| Library broken after a hard power-off | Database half written | `nixctl logs jellyfin` | Restore `/var/lib/jellyfin` from a backup if the backup is on; otherwise rescan |
+| Library broken after a hard power-off | Database half written | `nixctl logs jellyfin` | Rescan the library |
 
 ## Remove it
 
-1. Turn it off as in "Turn it on or off for good" (and the AV1 trial first).
+1. Turn it off as in "Turn it on or off for good".
 2. To delete the code too, remove `modules/services/arr/jellyfin.nix`, its line in `hosts/nixos/default.nix`, and the `jellyfin` name in the list near the end of `modules/services/arr/media.nix` and in the start loop of `media-stack-boot`. Run `nixctl check` (it builds nothing and reports config errors), then commit and push on `staging`.
 3. What stays: `/var/lib/jellyfin` (watch history, users, settings) and every media file in `/vault/media/library`. Nothing in the library is deleted.
 4. To get it back: turn the module on again. It reuses `/var/lib/jellyfin` as it was.

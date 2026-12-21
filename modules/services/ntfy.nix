@@ -26,8 +26,8 @@ in
     #   music   Lidarr, after a release is imported
     #   uptime  Uptime Kuma, when a monitor changes state
     #   deploy  the desktop's deploy report, only when a deploy fails
-    #   backup  the nightly backup, only when a run fails
-    #   overnight  the overnight agent on Minty, only when a task fails
+    #   backup  the nightly n8n workflow export, only when a run fails
+    #   overnight  the overnight agent (off; its desktop half was removed)
     #
     # Messages stay cached for 24 hours, so a phone that was offline overnight
     # still receives them. iOS cannot keep its own background connection, so

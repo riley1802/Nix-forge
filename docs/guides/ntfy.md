@@ -2,7 +2,7 @@
 
 **Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/ntfy.nix` · **Last checked:** 2026-12-06
 
-ntfy is the push-notification server for the phone. Radarr, Sonarr, Lidarr, Uptime Kuma, the deploy report, the backup and Portainer's setup step post short messages to topics here, and the ntfy app on the phone shows them.
+ntfy is the push-notification server for the phone. Radarr, Sonarr, Lidarr, Uptime Kuma, the deploy report, the n8n export and Portainer's setup step post short messages to topics here, and the ntfy app on the phone shows them.
 
 ## At a glance
 | | |
@@ -15,7 +15,7 @@ ntfy is the push-notification server for the phone. Radarr, Sonarr, Lidarr, Upti
 | Secrets | `secrets/ntfy-auth.age` → `/run/agenix/ntfy-auth` (users, tokens, topic access); `secrets/ntfy-passwords.age` → `/run/agenix/ntfy-passwords` (the phone password and the `apps_token`). Both root only |
 
 ## How it's set up
-Sources: `modules/services/ntfy.nix`, `modules/network/tailscale.nix`, `README.md` (ntfy section), `modules/core/deploy-report.nix`, `modules/infra/portainer.nix`, `modules/infra/backup.nix`.
+Sources: `modules/services/ntfy.nix`, `modules/network/tailscale.nix`, `README.md` (ntfy section), `modules/core/deploy-report.nix`, `modules/infra/portainer.nix`, `modules/services/n8n-export.nix`.
 
 - ntfy 2.26.0 from nixos-26.05. Listens on `127.0.0.1:2586`; Tailscale Serve gives HTTPS on 2586 of the tailnet name (Chrome and the iOS app need HTTPS). `base-url` is `https://nixos.taile9f484.ts.net:2586`, `behind-proxy` is on. The firewall accepts 2586 on `tailscale0` only.
 - Access: anonymous users are denied (`auth-default-access = deny-all`), login is on, sign-up is off.
@@ -35,8 +35,8 @@ Sources: `modules/services/ntfy.nix`, `modules/network/tailscale.nix`, `README.m
 | `music` | Lidarr | a release is imported |
 | `uptime` | Uptime Kuma | a monitor changes state |
 | `deploy` | the deploy report (`modules/core/deploy-report.nix`), and [Portainer](portainer-and-podman.md)'s first-admin setup code | only when a deploy fails; the Portainer code only while no admin exists |
-| `backup` | the nightly backup and the nightly n8n workflow export | only when a run fails (the backup is off today; the n8n export is on) |
-| `overnight` | the [overnight agent](overnight-agent.md) (desktop and Minty) | only when something in a night fails |
+| `backup` | the nightly n8n workflow export | only when a run fails |
+| `overnight` | the [overnight agent](overnight-agent.md), which is off | nothing posts here now |
 
 - Messages stay cached 24 hours (`cache-duration`), across a reboot, so a phone that was off overnight still gets them.
 - iOS: it cannot keep its own background connection, so each message also sends a wake-up through `ntfy.sh` (`upstream-base-url`). The wake-up says only "New message" plus the message id; the phone then fetches the real title and body from this PC over the tailnet. Android does not use the wake-up; it keeps its own connection, so the phone must be on the tailnet.
@@ -128,7 +128,7 @@ Portainer will not build with ntfy off (it sends its setup code through ntfy).
   ```sh
   cd /etc/nixos && AGENIX_RULES=secrets/secrets.nix agenix -e ntfy-auth.age
   ```
-  The exact format inside `ntfy-auth.age` is not readable from the repo; keep the existing lines' shape. If you change the `apps` token, change `apps_token` in `ntfy-passwords.age` too, or the deploy report, backup alerts and Portainer's setup step stop posting.
+  The exact format inside `ntfy-auth.age` is not readable from the repo; keep the existing lines' shape. If you change the `apps` token, change `apps_token` in `ntfy-passwords.age` too, or the deploy report, n8n export alerts and Portainer's setup step stop posting.
 - A new topic just needs a line in the access list in `ntfy-auth.age`. `tools/ntfy-add-topic.sh <new> [like]` does that for you: it gives the new topic the same access as `like` (default `deploy`) and re-encrypts the file, printing only the access entries. Run it on the desktop from the repo, then commit and push.
 - Flow: commit the changed file on `staging`, push, wait for the check and Comin (ntfy restarts by itself when `ntfy-auth.age` changes), then send the test message above.
 
@@ -146,7 +146,7 @@ Portainer will not build with ntfy off (it sends its setup code through ntfy).
 1. Turn off Portainer first (it requires ntfy), then set `my.services.ntfy.enable = false` and deploy. The server and its Tailscale route go.
 2. What stays: the two `.age` files in `secrets/`. The 24-hour message cache is not worth keeping.
 3. To get it back: set it to `true`. Same users and topics (they come from the secret).
-4. Apps that post (deploy report, backup, *arr, Uptime Kuma) just fail to notify while it is off.
+4. Apps that post (deploy report, n8n export, *arr, Uptime Kuma) just fail to notify while it is off.
 
 ## Tested
 Not test-run. Riley asked on Dec 6, 2026 to skip running each command, so the commands above come from the config and haven't been run on the desktop yet. The read-only ones (status, logs, health checks) are safe to try first.

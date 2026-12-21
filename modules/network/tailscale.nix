@@ -12,7 +12,8 @@ let
   # used to publish. tailscaled keeps it until `serve off`. `target` is the
   # local port when it differs from the tailnet port.
   # Retired serve ports: 19999 Netdata, 7575 homarr, 8081–8082 llama.cpp,
-  # 8084–8085 breeze-tts, 8087 kokoro, 8088 open-webui — modules removed.
+  # 8084–8085 breeze-tts, 8087 kokoro, 8088 open-webui, 8083 Spark, 4310 Nod,
+  # 8100–8101 OpenHands — modules removed.
   routes = [
     {
       port = 2283;
@@ -29,10 +30,6 @@ let
     {
       port = 3001;
       on = config.my.services.uptime-kuma.enable;
-    }
-    {
-      port = 8083;
-      on = config.my.services.spark.enable;
     }
     {
       port = 11011;
@@ -63,11 +60,6 @@ let
       port = 8443;
       target = 8093;
       on = config.my.services.jarvis-hub.enable;
-    }
-    # Nod: tailnet only, token sign-in (services/nod.nix).
-    {
-      port = 4310;
-      on = config.my.services.nod.enable;
     }
     # Homepage: tailnet only, no sign-in (services/homepage.nix).
     {
@@ -103,15 +95,6 @@ let
     {
       port = 11235;
       on = config.my.services.crawl4ai.enable;
-    }
-    # OpenHands, day and night: tailnet only, key sign-in (services/openhands).
-    {
-      port = config.my.services.openhands.day.port;
-      on = config.my.services.openhands.enable;
-    }
-    {
-      port = config.my.services.openhands.night.port;
-      on = config.my.services.openhands.enable;
     }
     # Desktop node exporter and journal gateway: tailnet only, no sign-in,
     # read-only (services/status-pages.nix); Homepage cards, like Minty's.
@@ -159,6 +142,10 @@ let
     8085
     8087
     8088
+    8083
+    4310
+    8100
+    8101
   ];
   retired =
     retiredPortsExplicit ++ map (route: route.port) (builtins.filter (route: !route.on) routes);

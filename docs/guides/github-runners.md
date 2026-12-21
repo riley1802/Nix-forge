@@ -15,7 +15,7 @@ Three self-hosted GitHub Actions runners live on the desktop. A runner is a back
 | Secrets | `/var/lib/github-runner-auth/token`, `/var/lib/github-runner-auth/cassini-token`, `/var/lib/github-runner-auth/ledger-rush-token` (root-only, made by hand, not in git) |
 
 ## How it's set up
-Source files: `modules/core/github-runner.nix`, `modules/services/cassini-release/cassini-release.nix`, `modules/services/ledger-rush-release/ledger-rush-release.nix`, `.github/workflows/*.yml`, `hosts/nixos/default.nix`, `README.md`, `lessons.md`.
+Source files: `modules/core/github-runner.nix`, `modules/services/cassini-release/cassini-release.nix`, `modules/services/ledger-rush-release/ledger-rush-release.nix`, `.github/workflows/*.yml`, `hosts/nixos/default.nix`, `README.md`, `docs/agents/lessons.md`.
 
 | | nix-forge | cassini | ledger-rush |
 |---|---|---|---|
@@ -31,7 +31,7 @@ Source files: `modules/core/github-runner.nix`, `modules/services/cassini-releas
 
 - All three use `replace = true`: when the token, name, label or URL changes, the runner registers again and replaces the old entry on GitHub instead of failing on it.
 - The token file is read only when a runner registers.
-- **nix-forge** reuses the desktop's `/nix/store`, so checks take minutes and use no GitHub Actions minutes. It can see the NVIDIA cards (`/dev/nvidia0`, `/dev/nvidia1`, `/dev/nvidiactl`, `/dev/nvidia-uvm`, `/dev/nvidia-uvm-tools`) for one-off model tests (Riley's OK, Dec 1). Workflows on it: `check.yml` (see [GitOps and deploys](gitops-and-deploys.md)), and the by-hand `tts-check.yml`, `router-report.yml`, `av1-trial-report.yml`. It cannot read the system journal (`lessons.md`).
+- **nix-forge** reuses the desktop's `/nix/store`, so checks take minutes and use no GitHub Actions minutes. It can see the NVIDIA cards (`/dev/nvidia0`, `/dev/nvidia1`, `/dev/nvidiactl`, `/dev/nvidia-uvm`, `/dev/nvidia-uvm-tools`) for one-off model tests (Riley's OK, Dec 1). Workflows on it: `check.yml` (see [GitOps and deploys](gitops-and-deploys.md)), and the by-hand `tts-check.yml`, `router-report.yml`. It cannot read the system journal (`docs/agents/lessons.md`).
 - **cassini / ledger-rush** (more in [Cassini release and signing](cassini-release-and-signing.md) and [Ledger Rush release and signing](ledger-rush-release-and-signing.md)): the app is built unsigned on GitHub's machines; this runner signs the APK with the key from `secrets/cassini-keystore*.age` or `secrets/ledger-rush-keystore*.age`, checks the certificate, and publishes the GitHub Release. The runner's group is the only non-root reader of the key, so jobs on it can read the key; it serves only its private repo.
 - Until its token file exists, the cassini or ledger-rush runner stays **off, not failed** (`ConditionPathExists`). A path unit watches for the file and starts the runner as soon as it appears.
 
@@ -118,7 +118,7 @@ nixctl logs github-runner-ledger-rush
 | cassini runner `inactive`, no error | Token file missing | `systemctl status github-runner-cassini.service --no-pager` | Add the token (Hook it up) |
 | Registration error in the journal | Token expired or lacks Administration permission | `journalctl -u github-runner-cassini.service -n 50 --no-pager` | Make a new token, overwrite the file, restart |
 | Runner Offline on GitHub but service active | Network or GitHub outage | `journalctl -u github-runner-nix-forge.service -n 50 --no-pager` | Restart the service |
-| A job can't see logs (`journalctl` empty inside a job) | The runner can't read the journal (`lessons.md`) | none | Have the service write a world-readable log file, as jarvis-voice does |
+| A job can't see logs (`journalctl` empty inside a job) | The runner can't read the journal (`docs/agents/lessons.md`) | none | Have the service write a world-readable log file, as jarvis-voice does |
 
 ## Remove it
 1. Turn off the release module(s) and push.

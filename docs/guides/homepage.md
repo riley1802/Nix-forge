@@ -46,7 +46,6 @@ Sources: `modules/services/homepage.nix`, `modules/network/tailscale.nix`, the "
 | Infra | Vaultwarden | https://nixos.taile9f484.ts.net:8222 | `127.0.0.1:8222/alive` |
 | Infra | FreshRSS | https://nixos.taile9f484.ts.net:8095 | `127.0.0.1:8095` |
 | Infra | n8n | https://nixos.taile9f484.ts.net:5678 | `127.0.0.1:5678/healthz` |
-| Infra | Nod | https://nixos.taile9f484.ts.net:4310 | `127.0.0.1:4310` |
 | Infra | Cassini hub | https://nixos.taile9f484.ts.net:8443 | `127.0.0.1:8093/v1/health` |
 | Infra | RustDesk | (no web page: 100.84.132.3, port 21118 in the RustDesk app) | none |
 | Infra | Rust server | (no web page: in Rust press F1, `client.connect 100.84.132.3:28015`) | none |
@@ -61,8 +60,6 @@ Sources: `modules/services/homepage.nix`, `modules/network/tailscale.nix`, the "
 | AI | Harrier embeddings | https://nixos.taile9f484.ts.net:8086 | `127.0.0.1:8086/health` |
 | AI | Qwen3 reranker | https://nixos.taile9f484.ts.net:8110 | `127.0.0.1:8110/health` |
 | AI | Crawl4AI (playground; token needed) | https://nixos.taile9f484.ts.net:11235/playground | `127.0.0.1:11235/health` |
-| AI | OpenHands (day agent; key needed) | https://nixos.taile9f484.ts.net:8100 | `127.0.0.1:8100/canvas/` |
-| AI | OpenHands Night (night agent; key needed) | https://nixos.taile9f484.ts.net:8101 | `127.0.0.1:8101/canvas/` |
 | AI | MiniCPM-OCR (document OCR for Cassini) | https://nixos.taile9f484.ts.net:8113 | `127.0.0.1:8113/health` |
 | GitHub | Nix-forge, Pull requests, Deploys | github.com links | none |
 | Devices | Minty, Raspberry Pi | (no link) | ping 100.117.150.108, 100.96.188.54 |
@@ -76,6 +73,8 @@ Added Dec 8, 2026: SearXNG and Crawl4AI (the local research tools you picked for
 Added Dec 17, 2026: Harrier embeddings and Qwen3 reranker ([cassini-knowledge](cassini-knowledge.md)).
 
 Added Dec 17, 2026: MiniCPM-OCR (document OCR for Cassini). The card lives in `modules/services/homepage.nix` inside `lib.optionals config.my.services.minicpm-ocr.enable` and only appears after you turn the service on.
+
+Removed Dec 21, 2026, with the services: Nod, OpenHands, OpenHands Night.
 
 Added Dec 7, 2026 (your picks): qBittorrent; Prometheus and Loki; desktop metrics and journal. Prometheus, Loki, the node exporter and the journal gateway went on Tailscale Serve for this, with no sign-in, like Minty's.
 
@@ -108,7 +107,7 @@ Everything is in `modules/services/homepage.nix`; a deploy rewrites the page.
 - **Add a service:** copy a `card` block in the right group. `href` is the address you open (Serve HTTPS address, or `http://` plus the tailnet IP for plain HTTP pages, because Chrome forces HTTPS on `*.ts.net`). `siteMonitor` is the address the dot checks (loopback for desktop services).
 - **Add a widget:** only widgets from https://gethomepage.dev/widgets/. If it needs a key, add a line to `homepage-keys` and the file it writes, and use `{{HOMEPAGE_VAR_NAME}}` in the module.
 - **Bring qBittorrent back:** add a card in Media with the `qbittorrent` widget (https://gethomepage.dev/widgets/services/qbittorrent/); it needs its WebUI username and password in the keys file.
-- **Rule:** every service on any device that is on Tailscale goes on this page, in the same change that adds or moves it (`nix-agent.md`, Homepage rule).
+- **Rule:** every service on any device that is on Tailscale goes on this page, in the same change that adds or moves it (`docs/agents/nix-agent.md`, Homepage rule).
 
 ## Start, stop, restart
 Each asks for your password.

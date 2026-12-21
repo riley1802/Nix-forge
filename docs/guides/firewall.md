@@ -53,9 +53,8 @@ Ports open right now (from the modules that are on in `hosts/nixos/default.nix`)
 
 Notes:
 - Ports 8112 (MiniCPM-OCR recognition) and 8113 (parse API) are in `services/minicpm-ocr` and `network/tailscale.nix` but stay off while `my.services.minicpm-ocr.enable` is false. When it is on, both open on `tailscale0` only.
-- Port 8083 (Spark) opens on `tailscale0` only while `my.services.spark.enable` is true. It is off now.
 - The torrent port is not fixed. `pia.nix` asks PIA for a forwarded port and adds a rule to the `nixos-fw` chain with the comment `pia-port-forward-tcp` / `pia-port-forward-udp`, on interface `pia` only.
-- Vaultwarden (8222), FreshRSS (8095), Portainer (9443), the Cassini hub (8443), Nod (4310), SearXNG (8888) and Crawl4AI (11235) add no firewall line in their modules. They are reached through Tailscale Serve (see [Tailscale](tailscale.md)).
+- Vaultwarden (8222), FreshRSS (8095), Portainer (9443), the Cassini hub (8443), SearXNG (8888) and Crawl4AI (11235) add no firewall line in their modules. They are reached through Tailscale Serve (see [Tailscale](tailscale.md)).
 
 ## Hook it up
 

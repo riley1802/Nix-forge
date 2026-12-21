@@ -15,7 +15,6 @@ in
   "pia-credentials.age".publicKeys = recipients;
   "ntfy-auth.age".publicKeys = recipients;
   "ntfy-passwords.age".publicKeys = recipients;
-  "llama-api-key.age".publicKeys = recipients;
   # The Cassini hub's own PolyStrata key (modules/services/jarvis-hub), Dec 15 2026.
   "cassini-hub-polystrata.age".publicKeys = recipients;
   # FreshRSS API password for Cassini Cards (modules/services/jarvis-hub). Riley creates it.
@@ -32,15 +31,4 @@ in
   "github-deploy-status.age".publicKeys = recipients;
   # Grafana secret key (signs stored data source secrets). Riley creates it.
   "grafana-secret-key.age".publicKeys = recipients;
-  # Backup (modules/infra/backup.nix). The restic repository password, made
-  # by the command in the README; losing it loses the backup.
-  "restic-password.age".publicKeys = recipients;
-  # The Drive sign-in for the backup (rclone remote "gdrive"), made by drive-signin.
-  "rclone-drive.age".publicKeys = recipients;
-  # Cassini mail sync (modules/services/cassini-mail.nix). Riley creates these.
-  # The files hold account names and passwords. Never commit them in the clear.
-  "cassini-mail-mbsyncrc.age".publicKeys = recipients;
-  "cassini-mail-imapnotify.age".publicKeys = recipients;
-  # oama's config.yaml for the Outlook sign-in (the Microsoft app's client id).
-  "cassini-mail-oama.age".publicKeys = recipients;
 }

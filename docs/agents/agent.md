@@ -1,6 +1,6 @@
 # Agent
 
-Pi loads `AGENTS.md`. Cursor uses `AGENTS.md` and `nix-agent.md`. Hermes was removed.
+Cursor uses `AGENTS.md` (in the repo root) and `nix-agent.md` (in this folder, `docs/agents/`, like every file named below without a path).
 
 For changes to this NixOS computer, follow `nix-agent.md`.
 
@@ -12,4 +12,4 @@ If a task needs root, use `pkexec`. Do not use `sudo`. NixOS config changes stil
 
 Use `uv` as the default Python project and package manager. Prefer `uv init`, `uv add`, `uv sync`, `uv run`, and `uv tool`; do not use `pip` directly unless a project explicitly requires it. Keep system-level Python packages declarative in Nix.
 
-Update documentation very frequently. After each meaningful change, bring the matching docs up to date in the same step: `README.md`, `soul.md`, `nix-agent.md`, module comments, and `lessons.md` when the change taught something. Do not leave docs for a later pass.
+Update documentation very frequently. After each meaningful change, bring the matching docs up to date in the same step: the root `README.md`, `soul.md`, `nix-agent.md`, module comments, and `lessons.md` when the change taught something. Do not leave docs for a later pass.

@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+# NOT USABLE since Dec 21 2026: the desktop half (OpenHands) was removed from
+# Nix-forge, so this stops at the start key. See docs/guides/overnight-agent.md.
+# To (re)install only phone-tools, which daytime agents still use:
+#   install -m 0755 minty/overnight-agent/phone-tools.sh ~/.local/bin/phone-tools
+#
 # Installs (or updates) Minty's part of the night from this folder: the 2 AM
 # wake, and the signal that tells the desktop to start the work.
 # Run it as yourself, from a Nix-forge clone on Minty:
@@ -20,12 +25,11 @@ mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
 if ! ssh -F /dev/null -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes \
   -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15 "$desktop" status >/dev/null; then
   echo
-  echo "The desktop does not accept this key yet. It has to be added in Nix-forge"
-  echo "(my.services.openhands.overnight.triggerKeys). The public key, safe to share:"
+  echo "The desktop does not accept Minty's start key. Its half of the overnight"
+  echo "agent (OpenHands) was removed from Nix-forge on Dec 21 2026."
+  echo "See docs/guides/overnight-agent.md, \"Bring it back\"."
   echo
-  cat "$key.pub"
-  echo
-  echo "RESULT: nothing else changed. Run this again after the key is deployed."
+  echo "RESULT: nothing else changed. There is no desktop half to install for."
   exit 1
 fi
 echo "OK   the desktop accepts it"

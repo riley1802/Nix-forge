@@ -2,7 +2,7 @@
 
 **Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/n8n.nix` · **Last checked:** 2026-12-06
 
-n8n is the workflow automation editor: you build workflows out of boxes ("nodes") that fetch, transform and send data. On this desktop it runs the Ask My Homelab workflow behind the Discord bot, reads the status pages, and is what Nod builds workflows in.
+n8n is the workflow automation editor: you build workflows out of boxes ("nodes") that fetch, transform and send data. On this desktop it runs the Ask My Homelab workflow behind the Discord bot and reads the status pages.
 
 ## At a glance
 | | |
@@ -11,7 +11,7 @@ n8n is the workflow automation editor: you build workflows out of boxes ("nodes"
 | Local port | 127.0.0.1:5678 (open it on this PC as http://127.0.0.1:5678) |
 | Unit | `n8n.service` |
 | Config | `modules/services/n8n.nix`, on/off line in `hosts/nixos/default.nix` |
-| Data | under `/var/lib/private` (n8n runs as a systemd DynamicUser; see `modules/infra/backup.nix`). The exact subfolder is not set in this repo |
+| Data | under `/var/lib/private` (n8n runs as a systemd DynamicUser). The exact subfolder is not set in this repo |
 | Secrets | none in this repo. Credentials you save inside n8n live in n8n's own data |
 
 ## How it's set up
@@ -46,9 +46,6 @@ Sources: `modules/services/n8n.nix`, `modules/network/tailscale.nix`, `README.md
    Check: the HTTP Request node's test run returns text.
 5. **FreshRSS items.**
    Why: the FreshRSS module keeps its API on so n8n can pull items. See [FreshRSS](freshrss.md) for the API password.
-6. **Nod.**
-   Why: Nod builds and fixes workflows through n8n's instance-level MCP server.
-   Riley's picks (Dec 8, 2026): access token, every workflow switched on for MCP, Nod asks before it publishes, unpublishes, archives or runs a workflow, and a nightly export as the safety net. The steps are in [Nod](nod.md), Hook it up, steps 4 to 7. The export is in [n8n workflow export](n8n-export.md). Nod reaches n8n through a bridge on port 5690 (`http://host.containers.internal:5690`, Podman bridges only) that the Nod module adds, because n8n's own 5678 is open on the tailnet only and Nod's container comes in on a Podman bridge.
 
 ## Use it
 1. **Build a workflow.** Open the editor, press the button to create a workflow, add a trigger node (webhook, schedule, manual), add more nodes, then save.
@@ -119,7 +116,7 @@ my.services.n8n.enable = true; # n8n: workflow automation editor on port 5678
 4. Comin switches the desktop within about 60 seconds.
    Check: `systemctl is-active n8n.service` prints `inactive` (off) or `active` (on).
 
-Turning n8n off also breaks the Discord bot (it waits for `n8n.service`) and Nod's n8n app. The Tailscale route on 5678 is removed automatically.
+Turning n8n off also breaks the Discord bot (it waits for `n8n.service`). The Tailscale route on 5678 is removed automatically.
 
 ## Change its settings
 All settings are the `environment` block in `modules/services/n8n.nix` (n8n's environment variables, see https://docs.n8n.io/hosting/configuration/environment-variables/). Same flow as above: edit on `staging`, commit, push, wait for the check and Comin, then check with `systemctl is-active n8n.service` and the `curl` line above. Do not change `N8N_EDITOR_BASE_URL` away from `127.0.0.1` unless you no longer need Spotify sign-in. Changing the port means changing it in `modules/network/tailscale.nix` and the firewall line too.
@@ -132,7 +129,7 @@ All settings are the `environment` block in `modules/services/n8n.nix` (n8n's en
 | Spotify/Google sign-in fails with a redirect error | Sign-in started from another device | none | Start the sign-in from Chrome on this PC at http://127.0.0.1:5678 |
 | Signed in at 127.0.0.1 but get logged out at once | Secure cookie turned on | `grep -n SECURE_COOKIE /etc/nixos/modules/services/n8n.nix` | Keep `N8N_SECURE_COOKIE = false` |
 | Discord bot answers nothing | Workflow not active, wrong key, or n8n down | `homelab-ask-bot --ask "test"` and `journalctl -u homelab-ask-bot.service -b -n 30 --no-pager` | Activate the workflow; make its webhook key match `~/.config/homelab-ask-bot/ask-key` |
-| Nod or an MCP client can't see the Postgres node | The schema hard links are missing | `nixctl logs n8n` | Keep the `mcpNodeTypes` package in the module; it is what adds them |
+| An MCP client can't see the Postgres node | The schema hard links are missing | `nixctl logs n8n` | Keep the `mcpNodeTypes` package in the module; it is what adds them |
 
 ## Remove it
 1. Turn it off as above (`my.services.n8n.enable = false`). The service, its firewall port and its Tailscale route go away.
@@ -141,6 +138,4 @@ All settings are the `environment` block in `modules/services/n8n.nix` (n8n's en
 4. To wipe it for good, delete n8n's folder under `/var/lib/private` by hand (root only). That loses every workflow and credential. The nightly copies in [n8n workflow export](n8n-export.md) keep the workflows (not the credentials) unless you delete those too.
 
 ## Tested
-The Nod hookup (step 6 above) was tested on Dec 8, 2026: Nod listed all 6 workflows and added two nodes to the `test` workflow as a draft, unpublished and not run, checked in n8n. Details are in [Nod](nod.md), Tested.
-
-Otherwise not test-run. Riley asked on Dec 6, 2026 to skip running each command, so the commands above come from the config and haven't been run on the desktop yet. The read-only ones (status, logs, health checks) are safe to try first.
+Not test-run. Riley asked on Dec 6, 2026 to skip running each command, so the commands above come from the config and haven't been run on the desktop yet. The read-only ones (status, logs, health checks) are safe to try first.

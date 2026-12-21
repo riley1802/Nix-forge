@@ -21,7 +21,7 @@ HELPERS = SHELLS | {"sleep", "cat", "tee", "timeout", "(sd-pam)"}
 INTERPRETERS = re.compile(r"^(python[\d.]*|node|bash|sh|zsh|ruby|perl|java)$")
 IN_STORE = ("/nix/store/", "/run/current-system/", "/run/wrappers/", "/etc/profiles/")
 # Programs that update themselves; counted as part of the app that owns them.
-SELF_UPDATING = ("/.local/share/Steam/", "/games/steam-library/")
+SELF_UPDATING = ("/.local/share/Steam/",)
 LONG_RUNNING = ("active", "reloading", "activating")
 
 

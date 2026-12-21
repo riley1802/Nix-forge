@@ -125,7 +125,7 @@ let
         ;
       inherit (cfg) others;
       nixos = fromNixos;
-      compose.nod = "modules/services/nod.nix";
+      compose = { };
       spawned = [ ];
     }
   );

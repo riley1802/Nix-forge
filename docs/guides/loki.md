@@ -32,7 +32,7 @@ Source files: `modules/infra/loki.nix`, `modules/infra/fluent-bit.nix`, `modules
 
 ## Use it
 1. **Search in Grafana.** Why: the easy way. Hamburger menu (three lines, top left), **Explore**, pick **Loki**, switch to **Code**, type `{unit="loki.service"}`, press **Run query**. Check: lines appear.
-2. **Narrow it down.** Add a filter after the braces: `{unit="nemotron-speech.service"} |= "VRAM"` keeps lines containing VRAM. `{priority="3"}` is error level. `{identifier="sudo"}` lines written by sudo.
+2. **Narrow it down.** Add a filter after the braces: `{unit="jarvis-voice.service"} |= "VRAM"` keeps lines containing VRAM. `{priority="3"}` is error level. `{identifier="sudo"}` lines written by sudo.
 3. **See which labels exist** from a terminal. Why: find the exact unit name to search.
 ```sh
 curl -s http://127.0.0.1:3100/loki/api/v1/labels

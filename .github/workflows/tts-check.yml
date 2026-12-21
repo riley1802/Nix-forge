@@ -1,7 +1,7 @@
 # Checks Jarvis's voice (modules/services/jarvis-voice) on the desktop: it
-# speaks the same script as the voice samples, times it, has Nemotron Speech
-# (127.0.0.1:8089) write down what it heard, and prints the clip as base64
-# (artifact downloads are not reachable from where Claude reads the result).
+# speaks the same script as the voice samples, times it, and prints the clip
+# as base64 (artifact downloads are not reachable from where Claude reads the
+# result).
 # Run it by hand (workflow_dispatch). Nothing is kept on the desktop.
 name: tts-check
 
@@ -48,11 +48,6 @@ jobs:
           say script "Good evening, Riley. The desktop deployed cleanly four minutes ago, and every check came back green. I've taken the liberty of queuing tonight's episode. Shall I dim the lights?"
           say script-again "Good evening, Riley. The desktop deployed cleanly four minutes ago, and every check came back green. I've taken the liberty of queuing tonight's episode. Shall I dim the lights?"
 
-          model="$(curl -sS --max-time 10 http://127.0.0.1:8089/v1/models | jq -r '.data[0].id' || true)"
-          echo "== heard in script.wav:"
-          curl -sS --max-time 120 -F file=@"$d/script.wav" -F model="$model" \
-            http://127.0.0.1:8089/v1/audio/transcriptions || true
-          echo
           ffmpeg -loglevel error -y -i "$d/script.wav" -c:a libmp3lame -b:a 96k "$d/script.mp3"
           echo "=====BEGIN script.mp3 $(sha256sum < "$d/script.mp3" | cut -c1-64)"
           base64 -w 76 "$d/script.mp3"

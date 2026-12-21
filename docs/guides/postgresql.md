@@ -15,7 +15,7 @@ One PostgreSQL server holds the databases of Immich, FreshRSS and the Cassini hu
 | Secrets | none. Every app signs in with peer auth (its Linux user name is its database role), so there are no database passwords |
 
 ## How it's set up
-Sources: `modules/services/freshrss.nix`, `modules/services/jarvis-hub/jarvis-hub.nix`, `modules/services/immich.nix`, `modules/infra/backup.nix`, `README.md` (Immich and Backups sections), `modules/services/nod.nix`.
+Sources: `modules/services/freshrss.nix`, `modules/services/jarvis-hub/jarvis-hub.nix`, `modules/services/immich.nix`, `README.md` (Immich section).
 
 Databases in it:
 
@@ -29,8 +29,8 @@ Databases in it:
 - Version and data folder: not set in this repo, so they follow nixos-26.05's defaults. `psql --version` shows the version.
 - `postgresql-setup.service` creates the databases and roles. **Any change to a module's `ensureDatabases` or `ensureUsers` restarts Postgres, and Immich and the Cassini hub with it, for a few seconds** on that deploy (seen on Dec 2 2026). Say so before merging such a change.
 - A second tablespace, `cassini_index`, lives on `/data/postgres-index` for the search-index tables ([Cassini's /data layout](cassini-data.md)). Everything else, including every table above, is in the default tablespace on the root disk.
-- Not in this server: [Nod](nod.md) has its own Postgres 17 container inside its stack. Vaultwarden uses SQLite.
-- Backup ([Backup](backup.md)): `modules/infra/backup.nix` would dump every database nightly with `pg_dumpall` to `/var/backup/postgresql/all.sql` before the 05:00 restic run. `my.infra.backup.enable` is `false` today, so **no automatic dump runs yet**. Use the manual dump below.
+- Not in this server: Vaultwarden, which uses SQLite.
+- **There is no off-site backup.** The nightly backup module was removed on Dec 21, 2026 (it had never run), and with it the planned nightly dump. **No automatic dump runs.** Use the manual dump below.
 
 ## Hook it up
 Apps on this PC connect through the socket. A new app that needs a database gets it the same way FreshRSS does: in its module,
@@ -91,7 +91,7 @@ Handy commands inside psql (type them at the prompt):
    ls -lh ~/freshrss-*.sql
    ```
    The file should not be tiny, and `head -n 20 ~/freshrss-*.sql` should show `PostgreSQL database dump`.
-2. Dump everything at once (what the nightly backup would do):
+2. Dump everything at once:
    ```sh
    sudo -u postgres pg_dumpall > ~/all-databases-$(date +%F).sql
    ```
@@ -170,7 +170,7 @@ ss -ltn 'sport = :5432'
 ## Turn it on or off for good
 The full deploy flow (staging, check, promote, Comin) is in [GitOps and deploys](gitops-and-deploys.md); `nixctl` is in [nixctl](nixctl.md).
 
-There is no switch of its own. Postgres runs while any of Immich, FreshRSS or the Cassini hub is on (`my.services.immich.enable`, `my.services.freshrss.enable`, `my.services.jarvis-hub.enable` in `hosts/nixos/default.nix`). Turning all three off stops it. The backup module also refuses to build without it. Flow, as for any module:
+There is no switch of its own. Postgres runs while any of Immich, FreshRSS or the Cassini hub is on (`my.services.immich.enable`, `my.services.freshrss.enable`, `my.services.jarvis-hub.enable` in `hosts/nixos/default.nix`). Turning all three off stops it. Flow, as for any module:
 1. ```sh
    cd /etc/nixos && git switch staging && git pull
    ```

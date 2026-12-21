@@ -15,7 +15,7 @@ This is how a change to the config reaches the desktop: you push to the `staging
 | Secrets | `secrets/github-deploy-status.age` (decrypted to `/run/agenix/github-deploy-status`, root-only); `/run/agenix/ntfy-passwords` for the failure push |
 
 ## How it's set up
-Source files: `modules/core/comin.nix`, `modules/core/deploy-report.nix`, `modules/core/github-runner.nix`, `.github/workflows/check.yml`, `.github/workflows/pr-base.yml`, `.githooks/pre-push`, `flake.nix`, `README.md` ("Git and deploy"), `nix-agent.md`.
+Source files: `modules/core/comin.nix`, `modules/core/deploy-report.nix`, `modules/core/github-runner.nix`, `.github/workflows/check.yml`, `.github/workflows/pr-base.yml`, `.githooks/pre-push`, `flake.nix`, `README.md` ("Git and deploy"), `docs/agents/nix-agent.md`.
 
 The flow:
 ```text
@@ -30,12 +30,12 @@ watchdog on GitHub's servers: waits up to 10 min for that report
 **check.yml** (`.github/workflows/check.yml`), runs on the self-hosted runner `nixos` (labels `self-hosted`, `nix-forge`), see [GitHub runners](github-runners.md):
 - Starts on a push to `staging`, a hand push to `main`, a pull request into `staging`, or by hand (**Run workflow**). A newer run on the same branch cancels the older one.
 - `lint`: `nixfmt --check` on every `.nix` file, `statix check`, `deadnix --fail`.
-- `build`: `nix flake check --show-trace` (this also runs the VM tests in `checks/`, for the backup and the Cassini hub), then builds the desktop system without switching. On a push it compares the new system with what `main` holds; if they are identical it marks `system_changed=false`.
+- `build`: `nix flake check --show-trace` (this also runs the VM tests in `checks/`, for the What's running page and the Cassini hub), then builds the desktop system without switching. On a push it compares the new system with what `main` holds; if they are identical it marks `system_changed=false`.
 - `promote` (pushes to `staging` only): fast-forwards `main` to the exact commit that passed. If `main` already contains it (two merges close together), it skips instead of failing. If `main` has commits `staging` lacks, it fails with "staging is behind main" and says how to fix it (see Troubleshooting).
 - `watchdog` (runs on `ubuntu-latest`, GitHub's own machine, so it works when the desktop is off): if nothing in the system changed, it posts a green `deploy/desktop` right away. Otherwise it checks every 20 seconds for 10 minutes for the desktop's report and fails if none arrives.
 - Pull requests and hand runs only lint and build; they never promote.
 
-**pr-base.yml** (`.github/workflows/pr-base.yml`), runs on `ubuntu-latest`: a pull request aimed at `main` gets a red X, "Wrong base branch". Every PR goes into `staging`. GitHub Free can't lock `main` on a private repo, so this is the guard for PRs, as the pre-push hook is for hand pushes. It exists because PRs went into `main` from Dec 6 to Dec 8, 2026, `staging` fell 65 commits behind, and the promote broke (`lessons.md` has the story).
+**pr-base.yml** (`.github/workflows/pr-base.yml`), runs on `ubuntu-latest`: a pull request aimed at `main` gets a red X, "Wrong base branch". Every PR goes into `staging`. GitHub Free can't lock `main` on a private repo, so this is the guard for PRs, as the pre-push hook is for hand pushes. It exists because PRs went into `main` from Dec 6 to Dec 8, 2026, `staging` fell 65 commits behind, and the promote broke (`docs/agents/lessons.md` has the story).
 
 **Comin** (`modules/core/comin.nix`):
 - Pulls `ssh://git@ssh.github.com:443/riley1802/Nix-forge.git` (SSH over port 443 so it works on any network), branch `main` only, every `60` seconds. No testing branch.

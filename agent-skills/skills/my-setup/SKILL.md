@@ -12,17 +12,16 @@ Load the one narrow skill that fits; load a second only when the task really spa
 | `working-with-riley` | who Riley is, how to talk to him, his rules and picks (long: load it for anything he will read or decide) |
 | `task-workflow` | carrying a task from his ask to a verified result: talk first, one topic at a time, report |
 | `pr-merge-flow` | branches, PRs, merging only on his "merge", rollback |
-| `overnight-agent` | the night agent on Minty: how a night runs, how it files what it finds |
 | `my-machines` | which machine you're on, reaching the others, tailnet names, keys, pkexec |
 | `local-models` | Qwen4, Qwen3.6, Flint, PolyStrata on Minty, context sizes, pictures, freeing the GPU |
 | `nix-forge-changes` | changing the desktop from any machine: PR flow, new-service checklist, lint, deploy check |
 | `nixos-managing` | the `nixctl` command, **on the desktop only** |
 | `android-tooling` | emulator and Fold: adb, Maestro, mobile tools, the phone gate from Minty |
 | `android-ui-testing` | the full UI test loop, on the desktop (installed there by `android-agents-setup`) |
-| `desktop-ai-services` | Cassini hub, voice, speech, router, SearXNG, Crawl4AI, n8n, Nod |
+| `desktop-ai-services` | Cassini hub, voice, speech, router, SearXNG, Crawl4AI, n8n |
 | `monitoring-alerts` | health checks, logs, Prometheus, Loki, Grafana, Uptime Kuma, ntfy alerts |
 | `desktop-core` | disks, Postgres, Podman, Tailscale Serve, firewall, DNS, GPUs, Vaultwarden, runners, Homepage |
-| `media-stack` | Jellyfin, Immich, the *arr apps, qBittorrent, the PIA VPN, media folders, the AV1 loop |
+| `media-stack` | Jellyfin, Immich, the *arr apps, qBittorrent, the PIA VPN, media folders |
 | `cassini-and-ledger-rush` | working in the Cassini or Ledger Rush repos: what to read, test, never touch |
 | `cassini-feature-add` | adding or changing a Cassini feature end to end, with Riley at the computer (not for Gemini) |
 

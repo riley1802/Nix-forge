@@ -15,7 +15,7 @@ Immich is the self-hosted photo and video backup and gallery. The phone app uplo
 | Secrets | none in this repo |
 
 ## How it's set up
-Sources: `modules/services/immich.nix`, `modules/core/overlays.nix`, `modules/network/tailscale.nix`, `README.md` (Immich section and firewall list), `modules/infra/backup.nix`.
+Sources: `modules/services/immich.nix`, `modules/core/overlays.nix`, `modules/network/tailscale.nix`, `README.md` (Immich section and firewall list).
 
 - Server: Immich 3.3.5 from the nixpkgs-unstable pin, because nixos-26.05 packages 2.7.5, which is marked insecure.
 - The server listens on `127.0.0.1:2283`. Tailscale Serve gives HTTPS on 2283 of the tailnet name. The firewall accepts 2283 on `tailscale0` only; the home network and the VPN cannot reach it. `openFirewall` stays false.
@@ -25,7 +25,7 @@ Sources: `modules/services/immich.nix`, `modules/core/overlays.nix`, `modules/ne
 - Machine learning (faces, smart search) runs on the CPU with one worker. No GPU is given to it: the RTX 3050 runs the desktop and the GTX 1660 SUPER runs Jarvis's voice.
 - Admin account: the config does not create one. The first visit creates it.
 - Needs `hardware/disks` on (for `/vault`).
-- Backup ([Backup](backup.md)): `modules/infra/backup.nix` would copy `/vault/immich` and dump Postgres nightly, but `my.infra.backup.enable` is `false` in `hosts/nixos/default.nix` today, so **no automatic backup runs yet**.
+- **There is no off-site backup.** The nightly backup module was removed on Dec 21, 2026 (it had never run). Your photos exist only in `/vault/immich` on this desktop, plus whatever is still on your phone.
 
 ## Hook it up
 1. **Make the admin account (once).**

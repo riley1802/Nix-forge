@@ -1,6 +1,6 @@
 ---
 name: "media-stack"
-description: "Use when a task touches Riley's media setup on the desktop: Jellyfin, Immich, Sonarr, Radarr, Lidarr, Prowlarr, Bazarr, Seerr, Cleanuparr, qBittorrent, the PIA VPN tunnel, media folders under /vault/media, the AV1 re-encode loop, or a movie, show or song that didn't arrive."
+description: "Use when a task touches Riley's media setup on the desktop: Jellyfin, Immich, Sonarr, Radarr, Lidarr, Prowlarr, Bazarr, Seerr, Cleanuparr, qBittorrent, the PIA VPN tunnel, media folders under /vault/media, or a movie, show or song that didn't arrive."
 ---
 
 # Media stack (desktop)
@@ -33,14 +33,10 @@ A split tunnel: only qBittorrent and Prowlarr's searches use it (interface `pia`
 
 - Campus network blocks VPNs. Never help get around that.
 
-## AV1 re-encode loop
-
-Converts movies (h264, VC-1) to AV1 on the CPU, one at a time, 4 AM to 2 PM. **The original is deleted for good** once the new file passes every check. Status: `cat /var/lib/av1-loop/status.txt`; finished list `/var/lib/av1-loop/done.tsv`; GitHub Actions report `av1-loop-report`. Don't start or change it without Riley.
-
 ## Gotchas
 
 - qBittorrent's config is rewritten at every start; change it in Nix-forge, not in its WebUI. Restart is `pkexec systemctl restart qbittorrent`.
 - Never delete media, downloads or library files unless Riley asks for that exact thing.
 - Seerr's unit name may be `jellyseerr*` on some builds: `systemctl list-units --all 'seerr*' 'jellyseerr*'`.
 
-Details: `~/Nix-forge/docs/guides/media-layout.md`, `pia-vpn.md`, `av1-loop.md` and one guide per app.
+Details: `~/Nix-forge/docs/guides/media-layout.md`, `pia-vpn.md` and one guide per app.

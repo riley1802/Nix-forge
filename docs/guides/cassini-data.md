@@ -11,17 +11,16 @@
 |---|---|
 | Address | none (folders and a database setting, no service) |
 | Units | `cassini-index-tablespace.service` (one-shot, stays "active" after it runs) |
-| Config | `modules/services/cassini-data.nix`, `modules/infra/backup.nix`, `hosts/nixos/default.nix` |
-| Data | `/data/knowledge`, `/data/postgres-index`, `/data/cache`, and `/data/mail` (made by [Cassini mail sync](cassini-mail.md)) |
+| Config | `modules/services/cassini-data.nix`, `hosts/nixos/default.nix` |
+| Data | `/data/knowledge`, `/data/postgres-index`, `/data/cache` |
 | Secrets | none |
 
 ## What lives where
-| Path | What | Owner and mode | In the backup |
-|---|---|---|---|
-| `/data/knowledge` | the knowledge-base folder: documents Cassini reads | `rileyt:cassini-data`, `2770` (group can write, new files keep the group) | yes |
-| `/data/postgres-index` | the Postgres tablespace `cassini_index`: the search-index (Harrier embedding) tables | `postgres:postgres`, `0700` | no |
-| `/data/cache` | caches that can be rebuilt | `rileyt:cassini-data`, `2770` | no |
-| `/data/mail` | the Maildir from mail sync | `cassini-mail:cassini-mail`, `0750` | no |
+| Path | What | Owner and mode |
+|---|---|---|
+| `/data/knowledge` | the knowledge-base folder: documents Cassini reads | `rileyt:cassini-data`, `2770` (group can write, new files keep the group) |
+| `/data/postgres-index` | the Postgres tablespace `cassini_index`: the search-index (Harrier embedding) tables | `postgres:postgres`, `0700` |
+| `/data/cache` | caches that can be rebuilt | `rileyt:cassini-data`, `2770` |
 
 - **Core records stay on `/`.** The hub's chat, history, schedule and health data live in the shared Postgres in its default tablespace on the root disk. Only a table created `TABLESPACE cassini_index` lands on `/data`.
 - Group `cassini-data` has these members: `rileyt`, plus `jarvis` and `cassini-knowledge` while those modules are on. Add a member in `modules/services/cassini-data.nix` if another service needs the folders.
@@ -35,9 +34,7 @@
 - `postgresql.service` is sandboxed (`ProtectSystem=strict`), so the module adds `/data/postgres-index` to its `ReadWritePaths` (with a leading `-`, so Postgres still starts when `/data` is missing). Without that, `CREATE TABLESPACE` fails with "could not set permissions on directory ... Read-only file system" (seen on the first deploy). Adding it restarts Postgres once on the deploy that carries it.
 
 ## Backup
-The backup (still off: `my.infra.backup.enable = false`) now includes `/data`, and `my.infra.backup.exclude` leaves out `/data/mail` (the provider still has the mail), `/data/postgres-index` and `/data/cache`. The knowledge folder is copied.
-
-**Known gap:** the nightly `pg_dumpall` dumps every table, so the rows of the index tables still end up in `/var/backup/postgresql/all.sql`, even though the tablespace folder is skipped. Leaving them out of the dump would need the index tables in their own database (dumped with `--exclude-database`). Not done here; decide before the backup is switched on, once the index is large.
+None. Nothing copies `/data` anywhere else (the nightly backup module was removed on Dec 21, 2026, before it ever ran). Keep the originals of anything you put in `/data/knowledge`.
 
 ## Check it
 ```sh
@@ -55,7 +52,7 @@ pkexec --user postgres psql -c '\db+'
 `my.services.cassini-data.enable` in `hosts/nixos/default.nix`. Turning it off leaves the folders and the tablespace in place; remove them by hand (drop the tables, then `DROP TABLESPACE cassini_index`) only after nothing uses them. The full deploy flow is in [GitOps and deploys](gitops-and-deploys.md).
 
 ## Change its settings
-`indexRoles` (who may create index tables), the group members list and the folder modes, in `modules/services/cassini-data.nix`; `exclude` in `modules/infra/backup.nix` or `hosts/nixos/default.nix`.
+`indexRoles` (who may create index tables), the group members list and the folder modes, in `modules/services/cassini-data.nix`.
 
 ## Not tested here
 Checked by building the desktop's system and the formatters and linters. The folders, the tablespace service and a real `CREATE TABLESPACE` have not run on the desktop.

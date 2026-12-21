@@ -28,7 +28,7 @@ Sources: `modules/services/minicpm-ocr/minicpm-ocr.nix`, `packages/llama-cpp-ups
 - Tailscale Serve publishes `https://nixos.taile9f484.ts.net:8112` (recognition) and `:8113` (parse) when enabled. The firewall opens both on `tailscale0` only.
 
 ### GPU picture on Dec 17, 2026 (from `nvidia-smi` during this work)
-- **RTX 3050** — PCI `00000000:02:00.0`, UUID `GPU-d80211d0-ecb1-e279-4f4d-34c53d278895`, 6,144 MiB total; about 3,728 MiB used (Nemotron and the display), about 2,400 MiB free.
+- **RTX 3050** — PCI `00000000:02:00.0`, UUID `GPU-d80211d0-ecb1-e279-4f4d-34c53d278895`, 6,144 MiB total; about 3,728 MiB used (Nemotron, since removed, and the display), about 2,400 MiB free.
 - **GTX 1660 SUPER** — PCI `00000000:85:00.0`, UUID `GPU-f2ae9716-6783-f900-4fed-c05b9cb3a6aa`, 6,144 MiB total. Earlier the same day [Jarvis's voice](jarvis-voice.md) was using about 4,045 MiB. At 15:54 local the voice unit exited 143 (SIGTERM); this change did not stop it. After that the card showed about 2 MiB used.
 - Q6_K plus the F16 projector is about 1.5 GB of weights before KV cache.
 
@@ -47,7 +47,7 @@ Sources: `modules/services/minicpm-ocr/minicpm-ocr.nix`, `packages/llama-cpp-ups
 - With the card holding jarvis-voice (3,178 MiB idle, 3,392 MiB while rendering), OCR at its 1,780 MiB peak leaves about 577 MiB free in the worst case, above the 384 MiB floor.
 
 ## What can be changed
-All in `hosts/nixos/default.nix`: `capMiB` (peak was 1,780), `reserveMiB`, `floorMiB`, `idleSeconds` (300), and `enable`. The GPU is the 1660 SUPER because the 3050 cannot hold Nemotron and the model together.
+All in `hosts/nixos/default.nix`: `capMiB` (peak was 1,780), `reserveMiB`, `floorMiB`, `idleSeconds` (300), and `enable`. The GPU is the 1660 SUPER because the 3050 drives the screens.
 
 ## Hook it up
 Programs on this computer or on the tailnet (once on) call the parse API. There is no API key. Recognition stays on loopback; other devices reach the parse port through Tailscale Serve.

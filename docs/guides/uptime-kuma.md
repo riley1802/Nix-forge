@@ -40,10 +40,10 @@ Sources: `modules/services/uptime-kuma.nix`, `modules/network/tailscale.nix`, `R
 | Vaultwarden | HTTP, `http://127.0.0.1:8222/alive` |
 | ntfy | HTTP, `http://127.0.0.1:2586/v1/health` |
 | Portainer | HTTP, `http://127.0.0.1:9000` |
-| Nod | HTTP, `http://127.0.0.1:4310` |
 | Postgres | TCP port, `127.0.0.1` port `5432` |
 
    The health paths are each app's own (see each guide); the ports come from the modules.
+   Nod was removed on Dec 21, 2026: if you made a monitor for it, delete it here or it will stay red.
    Check: each monitor turns green.
 
 ## Use it

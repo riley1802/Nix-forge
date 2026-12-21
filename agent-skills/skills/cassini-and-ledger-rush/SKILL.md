@@ -21,7 +21,7 @@ Read before you change anything, in order: `QWEN.md`, then `docs/build-plan/rule
 - A piece that needs a choice not written in the build plan: stop that piece and put one question, with 2 or 3 options and facts, in your report. Never pick for him.
 - Keep the picked look (`docs/app-design.md`). No orange anywhere; don't add amber or gold either.
 - Device testing: skill `android-tooling`.
-- Riley wants Cassini built by the overnight agent ("dont start cassini, i want that to be done on the overnight build agent"). By day, start Cassini work only when he asks.
+- Start Cassini work only when Riley asks. (The overnight build agent that used to do it is off.)
 
 ## Ledger Rush (`riley1802/ledger-rush`)
 

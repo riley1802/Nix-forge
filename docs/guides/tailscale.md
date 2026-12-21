@@ -34,14 +34,12 @@ Every Serve route (one list in `tailscale.nix`, so serve, serve-off and the stat
 | https://nixos.taile9f484.ts.net:5678 | 127.0.0.1:5678 | [n8n](n8n.md) | yes |
 | https://nixos.taile9f484.ts.net:2586 | 127.0.0.1:2586 | [ntfy](ntfy.md) | yes |
 | https://nixos.taile9f484.ts.net:3001 | 127.0.0.1:3001 | [Uptime Kuma](uptime-kuma.md) | yes |
-| https://nixos.taile9f484.ts.net:8083 | 127.0.0.1:8083 | Spark | no (Spark off) |
 | https://nixos.taile9f484.ts.net:11011 | 127.0.0.1:11011 | Cleanuparr | yes |
 | https://nixos.taile9f484.ts.net:3000 | 127.0.0.1:3000 | [Grafana](grafana.md) | yes |
 | https://nixos.taile9f484.ts.net:8222 | 127.0.0.1:8222 | [Vaultwarden](vaultwarden.md) | yes |
 | https://nixos.taile9f484.ts.net:8095 | 127.0.0.1:8095 | [FreshRSS](freshrss.md) | yes |
 | https://nixos.taile9f484.ts.net:9443 | 127.0.0.1:9000 | [Portainer](portainer-and-podman.md) | yes |
 | https://nixos.taile9f484.ts.net:8443 | 127.0.0.1:8093 | [Cassini hub](jarvis-hub.md) | yes |
-| https://nixos.taile9f484.ts.net:4310 | 127.0.0.1:4310 | [Nod](nod.md) | yes |
 | https://nixos.taile9f484.ts.net:3010 | 127.0.0.1:3010 | [Homepage](homepage.md) | yes |
 | https://nixos.taile9f484.ts.net:9090 | 127.0.0.1:9090 | [Prometheus](prometheus.md) (no sign-in) | yes, since Dec 7 |
 | https://nixos.taile9f484.ts.net:3100 | 127.0.0.1:3100 | [Loki](loki.md) API (no sign-in) | yes, since Dec 7 |
@@ -56,7 +54,7 @@ Every Serve route (one list in `tailscale.nix`, so serve, serve-off and the stat
 
 A route is "on" when its module's `enable` line is `true`; when a module is turned off, its port moves to the retired list and `serve off` removes it.
 
-Retired ports that are switched off at every boot: 19999 (Netdata), 7575 (homarr), 8081, 8082 (llama.cpp), 8084, 8085 (breeze-tts), 8087 (kokoro), 8088 (open-webui).
+Retired ports that are switched off at every boot: 19999 (Netdata), 7575 (homarr), 8081, 8082 (llama.cpp), 8084, 8085 (breeze-tts), 8087 (kokoro), 8088 (open-webui), 8083 (Spark), 4310 (Nod), 8100, 8101 (OpenHands).
 
 The one public address (Funnel):
 

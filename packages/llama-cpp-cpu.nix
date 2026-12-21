@@ -18,7 +18,7 @@ stdenv.mkDerivation {
   inherit version;
 
   # ggml-org v0.8.0: embeddings, reranking, and Qwen3 rerank without CUDA.
-  # Spark keeps packages/llama-cpp.nix (XHToken fork + GPU).
+  # The GPU build is packages/llama-cpp-upstream.nix.
   src = fetchFromGitHub {
     owner = "ggml-org";
     repo = "llama.cpp";
