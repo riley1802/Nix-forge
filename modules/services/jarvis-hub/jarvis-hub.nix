@@ -106,11 +106,12 @@ let
   cassini = pkgs.fetchFromGitHub {
     owner = "riley1802";
     repo = "Cassini";
-    # Cassini main at the merge of PR #55 (Dec 20 2026): cards on command ("make me a card
-    # about Rust" in chat; hub PR #54, app PR #55), on top of the live local time (PR #52).
-    # The pin before this (e28216d) was the merge of PR #52.
-    rev = "f7daecd52cd78df639315a6a68b326ec69c0bbd3";
-    hash = "sha256-q1B3GdMfJlfX8Y0yoU5DrV29jxhJNWZrw0tjkG0NXNs=";
+    # Cassini main at the merge of PR #56 (Dec 20 2026): a card request that ends empty now
+    # says when web search is blocked, and chat no longer says a card is ready before it is
+    # written; on top of cards on command (PRs #54, #55).
+    # The pin before this (f7daecd) was the merge of PR #55.
+    rev = "e2040e435d0fee232cf18ed00b8bd273069dd0c7";
+    hash = "sha256-AKCMhc2EEWya5roCFBnggj5fWTAlgGUWVIK0fV7uNUo=";
   };
   src = "${cassini}/backend/hub";
   hardening = {
