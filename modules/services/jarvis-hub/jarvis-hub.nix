@@ -70,10 +70,6 @@ let
       label = "Lidarr to drive";
     }
     {
-      unit = "av1-loop";
-      label = "AV1 loop";
-    }
-    {
       unit = "nix-gc";
       label = "Nix garbage collection";
     }
@@ -266,17 +262,15 @@ in
 
     systemd.services.jarvis-hub = {
       description = "Cassini hub on 127.0.0.1:${toString port}";
-      # Speech and voice are wanted, not required: the hub still starts if
-      # either is down, and a voice turn then tells the phone why.
+      # The voice is wanted, not required: the hub still starts if it is
+      # down, and a voice turn then tells the phone why.
       after = [
         "network-online.target"
         "postgresql-setup.service"
-        "nemotron-speech.service"
         "jarvis-voice.service"
       ];
       wants = [
         "network-online.target"
-        "nemotron-speech.service"
         "jarvis-voice.service"
       ];
       requires = [ "postgresql-setup.service" ];
@@ -292,9 +286,9 @@ in
           lib.mapAttrsToList (mode: model: "${mode}=${model}") cfg.modeModels
         );
         JARVIS_AUTO_PHONE_MODEL = cfg.autoPhoneModel;
-        # Tap to talk. The app now turns speech into text on the phone (voice.text). The
-        # desktop speech-to-text on 8089 (Nemotron) is off since Dec 19 2026; this URL is
-        # only used by apps that still stream audio (0.5.1 and older), who get stt_down.
+        # Tap to talk. The app turns speech into text on the phone (voice.text). Nothing
+        # listens on 8089 any more (the desktop's Nemotron was removed Dec 21 2026); apps
+        # that still stream audio (0.5.1 and older) get stt_down.
         # Chatterbox on 8092 speaks the reply.
         JARVIS_STT_URL = "http://127.0.0.1:8089";
         JARVIS_TTS_URL = "http://127.0.0.1:8092";

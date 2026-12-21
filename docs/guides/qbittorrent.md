@@ -16,7 +16,7 @@ qBittorrent is the torrent client. Sonarr, Radarr and Lidarr send it torrents; i
 
 ## How it's set up
 
-Source files: `modules/services/arr/qbittorrent.nix`, `modules/network/pia.nix`, `modules/services/arr/media.nix`, `README.md` ("Media stack", "VPN"), `lessons.md` ("Media stack and PIA").
+Source files: `modules/services/arr/qbittorrent.nix`, `modules/network/pia.nix`, `modules/services/arr/media.nix`, `README.md` ("Media stack", "VPN"), `docs/agents/lessons.md` ("Media stack and PIA").
 
 - Stock NixOS `services.qbittorrent` module, WebUI port 8080, started with `--confirm-legal-notice`. Its user is in the `media` group with `UMask=0002`.
 - Needs `services/arr/media` and `network/pia` (build checks).
@@ -181,7 +181,7 @@ Then `systemctl is-active qbittorrent.service`.
 |---|---|---|---|
 | Nothing downloads, all stalled | VPN tunnel down (kill switch) | `systemctl status pia-health.service --no-pager` | [PIA VPN](pia-vpn.md); `pia-health` retries every 5 minutes |
 | Downloads crawl, few peers | Listening port does not match the forwarded port | the `listen_port` and `pia-port-forward` checks above | `sudo systemctl start pia-port-forward.service` |
-| Many albums queued, nothing moves | Stalled torrents hold the active slots (`lessons.md`, Nov 12) | the WebUI list | Remove and blocklist the stalled grabs in the app; turn on Cleanuparr's stall rule |
+| Many albums queued, nothing moves | Stalled torrents hold the active slots (`docs/agents/lessons.md`, Nov 12) | the WebUI list | Remove and blocklist the stalled grabs in the app; turn on Cleanuparr's stall rule |
 | WebUI works on the desktop, not from the tailnet | `tailscale0` did not exist at start | `systemctl is-active tailscaled.service` | `sudo systemctl restart qbittorrent.service` |
 | Chrome will not open the `ts.net` address | Chrome upgrades `http://*.ts.net` to HTTPS | `curl -s http://127.0.0.1:8080/api/v2/app/version` | Use the tailnet IP (`tailscale ip -4`) with `:8080` |
 | A setting changed in the WebUI is back to the old value | The config is rewritten on start | none | Put it in `serverConfig` |

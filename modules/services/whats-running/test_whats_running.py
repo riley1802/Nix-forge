@@ -149,12 +149,12 @@ class BuildState(unittest.TestCase):
 
     def test_containers(self):
         cs = [{"name": "searx", "labels": {"PODMAN_SYSTEMD_UNIT": "podman-searx.service"}, "ports": [1]},
-              {"name": "nod-db", "labels": {"com.docker.compose.project": "nod"}, "ports": []},
+              {"name": "app-db", "labels": {"com.docker.compose.project": "app"}, "ports": []},
               {"name": "oh-sandbox-1", "labels": {}, "ports": []},
               {"name": "handmade", "labels": {}, "ports": []}]
-        st = state(containers=cs, compose={"nod": "modules/services/nod.nix"}, spawned=["oh-"])
+        st = state(containers=cs, compose={"app": "modules/services/app.nix"}, spawned=["oh-"])
         self.assertEqual(find(st, "searx")[0], "system")
-        self.assertEqual(find(st, "nod-db")[1]["from"], "modules/services/nod.nix")
+        self.assertEqual(find(st, "app-db")[1]["from"], "modules/services/app.nix")
         self.assertEqual(find(st, "oh-sandbox-1")[1]["kind"], "")
         self.assertEqual(find(st, "handmade")[1]["status"], "Not in config")
 

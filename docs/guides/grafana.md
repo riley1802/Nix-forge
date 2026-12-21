@@ -11,7 +11,7 @@ Grafana is the web page that draws graphs of the desktop's stats (from [Promethe
 | Local port | 127.0.0.1:3000 |
 | Unit | `grafana.service` |
 | Config | `modules/infra/grafana.nix`, dashboards in `modules/infra/grafana-dashboards/` |
-| Data | `/var/lib/grafana` (named in `modules/infra/backup.nix` as Grafana's settings folder) |
+| Data | `/var/lib/grafana` |
 | Secrets | `secrets/grafana-secret-key.age`, decrypted to the agenix path for `grafana-secret-key` (owner `grafana`, mode `0400`) |
 
 ## How it's set up
@@ -104,7 +104,7 @@ then commit and push `staging`. When check.yml is green, Comin switches the desk
 | Symptom | Cause | Check | Fix |
 |---|---|---|---|
 | Page does not load from phone/laptop | Device not on tailnet, or Serve route missing | `tailscale serve status` | Sign the device in to Tailscale. If `:3000` is missing, `sudo systemctl restart tailscale-serve.service` |
-| `http://nixos.taile9f484.ts.net:3000` times out in Chrome | `*.ts.net` is HTTPS-only in Chrome (nix-agent.md) | none | Use `https://` |
+| `http://nixos.taile9f484.ts.net:3000` times out in Chrome | `*.ts.net` is HTTPS-only in Chrome (docs/agents/nix-agent.md) | none | Use `https://` |
 | Graphs say "No data" | Prometheus or the node exporter is down | `systemctl is-active prometheus.service prometheus-node-exporter.service` | See [Prometheus](prometheus.md) |
 | Loki missing from the data source list | `my.infra.loki.enable` is off | `nixctl map` | Turn `infra/loki` on |
 | Logs search returns nothing | Fluent Bit or Loki down | `systemctl is-active loki.service fluent-bit.service` | See [Loki](loki.md), [Fluent Bit](fluent-bit.md) |

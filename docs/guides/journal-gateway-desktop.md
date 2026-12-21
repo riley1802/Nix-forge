@@ -15,7 +15,7 @@
 | Secrets | none |
 
 ## How it's set up
-Source files: `modules/services/status-pages.nix`, `hosts/nixos/default.nix`, `README.md`, `nix-agent.md`.
+Source files: `modules/services/status-pages.nix`, `hosts/nixos/default.nix`, `README.md`, `docs/agents/nix-agent.md`.
 
 - On/off line: `my.services.status-pages.enable = true;` in `hosts/nixos/default.nix`. The same module also runs the node exporter on `127.0.0.1:9100` (see [Prometheus](prometheus.md)).
 - `services.journald.gateway` on port `19531`.

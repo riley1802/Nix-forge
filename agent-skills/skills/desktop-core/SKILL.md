@@ -1,6 +1,6 @@
 ---
 name: "desktop-core"
-description: "Use when a task touches the base of Riley's NixOS desktop rather than one app: disks and mounts (/vault, /data, /mnt/game-drive), PostgreSQL, Podman and Portainer, Tailscale Serve, firewall, DNS, NVIDIA GPUs, Vaultwarden, FreshRSS, backups, GitHub runners and release signing, Homepage, Claude Remote Control, RustDesk, Steam or the Rust game server."
+description: "Use when a task touches the base of Riley's NixOS desktop rather than one app: disks and mounts (/vault, /data, /mnt/game-drive), PostgreSQL, Podman and Portainer, Tailscale Serve, firewall, DNS, NVIDIA GPUs, Vaultwarden, FreshRSS, backups, GitHub runners and release signing, Homepage, Claude Remote Control, RustDesk or the Rust game server."
 ---
 
 # The desktop's base
@@ -18,16 +18,15 @@ description: "Use when a task touches the base of Riley's NixOS desktop rather t
 | Firewall | `firewall` | `systemctl status firewall` | Service ports open on `tailscale0` only |
 | DNS | `dnsproxy` | `systemctl status dnsproxy` | DNS over TLS to Cloudflare; `*.ts.net` via MagicDNS (100.100.100.100) |
 | Network | `NetworkManager` | `nmcli general` | |
-| GPUs | kernel driver | `nvidia-smi` | RTX 3050 (screen + speech) and GTX 1660 SUPER (voice), 6 GB each; both nearly full |
+| GPUs | kernel driver | `nvidia-smi` | RTX 3050 (screen) and GTX 1660 SUPER (voice, document OCR), 6 GB each; the 1660 is nearly full |
 | Vaultwarden | `vaultwarden` | `https://nixos.taile9f484.ts.net:8222` | Passwords: never read or print its data |
 | FreshRSS | `phpfpm-freshrss`, `nginx` | `https://nixos.taile9f484.ts.net:8095` | |
 | Homepage | `homepage-dashboard` | `https://nixos.taile9f484.ts.net:3010` | Rule: every tailnet service has a card; keep it current in the same PR |
 | GitHub runners | `github-runner-nix-forge`, `github-runner-cassini`, `github-runner-ledger-rush` | `systemctl status <unit> --no-pager` | The last two sign app releases; keystores are agenix secrets. Agents never sign |
-| Backup | `restic-backups-desktop.timer` | | **Off** right now (`my.infra.backup.enable = false`; its Drive secret is missing); ntfy `backup` on failure once on |
+| Backup | none | | No off-site backup of anything. Vaultwarden, Immich and the databases exist on this desktop only (n8n workflows and Vaultwarden also have a nightly copy on the same machine) |
 | Claude Remote Control | `claude-remote-control` (user unit) | `systemctl --user status claude-remote-control` | How Riley's Claude chats work on this machine |
 | RustDesk | autostart at login | `pgrep -af rustdesk` | Remote screen from the phone, tailnet only |
 | Rust game server | `rust-server` | `journalctl -u rust-server -n 50 --no-pager` | Carbon, 10000x, tailnet only, `100.84.132.3:28015`. RCON password file: never print it |
-| Steam | `steam` | `command -v steam` | |
 
 ## Doing things
 

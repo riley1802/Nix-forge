@@ -7,7 +7,8 @@
 # Upstream llama.cpp v0.8.0 (build b11960), the first release that runs
 # Liquid's d1 decision models and serves /v1/systemone. Same build settings
 # as packages/llama-cpp.nix (CUDA for the 3050 and the 1660 SUPER), only the
-# source differs: that one is the XHToken fork Spark needs, which is older.
+# source differs: that one is the older XHToken fork Spark used. Spark is
+# gone; the file stays because this package is built from it.
 # https://github.com/ggml-org/llama.cpp/releases/tag/v0.8.0
 let
   version = "0.8.0";

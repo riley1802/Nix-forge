@@ -2,9 +2,9 @@
 
 **Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/cassini-knowledge.nix` · **Last checked:** 2026-12-17
 
-Two small llama.cpp servers on the CPU: **Harrier** for embedding text (meaning search for Cassini) and **Qwen3-Reranker-0.6B** for re-ranking search hits. They listen on loopback only; Tailscale Serve gives HTTPS on the same ports for the tailnet. There is no API key: the tailnet is the lock, like [SearXNG](searxng.md) and [Nemotron Speech](nemotron-speech.md).
+Two small llama.cpp servers on the CPU: **Harrier** for embedding text (meaning search for Cassini) and **Qwen3-Reranker-0.6B** for re-ranking search hits. They listen on loopback only; Tailscale Serve gives HTTPS on the same ports for the tailnet. There is no API key: the tailnet is the lock, like [SearXNG](searxng.md).
 
-These are **not** the retired GPU llama.cpp chat servers (ports 8081–8082, 8084–8085, 8087–8088). They are **not** [Spark](spark.md). Spark stays off. Riley asked for these two CPU servers on Dec 17, 2026, as Cassini job 5 step 1.
+These are **not** the retired GPU llama.cpp chat servers (ports 8081–8082, 8084–8085, 8087–8088). They are **not** Spark (port 8083), which was removed on Dec 21, 2026. Riley asked for these two CPU servers on Dec 17, 2026, as Cassini job 5 step 1.
 
 ## At a glance
 | | Harrier | Qwen3 reranker |
@@ -22,7 +22,7 @@ Sources: `modules/services/cassini-knowledge.nix`, `packages/llama-cpp-cpu.nix`,
 - **CPU only.** Both units set `CUDA_VISIBLE_DEVICES=""` and pass **`-ngl 0`**. llama-server's default is auto, which would use a GPU on this desktop. The package builds the tools server and skips v0.8.0's unified `llama` binary, which does not compile (its include path is empty).
 - **Harrier:** `microsoft/harrier-oss-v1-0.6b` as Q8_0 GGUF (`harrier-oss-v1-0.6B-Q8_0.gguf`, 639,447,872 bytes, MIT). Store hash `sha256-+XCSvXP2gUuLEXDKhVBxvEaLX6LPYabefh0sSopqULA=` (file sha256 hex `f97092bd73f6814b8b1170ca855071bc468b5fa2cf61a6de7e1d2c4a8a6a50b0`). 1024-dimensional embeddings, last-token pooling, L2 norm; the model allows 32768 context but the server slot is **8192** (`-c 8192`). Alias `harrier-oss-v1-0.6b`.
 - **Reranker:** official `ggml-org/Qwen3-Reranker-0.6B` Q8_0 (`qwen3-reranker-0.6b-q8_0.gguf`, 639,153,184 bytes, Apache-2.0). Store hash `sha256-IsmXnOT7zcWs3DEMZkHDJ5fv8aqYC496Lbio6iNCmkg=` (file sha256 hex `22c9979ce4fbcdc5acdc310c6641c32797eff1aa980b8f7a2db8a8ea23429a48`). Alias `qwen3-reranker-0.6b`.
-- **Build:** `llama-cpp-cpu` is ggml-org llama.cpp **v0.8.0** (commit `8642541b255bfb5dc39cd351a178be09013a55d6`), with no CUDA. Spark's GPU packages are unchanged.
+- **Build:** `llama-cpp-cpu` is ggml-org llama.cpp **v0.8.0** (commit `8642541b255bfb5dc39cd351a178be09013a55d6`), with no CUDA.
 - **Process:** user `cassini-knowledge`, home `/var/lib/cassini-knowledge`, 8 threads, `-np 1`, `LLAMA_CACHE` under `/var/lib/cassini-knowledge/cache`. Memory caps: 6 GiB (Harrier), 4 GiB (reranker).
 - **Tailscale Serve** on 8086 and 8110 when the module is on. **Homepage** cards in the AI group (Harrier: magnify; reranker: text-search), status from `/health`.
 

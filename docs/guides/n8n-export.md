@@ -2,7 +2,7 @@
 
 **Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/n8n-export.nix` · **Last checked:** 2026-12-08
 
-Every night at 4 AM this saves a JSON copy of every n8n workflow, one file per workflow, and keeps 30 nights. It is the safety net for letting Nod edit workflows: if Nod (or you) breaks a workflow and nobody notices for a few days, the version from before is still here.
+Every night at 4 AM this saves a JSON copy of every n8n workflow, one file per workflow, and keeps 30 nights. It is the safety net for edits: if you (or an agent) break a workflow and nobody notices for a few days, the version from before is still here.
 
 Why it is needed: n8n keeps old versions of each workflow, but without a paid licence it throws them away after 24 hours. After that, n8n alone cannot roll back.
 
@@ -19,19 +19,19 @@ Why it is needed: n8n keeps old versions of each workflow, but without a paid li
 | Not in it | saved credentials (passwords, API keys, sign-ins). Workflows only point to them; they stay in n8n's own database |
 
 ## How it's set up
-Sources: `modules/services/n8n-export.nix`, `modules/services/n8n.nix`, `modules/infra/backup.nix` (alert pattern), n8n's CLI docs (https://docs.n8n.io/hosting/cli-commands/#export-workflows-and-credentials).
+Sources: `modules/services/n8n-export.nix`, `modules/services/n8n.nix`, n8n's CLI docs (https://docs.n8n.io/hosting/cli-commands/#export-workflows-and-credentials).
 
-- Riley's picks (Dec 8, 2026): Nod connects to n8n with an access token and every workflow is switched on for it; Nod asks before it publishes, unpublishes, archives or runs a workflow; the safety net is this nightly export; keep 30 nights. The 4 AM time was my choice, an hour before the restic backup's 5 AM; change it any time (see Change its settings).
+- Riley's pick (Dec 8, 2026): this nightly export as the safety net, kept 30 nights. The 4 AM time was my choice; change it any time (see Change its settings).
 - n8n runs as a systemd "dynamic user" called `n8n`, with its data in `/var/lib/private/n8n`. The export unit uses the same user name, the same data folder and n8n's own settings, so the export command opens n8n's own database. n8n keeps running while the export runs.
 - `--backup` means: every workflow, pretty-printed, one file each. Archived workflows are included.
 - Each run writes into a hidden `.partial-…` folder first and renames it to the run's time only if the export worked. A folder with a time name is a complete night.
 - If n8n has no workflows yet, the run saves nothing and still counts as fine.
 - The export folder is root only (that is how systemd dynamic users work). `n8n-export-copy` asks for your password through pkexec, copies one night into your home and makes you the owner.
-- When the restic backup is on, it copies `/var/lib/private`, which includes these exports. The backup is off today.
+- These copies are on the same disk as n8n itself. Nothing sends them anywhere else.
 - Needs `services/n8n` on. Turning this on adds the line to `hosts/nixos/default.nix` below.
 
 ## Hook it up
-Nothing to do. It starts on its own at the deploy that adds it, and that first run makes a copy before Nod is connected.
+Nothing to do. It starts on its own at the deploy that adds it.
 
 Check after the deploy:
 ```sh

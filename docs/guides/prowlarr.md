@@ -16,7 +16,7 @@ Prowlarr keeps the list of torrent indexers (search sites) in one place and hand
 
 ## How it's set up
 
-Source files: `modules/services/arr/prowlarr.nix`, `modules/network/pia.nix`, `README.md` ("Media stack", "VPN"), `lessons.md` ("Media stack and PIA").
+Source files: `modules/services/arr/prowlarr.nix`, `modules/network/pia.nix`, `README.md` ("Media stack", "VPN"), `docs/agents/lessons.md` ("Media stack and PIA").
 
 - Stock NixOS `services.prowlarr` module. It runs as a systemd dynamic user, which is why its data sits in `/var/lib/private/prowlarr` with `/var/lib/prowlarr` pointing there (`pia.nix` comment).
 - `bindaddress = "*"`; the firewall opens 9696 only on `tailscale0`, for the web page.
@@ -36,7 +36,7 @@ Menu names inside Prowlarr come from the app, not from this repo.
 Set inside Prowlarr (Settings > Apps) and stored in its database:
 
 - **Sonarr** `http://127.0.0.1:8989`, **Radarr** `http://127.0.0.1:7878`, **Lidarr** `http://127.0.0.1:8686`, each with that app's API key.
-- The app profile id is `1`, and the sync categories must include `8000` (`lessons.md`, Oct 28; a profile id of 0 and missing categories broke the sync before).
+- The app profile id is `1`, and the sync categories must include `8000` (`docs/agents/lessons.md`, Oct 28; a profile id of 0 and missing categories broke the sync before).
 - Check: in each of Sonarr, Radarr and Lidarr, Settings > Indexers lists the indexers Prowlarr pushed.
 
 ## Use it
@@ -159,7 +159,7 @@ Then `systemctl is-active prowlarr.service`.
 
 - **Indexers, apps, sync:** inside Prowlarr; saved in its database.
 - **Port and firewall:** `modules/services/arr/prowlarr.nix`.
-- **VPN routing and kill switch:** the `prowlarrVpnRoute` script and the `prowlarr` service block in `modules/network/pia.nix`. Do not add an IPv6 reject rule for this service; it hung the .NET indexers before (`lessons.md`).
+- **VPN routing and kill switch:** the `prowlarrVpnRoute` script and the `prowlarr` service block in `modules/network/pia.nix`. Do not add an IPv6 reject rule for this service; it hung the .NET indexers before (`docs/agents/lessons.md`).
 
 Commit and push on `staging` after a `.nix` change.
 

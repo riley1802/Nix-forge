@@ -19,7 +19,8 @@
 #
 # His rule (Dec 6 2026): every service on any of his devices that is on
 # Tailscale goes on this page, and the page is kept current whenever a
-# service changes. Services without Tailscale stay off it. See nix-agent.md.
+# service changes. Services without Tailscale stay off it. See
+# docs/agents/nix-agent.md.
 #
 # Widget keys (Immich photo counts, Jellyfin stats) are not in git: Riley runs
 # `pkexec homepage-keys` once and pastes each key (docs/guides/homepage.md).
@@ -74,7 +75,6 @@ let
     "shield-key"
     "rss"
     "sitemap"
-    "robot-outline"
     "cellphone-link"
     "remote-desktop"
     "gauge"
@@ -94,7 +94,6 @@ let
     "spider-web"
     "cellphone-text"
     "connection"
-    "weather-night"
     "format-list-checks"
   ];
   icon = name: "/icons/white/${name}.svg";
@@ -127,7 +126,7 @@ in
       inherit package;
       listenPort = port;
       # The Host header arrives as the MagicDNS name through Serve, and as
-      # 127.0.0.1:PORT on this PC (lessons.md, Jul 18 2026).
+      # 127.0.0.1:PORT on this PC (docs/agents/lessons.md, Jul 18 2026).
       allowedHosts = lib.concatStringsSep "," [
         "${tailnetHost}:${toString port}"
         tailnetHost
@@ -349,12 +348,6 @@ in
               description = "Workflows";
               siteMonitor = local 5678 "/healthz";
             })
-            (card "Nod" {
-              icon = icon "robot-outline";
-              href = serve 4310;
-              description = "n8n Labs agent";
-              siteMonitor = local 4310 "";
-            })
             (card "Cassini hub" {
               icon = icon "cellphone-link";
               href = serve 8443;
@@ -445,18 +438,6 @@ in
               href = "${serve 11235}/playground";
               description = "Web pages to Markdown for agents (token needed)";
               siteMonitor = local 11235 "/health";
-            })
-            (card "OpenHands" {
-              icon = icon "robot-outline";
-              href = serve 8100;
-              description = "Coding agent for the day (key needed)";
-              siteMonitor = local 8100 "/canvas/";
-            })
-            (card "OpenHands Night" {
-              icon = icon "weather-night";
-              href = serve 8101;
-              description = "Coding agent for the night (key needed)";
-              siteMonitor = local 8101 "/canvas/";
             })
           ]
           ++ lib.optionals config.my.services.minicpm-ocr.enable [

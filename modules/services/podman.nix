@@ -21,7 +21,7 @@ in
     virtualisation.podman = {
       enable = true;
       # Serves Podman's Docker-compatible API on /run/docker.sock, so tools
-      # that expect Docker (OpenHands' sandbox) can try Podman first.
+      # that expect Docker (docker-compose, Portainer) work on Podman.
       # Only members of the podman group can use it.
       dockerSocket.enable = true;
     };

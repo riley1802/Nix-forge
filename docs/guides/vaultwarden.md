@@ -16,7 +16,7 @@ Vaultwarden is a Bitwarden-compatible password server. The Bitwarden apps on the
 | Secrets | none in this repo. Your vault is encrypted with your master password, which only you know |
 
 ## How it's set up
-Sources: `modules/services/vaultwarden.nix`, `modules/network/tailscale.nix`, `modules/infra/backup.nix`, `hosts/nixos/default.nix`.
+Sources: `modules/services/vaultwarden.nix`, `modules/network/tailscale.nix`, `hosts/nixos/default.nix`.
 
 - The process listens on `127.0.0.1:8222` (`ROCKET_ADDRESS`, `ROCKET_PORT`). Tailscale Serve gives HTTPS on 8222 of the tailnet name; the Bitwarden apps require HTTPS. `domain` is `nixos.taile9f484.ts.net:8222`.
 - Database: SQLite, one file in `/var/lib/vaultwarden`. It does not use the shared Postgres.
@@ -24,7 +24,7 @@ Sources: `modules/services/vaultwarden.nix`, `modules/network/tailscale.nix`, `m
 - Admin page: off (no `ADMIN_TOKEN`). No mail server, so no email verification and no invites by mail. Push sync (Bitwarden's relay) is off; apps pick up changes when they open or refresh.
 - Off the tailnet: the apps keep an encrypted copy and can unlock and read it, but cannot save or change logins until they reach the server again.
 - **Backup timer:** the NixOS Vaultwarden module's `backup-vaultwarden.service` copies the database with SQLite's online backup, plus the other files (keys, attachments), into `/var/backup/vaultwarden`. This repo sets its timer to `04:45` every day and creates the folder (the backup script stops if it is missing).
-- **Off-site copy is not running yet.** The idea is that the nightly restic run at 05:00 (`modules/infra/backup.nix`, see [Backup](backup.md)) sends `/var/backup/vaultwarden` to Google Drive. But `my.infra.backup.enable` is `false` in `hosts/nixos/default.nix`, so today the copy only sits on this same disk.
+- **There is no off-site backup.** The nightly backup module was removed on Dec 21, 2026 (it had never run). The 04:45 copy sits on this same disk, so if the disk dies, the server's data and its copy go together. Until a backup is rebuilt, export the vault from a Bitwarden app now and then and keep that file somewhere else.
 
 ## Hook it up
 1. **Phone, Minty and browser: Tailscale.**

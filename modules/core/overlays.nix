@@ -21,8 +21,6 @@ in
   # lib.getExe calls keep server and ML on the same release.
   # https://github.com/NixOS/nixpkgs/blob/6713828a351efa628b025a1adf7f43cbf8597513/pkgs/by-name/im/immich/package.nix
   # https://github.com/NixOS/nixpkgs/blob/31ecbaca1bdefa45dffc409f0250bd8039ea0010/pkgs/by-name/im/immich/package.nix
-  # pi-coding-agent: nixos-26.05 is 0.75.4; this pin is 1.4.0, which has
-  # models.json and ~/.pi/agent/skills.
   # maestro (Android UI test flows + its MCP server): nixos-26.05 is 2.5.1;
   # this pin is 2.11.0.
   # claude-code: nixos-26.05 is 2.1.223; Remote Control sessions from Claude
@@ -30,8 +28,6 @@ in
   # qwen-code (Qwen's terminal agent, drives Android tests with Qwen3.6):
   # nixos-26.05 is 0.16.0; this pin is 0.26.0, which has modelProviders and
   # picture input for OpenAI-style servers like PolyStrata.
-  # gemini-cli (Google's terminal agent, builds Cassini's job plans):
-  # nixos-26.05 is 0.25.2; this pin is 0.47.0.
   nixpkgs.overlays = [
     (
       _final: prev:
@@ -45,11 +41,9 @@ in
           sonarr
           immich
           rustdesk-flutter
-          pi-coding-agent
           maestro
           claude-code
           qwen-code
-          gemini-cli
           ;
         code-cursor = unstable.code-cursor.overrideAttrs (
           old:

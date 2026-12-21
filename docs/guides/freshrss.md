@@ -15,7 +15,7 @@ FreshRSS is one feed reader for news, blogs, YouTube channels and subreddits, re
 | Secrets | none in this repo. The API password is set by you in the web page |
 
 ## How it's set up
-Sources: `modules/services/freshrss.nix`, `modules/network/tailscale.nix`, `modules/infra/backup.nix`, `modules/services/jarvis-hub/jarvis-hub.nix` (shared Postgres note).
+Sources: `modules/services/freshrss.nix`, `modules/network/tailscale.nix`, `modules/services/jarvis-hub/jarvis-hub.nix` (shared Postgres note).
 
 - nginx listens on `127.0.0.1:8095` only. Tailscale Serve gives HTTPS on 8095 of the tailnet name. `baseUrl` is `https://nixos.taile9f484.ts.net:8095`.
 - Sign-in: none (`authType = "none"`). The tailnet is the lock: anyone on it lands in the `admin` user. Riley's pick.
@@ -23,7 +23,7 @@ Sources: `modules/services/freshrss.nix`, `modules/network/tailscale.nix`, `modu
 - Database: the desktop's shared Postgres. The module adds a `freshrss` database and a `freshrss` role that owns it. FreshRSS connects over the socket folder `/run/postgresql` as the `freshrss` system user with peer auth (no password). `freshrss-config` and `freshrss-updater` wait for `postgresql-setup.service`.
 - Starting feeds: the original 20 plus the Cards sources added Dec 19 2026 and 41 more added Dec 21 2026 (about 4 more per category, 104 in all), in 12 categories (NixOS, Self-hosting, Local AI, Rust, Astronomy, Gaming, Tech news, Homelab, Local news, U.S. news, National news, World news), written into an OPML file and imported by `freshrss-feeds.service`. It leaves a stamp file in the data folder named after a hash of the list. Changing the list in the module imports it again; FreshRSS skips feeds that already exist, and feeds you deleted stay deleted until the list changes.
 - Feed refresh: the upstream `freshrss-updater.timer`. Its schedule comes from the NixOS FreshRSS module, not this repo.
-- Backup ([Backup](backup.md)): `modules/infra/backup.nix` would dump Postgres (articles and feeds) and copy the data folder (settings), but `my.infra.backup.enable` is `false` today, so **no automatic backup runs yet**.
+- **There is no off-site backup.** The nightly backup module was removed on Dec 21, 2026 (it had never run). Your articles and feeds are in Postgres; the settings are in the data folder.
 
 ## Hook it up
 1. **Open it.**

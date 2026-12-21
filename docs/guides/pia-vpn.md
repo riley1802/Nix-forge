@@ -16,7 +16,7 @@ A Private Internet Access WireGuard tunnel used only by the torrent side of the 
 
 ## How it's set up
 
-Source files: `modules/network/pia.nix`, `modules/services/arr/qbittorrent.nix`, `modules/services/arr/prowlarr.nix`, `secrets/secrets.nix`, `README.md` ("VPN", "Media stack"), `lessons.md` ("Media stack and PIA").
+Source files: `modules/network/pia.nix`, `modules/services/arr/qbittorrent.nix`, `modules/services/arr/prowlarr.nix`, `secrets/secrets.nix`, `README.md` ("VPN", "Media stack"), `docs/agents/lessons.md` ("Media stack and PIA").
 
 **What goes through the tunnel**
 
@@ -224,7 +224,7 @@ gh run list --workflow check.yml --limit 3
 
 ## Change its settings
 
-- **PIA login:** edit the secret with the two commands below. It needs one of the keys listed in `secrets/secrets.nix` (yours, the desktop's, or the Minty recovery key). In the editor, line 1 is the username and line 2 the password. Then commit and push the `.age` file on `staging`; the new login is used after the deploy, not after a plain restart (`nix-agent.md`).
+- **PIA login:** edit the secret with the two commands below. It needs one of the keys listed in `secrets/secrets.nix` (yours, the desktop's, or the Minty recovery key). In the editor, line 1 is the username and line 2 the password. Then commit and push the `.age` file on `staging`; the new login is used after the deploy, not after a plain restart (`docs/agents/nix-agent.md`).
 
 ```sh
 cd /etc/nixos/secrets
@@ -251,7 +251,7 @@ Commit and push on `staging`.
 | Slow torrents, few peers | Forwarded port not applied | `journalctl -u pia-port-forward.service -n 20 --no-pager` | `sudo systemctl start pia-port-forward.service` |
 | Port-forward log says `no PIA server record matches the tunnel endpoint` | Server list changed | `sudo cat /var/lib/pia/connection.tsv` | `sudo systemctl restart pia-wireguard.service` |
 | `pia-wireguard` refuses to start ("start request repeated too quickly") | 5 starts in 5 minutes | `systemctl status pia-wireguard.service --no-pager` | `sudo systemctl reset-failed pia-wireguard.service`, then start it |
-| Whole desktop slow after a change | The full desktop was put on the VPN (was ~1.1 MB/s, `lessons.md`) | `ip route show default` should use `enp132s0` | Keep the split tunnel |
+| Whole desktop slow after a change | The full desktop was put on the VPN (was ~1.1 MB/s, `docs/agents/lessons.md`) | `ip route show default` should use `enp132s0` | Keep the split tunnel |
 
 ## Remove it
 

@@ -386,7 +386,7 @@ mkdir -p "$d" && sed '/^<!-- END OF CORE/q' "$SKILL" > "$d/SKILL.md"
 ```
 
 - Pi doesn't always load a skill on its own. Force it with `/skill:nixos-managing`.
-- Start the agent in `/etc/nixos`. Pi then auto-loads `AGENTS.md` from the repo (R7), which points the model at `nixctl map`. On this computer `AGENTS.md` is the short loader (nixctl rules plus a pointer); the machine rules live in `nix-agent.md`.
+- Start the agent in `/etc/nixos`. Pi then auto-loads `AGENTS.md` from the repo (R7), which points the model at `nixctl map`. On this computer `AGENTS.md` is the short loader (nixctl rules plus a pointer); the machine rules live in `docs/agents/nix-agent.md`.
 - LFM3-1.7B settings (Liquid's recommendation): `--temp 0.1 --top-k 50 --repeat-penalty 1.1`.
 
 **Install for Cursor.** Cursor is a large model, so it gets this whole file, not the Part 1 cut. One copy stays in the repo; Cursor finds it through symlinks:

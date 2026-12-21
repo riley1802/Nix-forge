@@ -17,7 +17,7 @@ Riley never wants auto-merge. You open PRs; he says "merge"; then you merge ever
 1. Branch from the latest target branch: `git fetch origin && git switch -c agent/<short-topic> origin/<target>`. In Nix-forge, first check that `git rev-list --count origin/staging..origin/main` prints 0. If it doesn't, `staging` is behind `main`: say so in your report and don't open your PR until a sync PR (below) is merged.
 2. Commit each change with a short message. One PR per topic.
 3. Before you open the PR, list the other open PRs. If one edits the same file, say so in your report: whichever merges second will conflict.
-4. Pushing a work branch and opening a PR is part of any build task he asked for; it is how he reviews your work. Push your branch only (`git push -u origin agent/<short-topic>`). Never push `staging` or `main` directly. Where `nix-agent.md` says to commit and push `staging`, this skill is newer and wins.
+4. Pushing a work branch and opening a PR is part of any build task he asked for; it is how he reviews your work. Push your branch only (`git push -u origin agent/<short-topic>`). Never push `staging` or `main` directly. Where `docs/agents/nix-agent.md` says to commit and push `staging`, this skill is newer and wins.
 5. Open the PR with `gh`. Use the repo's PR template if it has one. Otherwise the description is:
    - **Before:** what he sees today.
    - **After:** what he'll see once it's merged.

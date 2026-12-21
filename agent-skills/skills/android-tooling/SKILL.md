@@ -12,7 +12,7 @@ All phone tooling lives on the **desktop** (`nixos`): one Android SDK (`/etc/and
 - **The emulator by default.** `cassini-test`, API 36, a foldable profile, headless, shows in adb as `emulator-5554`.
 - **The Fold** (Riley's real phone, on the desktop's USB cable) only for what the emulator can't show: the cover screen and folding, passkeys and fingerprint, real mic and speaker, Samsung One UI, real networks.
   - Use it only when it already shows in the device list. Never ask Riley to plug it in.
-  - By day, ask Riley before using it. At night the overnight agent may use it when it is listed (his Dec 8 pick).
+  - By day, ask Riley before using it.
   - On the Fold never uninstall, `pm clear`, clear app data, touch other apps, change settings, or send, post or pay. `adb install -r` of the app under test is fine (it keeps data).
 - With both connected, always name the device (`adb -s SERIAL`, `maestro --device SERIAL`, the device id in `mobile_*` tools).
 

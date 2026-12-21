@@ -49,7 +49,7 @@ Check: Bazarr's Series and Movies pages list your library.
 ls /vault/media/library/movies
 ```
 
-4. **Prefer text subtitles.** Image subtitles (PGS) force Jellyfin to re-encode the picture; text ones (SRT) do not (`modules/services/arr/av1-trial/PLAYBACK-TEST.md`).
+4. **Prefer text subtitles.** Image subtitles (PGS) force Jellyfin to re-encode the picture; text ones (SRT) do not.
 
 ## Start, stop, restart
 

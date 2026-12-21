@@ -16,7 +16,7 @@ Sonarr runs the TV library: it tracks the shows Riley wants, asks Prowlarr for t
 
 ## How it's set up
 
-Source files: `modules/services/arr/sonarr.nix`, `modules/core/overlays.nix`, `modules/services/arr/media.nix`, `modules/network/pia.nix`, `modules/infra/backup.nix`, `README.md` ("Media stack", "ntfy"), `lessons.md`.
+Source files: `modules/services/arr/sonarr.nix`, `modules/core/overlays.nix`, `modules/services/arr/media.nix`, `modules/network/pia.nix`, `README.md` ("Media stack", "ntfy"), `docs/agents/lessons.md`.
 
 - Stock NixOS `services.sonarr` module, group `media`, so it can read and write `/vault/media`.
 - The package comes from the nixpkgs-unstable pin (`modules/core/overlays.nix`), because the 26.05 version was behind (4.0.19 vs 4.0.20).
@@ -25,7 +25,6 @@ Source files: `modules/services/arr/sonarr.nix`, `modules/core/overlays.nix`, `m
 - It needs `services/arr/media` (a build check enforces this) and stops if the game drive goes away. See [Media layout](media-layout.md).
 - Sonarr is not on the VPN. Only its searches through [Prowlarr](prowlarr.md) and the downloads in [qBittorrent](qbittorrent.md) use the tunnel.
 - `pia-health` (see [PIA VPN](pia-vpn.md)) can stop and start Sonarr after the VPN recovers, to clear indexer back-off, and then triggers an RSS sync on Sonarr's API (`/api/v3/command`).
-- The nightly backup (`modules/infra/backup.nix`, currently off) lists `/var/lib/sonarr`.
 
 Menu names inside Sonarr come from the app, not from this repo.
 
@@ -47,7 +46,7 @@ These are set inside Sonarr and stored in its database, not in the repo.
 1. **Open it.** `http://127.0.0.1:8989` on the desktop. Check: the series list loads.
 2. **Add a show.** Add New, search, pick the root folder `/vault/media/library/tv`, choose a quality profile, add with search. Why: Sonarr then searches Prowlarr and sends a torrent to qBittorrent. Check: Activity > Queue shows the episode downloading.
 3. **Watch the import.** When qBittorrent finishes, Sonarr moves the file into the show's folder under `/vault/media/library/tv` and Jellyfin picks it up. Check: the episode turns from missing to downloaded, and your phone gets a `shows` notification.
-4. **Fix a stuck grab.** Activity > Queue, remove the item with "blocklist" and search again. Why: a stalled grab blocks a replacement until it is removed (`lessons.md`, Nov 12). Cleanuparr does this automatically after 3 strikes when its cleaner is on.
+4. **Fix a stuck grab.** Activity > Queue, remove the item with "blocklist" and search again. Why: a stalled grab blocks a replacement until it is removed (`docs/agents/lessons.md`, Nov 12). Cleanuparr does this automatically after 3 strikes when its cleaner is on.
 
 ## Start, stop, restart
 
@@ -146,7 +145,7 @@ Then `systemctl is-active sonarr.service`.
 | Symptom | Cause | Check | Fix |
 |---|---|---|---|
 | Page down | Service stopped, often because the game drive is not mounted | `systemctl is-active sonarr.service` and `findmnt /vault/media` | Fix the drive ([Media layout](media-layout.md)), then `sudo systemctl start sonarr.service` |
-| Chrome will not open the `ts.net` address | Chrome upgrades `http://*.ts.net` to HTTPS (`lessons.md`) | open `http://127.0.0.1:8989` on the desktop | Use the tailnet IP (`tailscale ip -4`) with `:8989` |
+| Chrome will not open the `ts.net` address | Chrome upgrades `http://*.ts.net` to HTTPS (`docs/agents/lessons.md`) | open `http://127.0.0.1:8989` on the desktop | Use the tailnet IP (`tailscale ip -4`) with `:8989` |
 | "Download client unavailable", connection refused to 127.0.0.1:8080 | qBittorrent not running yet | `systemctl is-active qbittorrent.service` | See [qBittorrent](qbittorrent.md) |
 | All indexers unavailable | VPN down, so Prowlarr cannot search | `systemctl status pia-health.service --no-pager` | See [PIA VPN](pia-vpn.md); `pia-health` clears the back-off once the tunnel recovers |
 | Says the download folder is invisible, import fails with permission denied | The media view lost its group settings | `ls -ld /vault/media/downloads/tv` should show group `media` | See [Media layout](media-layout.md) |

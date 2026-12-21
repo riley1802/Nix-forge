@@ -16,7 +16,7 @@ Cleanuparr watches the download queues of Sonarr, Radarr, Lidarr and qBittorrent
 
 ## How it's set up
 
-Source files: `modules/services/arr/cleanuparr.nix`, `modules/network/tailscale.nix`, `modules/services/arr/media.nix`, `README.md` ("Media stack"), `lessons.md` (Nov 12).
+Source files: `modules/services/arr/cleanuparr.nix`, `modules/network/tailscale.nix`, `modules/services/arr/media.nix`, `README.md` ("Media stack"), `docs/agents/lessons.md` (Nov 12).
 
 - nixpkgs has no Cleanuparr, so the module downloads the official 2.10.12 Linux build from GitHub (pinned by hash) and runs it in a small compatibility wrapper (an "FHS env", which gives it the usual Linux file layout it expects).
 - Its own system user `cleanuparr`, also in the `media` group, so it sees `/vault/media/downloads` exactly as qBittorrent does. That is why the download-directory mapping in its client settings stays empty.
@@ -40,7 +40,7 @@ All set inside Cleanuparr and saved in `/var/lib/cleanuparr`:
 1. **Open it.** Use the Cleanuparr launcher in the app menu, or `https://nixos.taile9f484.ts.net:11011` from another tailnet device. Check: the page loads.
 2. **First visit creates the login** (`README.md`). Pick a username and password and keep them in your password manager. Check: you land on the main page after signing in.
 3. **Turn Dry run on first** in its General page. Why: with Dry run off, an enabled cleaner really deletes downloads. Check: the General page shows Dry run on.
-4. **Enable a cleaner.** The stall rule named `stalled` removes a stalled grab after 3 strikes (`lessons.md`, Nov 12), so Sonarr, Radarr or Lidarr can search for a replacement. With Dry run on, read its log to see what it would have removed before turning Dry run off.
+4. **Enable a cleaner.** The stall rule named `stalled` removes a stalled grab after 3 strikes (`docs/agents/lessons.md`, Nov 12), so Sonarr, Radarr or Lidarr can search for a replacement. With Dry run on, read its log to see what it would have removed before turning Dry run off.
 
 ## Start, stop, restart
 

@@ -246,7 +246,7 @@ let
     '';
   };
 
-  # The overnight agent on Minty reaches the phone tools through this, and
+  # Agents on Minty reach the phone tools through this, and
   # only this: its SSH key is authorized with command="android-remote-gate",
   # so whatever it asks for, sshd runs this script, which reads the request
   # from $SSH_ORIGINAL_COMMAND (Riley's pick, Dec 8 2026: a phone-tools key,

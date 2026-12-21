@@ -3,7 +3,7 @@
 # Riley's picks, Dec 8 2026 (overnight agent / brain-dump thread): research
 # goes through local search services on this desktop, SearXNG for search and
 # Crawl4AI for reading pages (services/crawl4ai.nix). It was removed earlier;
-# his pick brings it back (nix-agent.md).
+# his pick brings it back (docs/agents/nix-agent.md).
 #
 # - The stock NixOS module (services.searx) with pkgs.searxng, no container.
 # - Listens on 127.0.0.1 only. Tailscale Serve gives HTTPS on the same port of

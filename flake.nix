@@ -65,23 +65,11 @@
           postgresql = inputs.self.nixosConfigurations.nixos.config.services.postgresql.package;
           src = inputs.self.nixosConfigurations.nixos.config.my.services.jarvis-hub.source;
         };
-        # The OpenHands night script's.
-        openhands-overnight = import ./checks/openhands-overnight.nix {
-          pkgs = nixpkgs.legacyPackages.x86_64-linux;
-        };
-        # The OpenHands units' start commands, with the PATH systemd gives them.
-        openhands-unit-path = import ./checks/openhands-unit-path.nix {
-          pkgs = nixpkgs.legacyPackages.x86_64-linux;
-          nixos = inputs.self.nixosConfigurations.nixos.config;
-        };
-        # The backup module in a test VM: backs up, prunes, restores.
+        # The What's running page: its own tests, and its units in a test VM.
         whats-running = import ./checks/whats-running.nix {
           pkgs = nixpkgs.legacyPackages.x86_64-linux;
         };
         whats-running-unit = import ./checks/whats-running-unit.nix {
-          pkgs = nixpkgs.legacyPackages.x86_64-linux;
-        };
-        backup = import ./checks/backup.nix {
           pkgs = nixpkgs.legacyPackages.x86_64-linux;
         };
       };

@@ -15,7 +15,7 @@ A small local command gate for the Discord operator. A caller on this computer s
 | Secrets | `/var/lib/nixctl-bridge/token` (made on first start, mode 0600) |
 
 ## How it's set up
-Sources: `modules/services/nixctl-bridge.nix`, README sections "System configuration" and "nixctl-bridge", `nix-agent.md`.
+Sources: `modules/services/nixctl-bridge.nix`, README sections "System configuration" and "nixctl-bridge", `docs/agents/nix-agent.md`.
 
 - `nixctl-bridge.service` runs a Python HTTP server as your user (`rileyt`, group `users`) in `/etc/nixos`, with `PATH=/run/current-system/sw/bin`. It restarts 5 s after a failure.
 - State folder `/var/lib/nixctl-bridge` (mode 0700, yours). On first start the server makes a random token in `token` (0600). Every request must send the header `X-Nixctl-Token` with that value, or it gets HTTP 401.

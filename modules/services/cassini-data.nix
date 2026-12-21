@@ -5,15 +5,11 @@
 #   /data/postgres-index  a Postgres tablespace, "cassini_index", for the
 #                         search-index (Harrier embedding) tables
 #   /data/cache           caches that can be rebuilt
-#   /data/mail            the Maildir (made by services/cassini-mail)
 #
 # Core records (the hub's chat, history, schedule, health) stay in the shared
 # Postgres on the root disk, in the default tablespace. Only tables created
 # with TABLESPACE cassini_index land on /data. Nothing here is created for
 # the tables themselves: the hub makes them when the search index is built.
-#
-# The backup (infra/backup) copies /data but leaves out mail, the index
-# tablespace and cache; see modules/infra/backup.nix.
 {
   config,
   lib,

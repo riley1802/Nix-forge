@@ -1,20 +1,19 @@
 # Your agent skills (Qwen Code and opencode on Minty)
 
-**Device:** Minty · **Hand-made, files in `agent-skills/`, `pi/skills/nixos-managing/` and `minty/agent-skills/`** · **Last checked:** 2026-12-08
+**Device:** Minty · **Hand-made, files in `agent-skills/` and `minty/agent-skills/`** · **Last checked:** 2026-12-08
 
 Skills are short instruction files that teach your local agents your setup, so Qwen4 doesn't guess. Each skill covers one area (your machines, the local models, changing the desktop, the phone tools, and so on) and is loaded only when a task needs it, so the model's context stays small. `my-setup` is the index: it lists every skill and what it covers.
 
-Qwen Code and opencode on Minty read them from links into your Nix-forge clone, so a `git pull` updates them. The overnight agent only gets its own `overnight-agent` skill, which the desktop puts in every night task.
+Qwen Code and opencode on Minty read them from links into your Nix-forge clone, so a `git pull` updates them.
 
 ## At a glance
 
 | Item | Value |
 |---|---|
-| Where the skills live | `~/Nix-forge/agent-skills/skills/<name>/SKILL.md` (plus `~/Nix-forge/pi/skills/nixos-managing/`) |
+| Where the skills live | `~/Nix-forge/agent-skills/skills/<name>/SKILL.md` |
 | Qwen Code reads | `~/.qwen/skills/<name>` (links) and `~/.qwen/QWEN.md` (always-on rules) |
 | opencode reads | `~/.config/opencode/skills/<name>` (links) and `~/.config/opencode/AGENTS.md` → `agent-skills/riley-core.md` |
 | Claude Code and Cursor read | `~/.claude/skills/<name>` (links; your pick Dec 19 2026). Cursor's docs list `~/.claude/skills` among the folders it loads |
-| Overnight agent | its own skill only, put into each task by the night script on the desktop |
 | Link command | `bash ~/Nix-forge/minty/agent-skills/link-skills.sh` |
 | Check command | `bash ~/Nix-forge/minty/agent-skills/link-skills.sh --check` |
 | Unit | none (files only) |
@@ -30,23 +29,22 @@ Qwen Code and opencode on Minty read them from links into your Nix-forge clone, 
 | `nix-forge-changes` | changing the desktop from any machine: PR flow, the new-service checklist, lint, deploy check, rollback |
 | `nixos-managing` | the `nixctl` command, on the desktop only |
 | `android-tooling` | emulator and Fold: adb, Maestro, the mobile tools, the phone gate from Minty |
-| `desktop-ai-services` | Cassini hub, voice, speech, router, SearXNG, Crawl4AI, n8n, Nod |
+| `desktop-ai-services` | Cassini hub, voice, speech, router, SearXNG, Crawl4AI, n8n |
 | `monitoring-alerts` | health checks, logs, Prometheus, Loki, Grafana, Uptime Kuma, ntfy |
 | `desktop-core` | disks, Postgres, Podman, Tailscale Serve, firewall, DNS, GPUs, Vaultwarden, runners, Homepage |
-| `media-stack` | Jellyfin, Immich, the *arr apps, qBittorrent, the PIA VPN, the AV1 loop |
+| `media-stack` | Jellyfin, Immich, the *arr apps, qBittorrent, the PIA VPN |
 | `cassini-and-ledger-rush` | working in the two app repos: what to read, how to test, what never to touch |
 | `working-with-riley` | who you are and your rules (the long one) |
 | `task-workflow` | from your ask to a verified result |
 | `pr-merge-flow` | branches, PRs, merging only on your "merge" |
-| `overnight-agent` | how the night agent works and files what it finds |
 
 Each is about 600 to 1,100 tokens, except `working-with-riley` (about 6,600). Only the name and one-line description of each sit in the model's context until it loads one.
 
 ## How it's set up
 
 - Every skill is a folder with a `SKILL.md`: a `name`, a `description` that says when to use it, then the facts. The description is what the model sees first, so it lists the words a task would use (port numbers, unit names, "Flint", "emulator").
-- Facts in the skills come from the master guide, the service guides, `nix-agent.md`, the host config and the Cassini and Ledger Rush repos' own rules, as of Dec 8 2026.
-- `link-skills.sh` makes one link per skill in each agent's skill folder (Qwen Code, opencode, and `~/.claude/skills` for Claude Code and Cursor). It never deletes, and it leaves a real folder with the same name alone (it says SKIP).
+- Facts in the skills come from the master guide, the service guides, `docs/agents/nix-agent.md`, the host config and the Cassini and Ledger Rush repos' own rules, as of Dec 8 2026.
+- `link-skills.sh` makes one link per skill in each agent's skill folder (Qwen Code, opencode, and `~/.claude/skills` for Claude Code and Cursor). It never deletes a skill or a real folder (it says SKIP); the only thing it removes is a link into this clone whose skill no longer exists (it says PRUNED).
 - Your other ~200 skills in `~/.agents/skills` stay as they are. Your skills' names are distinct so they don't collide.
 
 ## Hook it up (once, after the merge)
@@ -71,6 +69,8 @@ bash -lc 'qwen -p "List the names of the skills you can load, names only." --max
 ```
 
 Examples that should pull in a skill: "Is Flint still in use?" (`local-models`), "Add a service to the desktop" (`nix-forge-changes`), "Run Cassini on the emulator" (`android-tooling`).
+
+After a pull that adds, moves or removes a skill, run the link command again. It adds what is missing and clears links whose skill is gone from the repo. Dec 21, 2026: `nixos-managing` moved from `pi/skills/` to `agent-skills/skills/` and `overnight-agent` was removed, so run it once after pulling that change.
 
 ## Start, stop
 
@@ -103,10 +103,10 @@ Every line `OK` and `RESULT: OK` means both agents have every skill.
 ## Remove it
 
 ```bash
-for t in ~/.qwen/skills ~/.config/opencode/skills ~/.claude/skills; do find "$t" -maxdepth 1 -type l -lname "$HOME/Nix-forge/*" ! -name overnight-agent -print -delete; done
+for t in ~/.qwen/skills ~/.config/opencode/skills ~/.claude/skills; do find "$t" -maxdepth 1 -type l -lname "$HOME/Nix-forge/*" -print -delete; done
 ```
 
-That removes only links into the Nix-forge clone (including the four older ones), and keeps the overnight agent's own skill link. The files in the repo stay.
+That removes only links into the Nix-forge clone (including the four older ones). The files in the repo stay.
 
 ## Tested
 

@@ -3,7 +3,7 @@
 # Riley's picks, Dec 8 2026 (overnight agent / brain-dump thread): research
 # goes through local search services on this desktop, SearXNG to search
 # (services/searxng.nix) and Crawl4AI to read the pages. It was removed
-# earlier; his pick brings it back (nix-agent.md).
+# earlier; his pick brings it back (docs/agents/nix-agent.md).
 #
 # - nixpkgs has no Crawl4AI package, so it runs as the project's own Podman
 #   image, pinned by digest so a deploy never pulls something new by surprise.

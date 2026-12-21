@@ -16,7 +16,7 @@ Seerr (formerly Jellyseerr) is the request page: pick a show or movie, and it ha
 
 ## How it's set up
 
-Source files: `modules/services/arr/seerr.nix`, `hosts/nixos/default.nix`, `README.md` ("Media stack"), `lessons.md` ("Media stack and PIA").
+Source files: `modules/services/arr/seerr.nix`, `hosts/nixos/default.nix`, `README.md` ("Media stack"), `docs/agents/lessons.md` ("Media stack and PIA").
 
 - The stock NixOS `services.seerr` module runs it. The module comment says Jellyseerr's module was renamed to Seerr and the old name still works.
 - `openFirewall = false`; the repo opens TCP 5055 only on `tailscale0`. The home network and the VPN cannot reach it. There is no Tailscale Serve (HTTPS) route.
@@ -29,7 +29,7 @@ Menu names inside Seerr's pages come from the app, not from this repo.
 
 All of these are set inside Seerr's settings pages and saved in its data, not in the repo.
 
-- **Jellyfin:** server `127.0.0.1`, port `8096`, URL base left empty. An earlier setup with a wrong URL base broke this (`lessons.md`, Oct 28). See [Jellyfin](jellyfin.md).
+- **Jellyfin:** server `127.0.0.1`, port `8096`, URL base left empty. An earlier setup with a wrong URL base broke this (`docs/agents/lessons.md`, Oct 28). See [Jellyfin](jellyfin.md).
 - **Sonarr:** `127.0.0.1`, port `8989`, with Sonarr's API key. See [Sonarr](sonarr.md).
 - **Radarr:** `127.0.0.1`, port `7878`, with Radarr's API key. See [Radarr](radarr.md).
 - **Phone:** open `http://nixos.taile9f484.ts.net:5055` with Tailscale on. In Chrome, see Troubleshooting.
@@ -142,7 +142,7 @@ Then `systemctl is-active seerr.service`.
 
 | Symptom | Cause | Check | Fix |
 |---|---|---|---|
-| Page does not load in Chrome at the `ts.net` address | Chrome upgrades `http://*.ts.net` to HTTPS (`lessons.md`); 5055 has no certificate | `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5055/` on the desktop | Use the desktop's tailnet IP (`tailscale ip -4`) with `:5055`, or open it on the desktop |
+| Page does not load in Chrome at the `ts.net` address | Chrome upgrades `http://*.ts.net` to HTTPS (`docs/agents/lessons.md`); 5055 has no certificate | `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5055/` on the desktop | Use the desktop's tailnet IP (`tailscale ip -4`) with `:5055`, or open it on the desktop |
 | Page down everywhere | Service stopped or crashed | `systemctl status seerr.service --no-pager` | `sudo systemctl restart seerr.service`, then read `nixctl logs seerr` |
 | Request stays "requested" | Sonarr or Radarr cannot find or download it | Sonarr/Radarr Activity page | See [Sonarr](sonarr.md), [Radarr](radarr.md), [Prowlarr](prowlarr.md) |
 | "Jellyfin" connection fails | Jellyfin down or URL base not empty | `systemctl is-active jellyfin.service` | Start Jellyfin; clear the URL base in Seerr |

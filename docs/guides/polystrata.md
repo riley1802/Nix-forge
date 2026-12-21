@@ -39,7 +39,7 @@ PolyStrata is the one local model server on Minty. It serves Qwen4 (coding), Qwe
   Example: `qwen4-35b-a3b-ista-iq3xxs-q8t-64k`. The Qwen3.6 ones read pictures too. Each counts as its own model, so going from one size to another reloads the model (same wait as a swap). See [Context-size names](#context-size-names) below.
 
   Idle values as read from the three configs on Dec 6, 2026; Qwen4 changed to 240 s on Dec 9 (below). At startup the server log printed "unloads after 120.0 s", which matches Qwen4's line, so check the journal if you want to see which value it's using. Only one model is in GPU memory at a time. Requests for another model wait in a queue, then PolyStrata swaps (about 7 s from idle, 14 s from a loaded model).
-- **Qwen4 idle unload, 240 s (your pick, Dec 9, 2026):** set in every live `strata-qwen4*.json` by `bash ~/Nix-forge/minty/polystrata/set-qwen4-idle-unload.sh` (from the repo, after the merge and a `git pull`). It copies each file to `~/polystrata/config-backup/<file>.pre-idle240-<date>` first, changes only `idle_unload_s`, refuses to run while the overnight agent is running, restarts PolyStrata, and ends with `RESULT: OK, Qwen4 unloads after 240 s idle (N configs)`. Another value: add it, e.g. `… set-qwen4-idle-unload.sh 600`. Undo: copy the backups back and `systemctl --user restart polystrata`. Why: the overnight agent's turns can wait longer than 2 minutes on a slow command, and an unload in between means a reload (about 7 s) plus a full re-read of the conversation. Cost: Qwen4 holds about 7.7 GB of GPU memory for 4 minutes after its last request instead of 2.
+- **Qwen4 idle unload, 240 s (your pick, Dec 9, 2026):** set in every live `strata-qwen4*.json` by `bash ~/Nix-forge/minty/polystrata/set-qwen4-idle-unload.sh` (from the repo, after the merge and a `git pull`). It copies each file to `~/polystrata/config-backup/<file>.pre-idle240-<date>` first, changes only `idle_unload_s`, refuses to run while the overnight agent is running, restarts PolyStrata, and ends with `RESULT: OK, Qwen4 unloads after 240 s idle (N configs)`. Another value: add it, e.g. `… set-qwen4-idle-unload.sh 600`. Undo: copy the backups back and `systemctl --user restart polystrata`. Why: a coding agent's turns can wait longer than 2 minutes on a slow command, and an unload in between means a reload (about 7 s) plus a full re-read of the conversation. Cost: Qwen4 holds about 7.7 GB of GPU memory for 4 minutes after its last request instead of 2.
 - Sampling defaults (from `/props`): temperature 1.0, top_p 0.95, top_k 20, min_p 0.
 - Tailscale Serve publishes port 8090 on the tailnet with HTTPS. Funnel is off, so the internet can't reach it. See [Tailscale](tailscale.md).
 - The old Flint servers (`flint.service`, `unsloth-flint.service`) are off; see [Unsloth Studio and old Flint](unsloth-studio-and-flint.md).
@@ -93,7 +93,7 @@ Any OpenAI-compatible app takes three things:
 - **Qwen3.6 only:** add `"chat_template_kwargs": {"enable_thinking": false}` to the request body so it answers straight away without a thinking section.
 - **Pictures (Qwen3.6 only):** send them the OpenAI way, as an `image_url` content part with a `data:image/jpeg;base64,...` URI. Qwen4 and Flint don't read pictures. In AnythingLLM pick the model `qwen3.6-35b-a3b-ud-q3_k_m` and attach the picture in the chat. If it asks for a context window, enter 131072 (Qwen3.6 runs at 128K). Each picture uses about 1,000 of those tokens.
 
-On the desktop, Nod's model settings in Nix-forge are still empty (see [Nod](nod.md)); the [Cassini hub](jarvis-hub.md) uses PolyStrata with its own key (Auto and Fast Qwen3.6, Smart Qwen4, Flint Flint).
+On the desktop, the [Cassini hub](jarvis-hub.md) uses PolyStrata with its own key (Auto and Fast Qwen3.6, Smart Qwen4, Flint Flint).
 
 ## Use it
 1. **Check it's up.** Why: it tells you the server answers before you blame an app. No key needed.
@@ -178,7 +178,7 @@ PolyStrata has no per-name context setting (`aliases` only adds names), so each 
      systemctl --user restart polystrata
      ```
   4. Task: add it to opencode (see [opencode](opencode.md)).
-- **Qwen4 at 512K and 1M (added Dec 8, 2026):** `strata-qwen4-ista-iq3xxs-q8t-512k.json` and `strata-qwen4-ista-iq3xxs-q8t-1m.json`, made the same way (only the three fields changed from the 256K file; no YaRN or other setting added). They are not in opencode or Qwen Code. The overnight build agent is meant to use `-512k`. Measured on Minty, Dec 8:
+- **Qwen4 at 512K and 1M (added Dec 8, 2026):** `strata-qwen4-ista-iq3xxs-q8t-512k.json` and `strata-qwen4-ista-iq3xxs-q8t-1m.json`, made the same way (only the three fields changed from the 256K file; no YaRN or other setting added). They are not in opencode or Qwen Code. Measured on Minty, Dec 8:
 
   | Size | Test | Result |
   |---|---|---|

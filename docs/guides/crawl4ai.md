@@ -43,7 +43,7 @@ Sources: `modules/services/crawl4ai.nix`, `modules/services/podman.nix`, `module
 3. **Try the playground.**
    On a tailnet device open https://nixos.taile9f484.ts.net:11235/playground, paste the token into the **API token** bar at the top and press **Set**.
    Check: a test crawl of `https://example.com` shows Markdown. If the body says `Authentication required`, the token didn't take (the banner can still say Success).
-4. **Agents.** The overnight agent on Minty and the Cassini hub get the token when they're built (Minty timer PR and the Cassini plans). Nothing to do now.
+4. **Agents.** The Cassini hub gets the token when that part is built (the Cassini plans). Nothing to do now.
 
 ## Use it
 The main call agents use is `POST /md`: one page to Markdown.

@@ -2,7 +2,8 @@
 # Minty's part of the night, run by overnight-agent.service: wait until Minty
 # is idle, tell the desktop to start the night's work, and stay until it is
 # done, so the sleep lock keeps Minty (and Qwen4 on it) awake.
-# The work itself runs on the desktop: modules/services/openhands in Nix-forge.
+# The work itself ran on the desktop (OpenHands), removed Dec 21 2026: see
+# docs/guides/overnight-agent.md.
 #
 # Settings (optional): ~/.config/overnight-agent/agent.env
 #   OVERNIGHT_SKIP_IDLE=1 overnight-trigger.sh   skip the idle wait (testing)

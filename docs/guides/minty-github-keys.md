@@ -1,6 +1,6 @@
 # GitHub keys on Minty
 
-Minty talks to GitHub over SSH with two keys. The account key lets you and local agents (opencode on Qwen4, overnight runs) pull **and push** any of your repos. The deploy key is read-only and only reaches Nix-forge.
+Minty talks to GitHub over SSH with two keys. The account key lets you and local agents (opencode on Qwen4) pull **and push** any of your repos. The deploy key is read-only and only reaches Nix-forge.
 
 ## At a glance
 

@@ -20,8 +20,9 @@ effectiveStdenv.mkDerivation (_finalAttrs: {
   pname = "llama-cpp";
   version = "0.7.0-dev";
 
-  # XHToken fork is required for `--spec-type draft-dspark`; upstream v0.8.0
-  # does not have it.
+  # Not used by itself any more: this was Spark's build (removed Dec 21 2026),
+  # an XHToken fork with `--spec-type draft-dspark`. It stays because
+  # llama-cpp-upstream.nix (MiniCPM-OCR's) overrides it and swaps the source.
   # https://github.com/XHToken/llama.cpp/commit/22c0ae1871b60123c5afc008a78fe9c6fffa2858
   src = fetchFromGitHub {
     owner = "XHToken";
