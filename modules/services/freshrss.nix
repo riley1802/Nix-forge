@@ -33,7 +33,9 @@ let
 
   # Original 20 checked from the desktop Dec 4 2026. Cards feeds checked
   # from Minty Dec 19 2026: each URL returned a valid feed with a post in
-  # the last 7 days, except MX Bikes (already on the Dec 5 list).
+  # the last 7 days, except MX Bikes (already on the Dec 5 list). Dec 21 2026: 41
+  # more feeds, about 4 per category (Riley's pick); each URL was fetched from Minty
+  # and returned a valid feed with a post in the last 7 days.
   feeds = {
     NixOS = [
       {
@@ -43,6 +45,10 @@ let
       {
         title = "NixOS Discourse: Announcements";
         url = "https://discourse.nixos.org/c/announcements/8.rss";
+      }
+      {
+        title = "NixOS Discourse: top this week";
+        url = "https://discourse.nixos.org/top.rss?period=weekly";
       }
     ];
     "Self-hosting" = [
@@ -78,6 +84,18 @@ let
         title = "How-To Geek";
         url = "https://www.howtogeek.com/feed/";
       }
+      {
+        title = "Immich releases";
+        url = "https://github.com/immich-app/immich/releases.atom";
+      }
+      {
+        title = "It's FOSS";
+        url = "https://itsfoss.com/feed/";
+      }
+      {
+        title = "Tailscale blog";
+        url = "https://tailscale.com/blog/index.xml";
+      }
     ];
     Homelab = [
       {
@@ -112,6 +130,18 @@ let
         title = "TrueNAS";
         url = "https://www.truenas.com/feed/";
       }
+      {
+        title = "Level1Techs";
+        url = "https://www.youtube.com/feeds/videos.xml?channel_id=UC4w1YQAJMWOz4qtxinq55LQ";
+      }
+      {
+        title = "NetworkChuck";
+        url = "https://www.youtube.com/feeds/videos.xml?channel_id=UC9x0AN7BWHpCDHSm9NiJFJQ";
+      }
+      {
+        title = "Christian Lempa";
+        url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCZNhwA1B5YqiY1nLzmM0ZRg";
+      }
     ];
     "Local AI" = [
       {
@@ -126,6 +156,22 @@ let
         title = "Simon Willison";
         url = "https://simonwillison.net/atom/everything/";
       }
+      {
+        title = "Ahead of AI";
+        url = "https://magazine.sebastianraschka.com/feed";
+      }
+      {
+        title = "Latent Space";
+        url = "https://www.latent.space/feed";
+      }
+      {
+        title = "Ollama releases";
+        url = "https://github.com/ollama/ollama/releases.atom";
+      }
+      {
+        title = "Unsloth releases";
+        url = "https://github.com/unslothai/unsloth/releases.atom";
+      }
     ];
     Rust = [
       {
@@ -135,6 +181,18 @@ let
       {
         title = "Rust Blog";
         url = "https://blog.rust-lang.org/feed.xml";
+      }
+      {
+        title = "RustSec advisories";
+        url = "https://rustsec.org/feed.xml";
+      }
+      {
+        title = "Rustacean Station";
+        url = "https://rustacean-station.org/podcast.rss";
+      }
+      {
+        title = "Rust Foundation blog";
+        url = "https://rustfoundation.org/feed/";
       }
     ];
     Astronomy = [
@@ -149,6 +207,22 @@ let
       {
         title = "EarthSky";
         url = "https://earthsky.org/feed/";
+      }
+      {
+        title = "Universe Today";
+        url = "https://www.universetoday.com/feed";
+      }
+      {
+        title = "SpaceNews";
+        url = "https://spacenews.com/feed/";
+      }
+      {
+        title = "ESA Space Science";
+        url = "https://www.esa.int/rssfeed/Our_Activities/Space_Science";
+      }
+      {
+        title = "NASA JPL news";
+        url = "https://www.jpl.nasa.gov/feeds/news";
       }
     ];
     Gaming = [
@@ -182,6 +256,22 @@ let
         title = "IGN";
         url = "https://feeds.ign.com/ign/games-all";
       }
+      {
+        title = "GamingOnLinux";
+        url = "https://www.gamingonlinux.com/article_rss.php";
+      }
+      {
+        title = "Polygon";
+        url = "https://www.polygon.com/rss/index.xml";
+      }
+      {
+        title = "Kotaku";
+        url = "https://kotaku.com/rss";
+      }
+      {
+        title = "GameSpot";
+        url = "https://www.gamespot.com/feeds/news/";
+      }
     ];
     "Local news" = [
       {
@@ -195,6 +285,18 @@ let
       {
         title = "MyHighPlains";
         url = "https://www.myhighplains.com/news/local-news/feed/";
+      }
+      {
+        title = "Texas Tribune";
+        url = "https://www.texastribune.org/feeds/main/";
+      }
+      {
+        title = "Texas Standard";
+        url = "https://www.texasstandard.org/feed/";
+      }
+      {
+        title = "Texas Observer";
+        url = "https://www.texasobserver.org/feed/";
       }
     ];
     "U.S. news" = [
@@ -226,6 +328,22 @@ let
         title = "NBC News US";
         url = "https://feeds.nbcnews.com/nbcnews/public/us-news";
       }
+      {
+        title = "NYT US";
+        url = "https://rss.nytimes.com/services/xml/rss/nyt/US.xml";
+      }
+      {
+        title = "Washington Post National";
+        url = "https://feeds.washingtonpost.com/rss/national";
+      }
+      {
+        title = "Christian Science Monitor USA";
+        url = "https://rss.csmonitor.com/feeds/usa";
+      }
+      {
+        title = "Stateline";
+        url = "https://stateline.org/feed/";
+      }
     ];
     "National news" = [
       {
@@ -251,6 +369,22 @@ let
       {
         title = "Federal News Network";
         url = "https://federalnewsnetwork.com/feed/";
+      }
+      {
+        title = "Politico Politics";
+        url = "https://rss.politico.com/politics-news.xml";
+      }
+      {
+        title = "NYT Politics";
+        url = "https://rss.nytimes.com/services/xml/rss/nyt/Politics.xml";
+      }
+      {
+        title = "CBS Politics";
+        url = "https://www.cbsnews.com/latest/rss/politics";
+      }
+      {
+        title = "Washington Post Politics";
+        url = "https://feeds.washingtonpost.com/rss/politics";
       }
     ];
     "World news" = [
@@ -286,6 +420,22 @@ let
         title = "ABC News World";
         url = "https://abcnews.go.com/abcnews/internationalheadlines";
       }
+      {
+        title = "NYT World";
+        url = "https://rss.nytimes.com/services/xml/rss/nyt/World.xml";
+      }
+      {
+        title = "CBC World";
+        url = "https://www.cbc.ca/webfeed/rss/rss-world";
+      }
+      {
+        title = "Euronews";
+        url = "https://www.euronews.com/rss";
+      }
+      {
+        title = "Sky News World";
+        url = "https://feeds.skynews.com/feeds/rss/world.xml";
+      }
     ];
     "Tech news" = [
       {
@@ -311,6 +461,22 @@ let
       {
         title = "Tom's Hardware";
         url = "https://www.tomshardware.com/feeds/all";
+      }
+      {
+        title = "The Register";
+        url = "https://www.theregister.com/headlines.atom";
+      }
+      {
+        title = "BleepingComputer";
+        url = "https://www.bleepingcomputer.com/feed/";
+      }
+      {
+        title = "Krebs on Security";
+        url = "https://krebsonsecurity.com/feed/";
+      }
+      {
+        title = "9to5Linux";
+        url = "https://9to5linux.com/feed";
       }
     ];
   };
