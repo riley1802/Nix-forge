@@ -142,6 +142,22 @@ let
       }) cfg.checks
     )
   );
+  # The token file also holds the phone's password. As root, before the
+  # alerter starts, copy only the apps_token line into its own folder,
+  # readable by its user alone. No line, no start.
+  tokenCopy = pkgs.writeShellScript "whats-running-alert-token" ''
+    set -eu
+    dir=/run/whats-running-alert
+    line=$(${pkgs.gnugrep}/bin/grep -m1 -E '^apps_token[[:space:]]*[=:]' ${cfg.alerts.tokenFile}) || {
+      echo "no apps_token line in ${cfg.alerts.tokenFile}" >&2
+      exit 1
+    }
+    umask 077
+    printf '%s\n' "$line" > "$dir/ntfy-token.new"
+    ${pkgs.coreutils}/bin/chown --reference="$dir" "$dir/ntfy-token.new"
+    ${pkgs.coreutils}/bin/chmod 0400 "$dir/ntfy-token.new"
+    ${pkgs.coreutils}/bin/mv -f "$dir/ntfy-token.new" "$dir/ntfy-token"
+  '';
   # The alerter may only talk to this computer and to the addresses it checks.
   hostOf = url: lib.head (builtins.match "http://([0-9.]+)([:/].*)?" url);
   reachable = lib.unique (lib.mapAttrsToList (_: c: hostOf c.url) cfg.checks);
@@ -188,7 +204,7 @@ in
       tokenFile = lib.mkOption {
         type = lib.types.str;
         default = "/run/agenix/ntfy-passwords";
-        description = "File with the apps user's line `apps_token = ...` (services/ntfy).";
+        description = "Root-only file with the apps user's line `apps_token = ...` (services/ntfy). Only that line is copied for the alerter.";
       };
       interval = lib.mkOption {
         type = lib.types.ints.positive;
@@ -295,7 +311,7 @@ in
               "--memory /var/lib/whats-running-alert/told.json"
               "--ntfy http://127.0.0.1:2586"
               "--topic ${cfg.alerts.topic}"
-              "--token-file %d/ntfy"
+              "--token-file /run/whats-running-alert/ntfy-token"
               "--click https://${config.my.tailnetHost}:${toString port}/"
               "--interval ${toString cfg.alerts.interval}"
               "--after ${toString cfg.alerts.after}"
@@ -303,8 +319,8 @@ in
             ]
             ++ map (unit: "--ignore ${unit}") cfg.alerts.ignore
           );
-          # systemd reads the token as root and hands over a private copy.
-          LoadCredential = "ntfy:${cfg.alerts.tokenFile}";
+          # "+": runs as root, outside the sandbox, only to copy the token line.
+          ExecStartPre = "+${tokenCopy}";
           Restart = "always";
           RestartSec = "10s";
           DynamicUser = true;
