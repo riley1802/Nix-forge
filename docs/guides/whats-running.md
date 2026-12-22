@@ -45,7 +45,7 @@ paths, so anyone on your tailnet can see those.
 |---|---|---|
 | `whats-running-collect` | reads processes, services, ports and Podman every 10 s into `/run/whats-running/state.json` | root, so it can see everything; no network |
 | `whats-running` | serves the page and that file on `127.0.0.1:8098` | a throwaway user with no rights |
-| `whats-running-alert` (desktop) | once a minute, asks each watched address and reads which units crashed; tells ntfy | a throwaway user with no rights; may only reach this computer and the watched addresses |
+| `whats-running-alert` (desktop) | once a minute, asks each watched address and reads which units crashed; tells ntfy | a throwaway user with no rights; may only reach this computer, the watched addresses and, with Podman on, Podman's network (a container's loopback port is forwarded there) |
 | Tailscale Serve | HTTPS from your tailnet to port 8098 | |
 
 On the desktop the list of "which file sets up what" is built by Nix on every

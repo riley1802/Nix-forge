@@ -1,6 +1,21 @@
 # Boots a small machine with the status page and the phone alerts, plus a
 # second one standing in for the Pi, and checks what they report and send.
 { pkgs }:
+let
+  # A container like Crawl4AI: Podman publishes it on a loopback port and
+  # forwards that port into its own network.
+  webImage = pkgs.dockerTools.buildLayeredImage {
+    name = "web";
+    tag = "test";
+    contents = [ pkgs.python3 ];
+    config.Cmd = [
+      "python3"
+      "-m"
+      "http.server"
+      "8080"
+    ];
+  };
+in
 pkgs.testers.runNixOSTest {
   name = "whats-running";
 
@@ -21,32 +36,41 @@ pkgs.testers.runNixOSTest {
           ../modules/services/whats-running/whats-running.nix
           ../modules/services/status-pages.nix
           ../modules/core/settings.nix
+          ../modules/services/podman.nix
           ./whats-running-ntfy.nix
         ];
         my = {
           tailnetHost = "machine.example";
-          services.status-pages.enable = true;
-          services.whats-running = {
-            enable = true;
-            alerts = {
+          services = {
+            status-pages.enable = true;
+            podman.enable = true;
+            whats-running = {
               enable = true;
-              tokenFile = "/etc/ntfy-test-token";
-              # Fast looks, so the test doesn't wait minutes.
-              interval = 5;
-              after = 2;
-              bootGrace = 0;
-              ignore = [ "selfreport.service" ];
-            };
-            checks = {
-              "Node exporter" = {
-                url = "http://127.0.0.1:9100/metrics";
-                unit = "prometheus-node-exporter.service";
+              alerts = {
+                enable = true;
+                tokenFile = "/etc/ntfy-test-token";
+                # Fast looks, so the test doesn't wait minutes.
+                interval = 5;
+                after = 2;
+                # Long enough for the container to start, like a real boot.
+                bootGrace = 90;
+                ignore = [ "selfreport.service" ];
               };
-              Quiet = {
-                url = "http://127.0.0.1:8001/";
-                unit = "quiet.service";
+              checks = {
+                "Node exporter" = {
+                  url = "http://127.0.0.1:9100/metrics";
+                  unit = "prometheus-node-exporter.service";
+                };
+                Quiet = {
+                  url = "http://127.0.0.1:8001/";
+                  unit = "quiet.service";
+                };
+                Pi.url = "http://${nodes.pi.networking.primaryIPAddress}:8000/";
+                Container = {
+                  url = "http://127.0.0.1:8002/";
+                  unit = "podman-web.service";
+                };
               };
-              Pi.url = "http://${nodes.pi.networking.primaryIPAddress}:8000/";
             };
           };
         };
@@ -69,11 +93,17 @@ pkgs.testers.runNixOSTest {
           };
         };
 
+        virtualisation.oci-containers.containers.web = {
+          image = "web:test";
+          imageFile = webImage;
+          ports = [ "127.0.0.1:8002:8080" ];
+        };
+
         users.users.alice.isNormalUser = true;
         # A real login session for the hand-run script, as a terminal would have.
         security.pam.services.su.startSession = true;
         environment.systemPackages = [ pkgs.python3 ];
-        virtualisation.memorySize = 2048;
+        virtualisation.memorySize = 3072;
       };
   };
 
@@ -119,6 +149,8 @@ pkgs.testers.runNixOSTest {
       machine.wait_for_unit("whats-running-alert.service")
       machine.wait_for_open_port(9100)
       machine.wait_for_open_port(8001)
+      machine.wait_for_unit("podman-web.service")
+      machine.wait_until_succeeds("curl -sf http://127.0.0.1:8002/ >/dev/null")
       # The collector's first look takes a moment after boot.
       machine.wait_until_succeeds("curl -sf http://127.0.0.1:8098/state.json")
 
@@ -152,6 +184,7 @@ pkgs.testers.runNixOSTest {
           allow = machine.succeed("systemctl show -p IPAddressAllow --value whats-running-alert")
           machine.log("IPAddressAllow: " + allow)
           assert "${nodes.pi.networking.primaryIPAddress}" in allow, allow
+          assert "10.88.0.0/16" in allow, allow
           deny = set(machine.succeed("systemctl show -p IPAddressDeny --value whats-running-alert").split())
           machine.log("IPAddressDeny: " + str(deny))
           assert deny in ({"any"}, {"0.0.0.0/0", "::/0"}), deny
@@ -168,13 +201,13 @@ pkgs.testers.runNixOSTest {
           machine.fail("test -e /run/credentials/whats-running-alert.service")
           machine.succeed("test -d /var/lib/private/whats-running-alert")
 
-      with subtest("all addresses answer, including the other computer through the address filter"):
+      with subtest("all addresses answer, including the other computer and a Podman container through the address filter"):
           def report():
               return json.loads(machine.succeed("cat /run/whats-running-alert/checks.json"))
-          until(lambda: report()["checks"] == 3)
+          until(lambda: report()["checks"] == 4)
           time.sleep(12)
           assert report()["failing"] == [], report()
-          assert state()["alerts"]["checks"] == 3, state()["alerts"]
+          assert state()["alerts"]["checks"] == 4, state()["alerts"]
           assert phone() == [], phone()
 
       with subtest("a stopped service with an address is told once, and its return quietly"):
