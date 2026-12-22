@@ -650,7 +650,9 @@ they land on `main`.
 Run `nixctl map` to see which modules are on. For work that is not going
 through Git yet, `nixctl apply "what changed"` builds the config, activates it
 as a test, and keeps it only if no new service is broken. It may commit
-locally; it does not push. Agent rules are in `docs/agents/nix-agent.md`. The short loader
+locally; it does not push. Deploys do not update `/etc/nixos`, so `apply` and
+`update` refuse a checkout that is behind `origin/main` and print the `git pull`
+to run. Agent rules are in `docs/agents/nix-agent.md`. The short loader
 is `AGENTS.md`. `docs/agents/agent.md` points Cursor at those files.
 
 nixctl is not on the running system until the next switch. Run this once
