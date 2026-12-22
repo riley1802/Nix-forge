@@ -137,6 +137,8 @@ Move each service's Tailscale route and Homepage card into its own module, with 
 
 **Check:** compare the generated Serve script (ports and targets) and the Homepage services file before and after. They must match apart from the stage 1 cuts, including the order of groups and cards.
 
+Stage 3, done (Dec 21, 2026): each desktop service's route is `my.network.tailscale.routes = lib.mkOrder N [ { port; on = cfg.enable; } ]` in its own module, outside its `mkIf` (so a module that is off still turns its route off), and its card is `my.monitoring.homepage.cards.GROUP = lib.mkOrder N [ ... ]`. The hubs keep the retired ports, Funnel, the group order and the cards for Minty, the Pi and GitHub; Homepage copies whichever icons the cards use. Checked: the Homepage services file is byte-identical and the Serve script is the same store path as before; the only other change is the Homepage package (its icon list order), whose files are identical apart from Next.js build output. With a module turned off, its route becomes `serve off` and its card disappears.
+
 ## Stage 4: jarvis becomes cassini
 
 Full rename on the desktop: files, switches, units, guides, the Postgres database and role `jarvis`, the user, data folders (such as `/var/lib/jarvis-voice-tts`), settings, `agent-access`'s unit list and database name, workflows and skills. The phone app's inner code is out of scope.

@@ -112,7 +112,7 @@ my.agents.crawl4ai.enable = true; # Crawl4AI: web pages to Markdown for agents, 
 4. Within about 60 s Comin switches. Check: `systemctl is-active podman-crawl4ai.service`.
 
 ## Change its settings
-- **Port:** `my.agents.crawl4ai.port` (default 11235). The Tailscale route in `modules/network/tailscale.nix` and the Homepage card use 11235 directly, so change them too.
+- **Port:** `my.agents.crawl4ai.port` (default 11235). Its Tailscale route and Homepage card (both in `crawl4ai.nix`) use 11235 directly, so change them too.
 - **Newer version:** look up the new tag's digest on Docker Hub (`unclecode/crawl4ai`), put `<tag>@sha256:<digest>` in `image` in the module, and read Crawl4AI's release notes first: 0.9.0 changed the API on purpose.
 - **New token:** delete the file and restart; a new token is made. Anything holding the old one (agents, the hub) needs the new one.
   ```sh
@@ -135,7 +135,7 @@ my.agents.crawl4ai.enable = true; # Crawl4AI: web pages to Markdown for agents, 
 | Page won't load from the phone or Minty | Device off the tailnet, or the Serve route missing | `tailscale serve status` on the desktop | Turn Tailscale on; restart `tailscale-serve.service` |
 
 ## Remove it
-1. Set `my.agents.crawl4ai.enable = false` and deploy. The container and its Tailscale route go. In the same change, remove the Crawl4AI card from `modules/monitoring/homepage.nix` (Homepage rule); otherwise it stays with a red dot.
+1. Set `my.agents.crawl4ai.enable = false` and deploy. The container goes, and so do its Tailscale route and its Homepage card (both are in `crawl4ai.nix`). In the same change, remove its row from the services table in `docs/guides/homepage.md`.
 2. What stays: the token file in `/var/lib/crawl4ai` and the pulled image in Podman's storage (about 2.3 GB).
 3. To get it back: set it to `true`. Same token, no new pull.
 4. To wipe for good:

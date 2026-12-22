@@ -138,7 +138,7 @@ Then `systemctl is-active cleanuparr.service`.
 
 - **Cleaners, rules, Dry run, connections:** inside Cleanuparr; saved in `/var/lib/cleanuparr`.
 - **Version:** change `version` in `cleanuparr.nix`. The `hash` must change too; the build fails and prints the new hash if it is wrong, which is expected. Check the release page linked in the file first.
-- **Port:** `PORT` in `cleanuparr.nix` and the 11011 route in `modules/network/tailscale.nix` must match.
+- **Port:** `PORT` in `cleanuparr.nix` and its 11011 route (in the same file) must match.
 
 Commit and push on `staging` after a `.nix` change.
 
@@ -156,7 +156,7 @@ Commit and push on `staging` after a `.nix` change.
 ## Remove it
 
 1. Turn it off as above.
-2. To delete the code: remove `cleanuparr.nix`, its line in `hosts/nixos/default.nix`, the 11011 route in `modules/network/tailscale.nix`, and `cleanuparr` in the `media-stack-boot` loop in `media.nix`. Run `nixctl check`, then commit and push.
+2. To delete the code: remove `cleanuparr.nix`, its line in `hosts/nixos/default.nix`, the 11011 entry in `retiredPortsExplicit` in `modules/network/tailscale.nix` (so tailscaled drops the route), and `cleanuparr` in the `media-stack-boot` loop in `media.nix`. Run `nixctl check`, then commit and push.
 3. What stays: `/var/lib/cleanuparr` (login, rules, stored API keys) and the `cleanuparr` user's files. No downloads or library files are touched.
 4. To get it back: turn it on again; it reuses `/var/lib/cleanuparr`.
 

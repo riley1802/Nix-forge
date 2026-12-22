@@ -2,11 +2,22 @@
 { config, lib, ... }:
 let
   cfg = config.my.media.lidarr;
+  hp = config.my.monitoring.homepage.link;
 in
 {
   options.my.media.lidarr.enable = lib.mkEnableOption "Lidarr";
 
   config = lib.mkIf cfg.enable {
+    # Homepage card (monitoring/homepage); the number keeps its place on the page.
+    my.monitoring.homepage.cards.Media = lib.mkOrder 560 [
+      (hp.card "Lidarr" {
+        icon = hp.icon "music-note";
+        href = hp.plain hp.desktopIp 8686;
+        description = "Music";
+        siteMonitor = hp.local 8686 "/ping";
+      })
+    ];
+
     # Phone alert when this stops answering (monitoring/whats-running).
     my.monitoring.whats-running.checks.Lidarr = {
       url = "http://127.0.0.1:8686/ping";

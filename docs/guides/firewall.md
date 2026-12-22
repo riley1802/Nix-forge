@@ -50,7 +50,7 @@ Ports open right now (from the modules that are on in `hosts/nixos/default.nix`)
 | pia | the forwarded torrent port | TCP and UDP | qBittorrent | `network/pia.nix` (added at run time) |
 
 Notes:
-- Ports 8112 (MiniCPM-OCR recognition) and 8113 (parse API) are in `cassini/minicpm-ocr` and `network/tailscale.nix` but stay off while `my.cassini.minicpm-ocr.enable` is false. When it is on, both open on `tailscale0` only.
+- Ports 8112 (MiniCPM-OCR recognition) and 8113 (parse API) are in `cassini/minicpm-ocr` (its routes and firewall ports) but stay off while `my.cassini.minicpm-ocr.enable` is false. When it is on, both open on `tailscale0` only.
 - The torrent port is not fixed. `pia.nix` asks PIA for a forwarded port and adds a rule to the `nixos-fw` chain with the comment `pia-port-forward-tcp` / `pia-port-forward-udp`, on interface `pia` only.
 - Vaultwarden (8222), FreshRSS (8095), the Cassini hub (8443), SearXNG (8888) and Crawl4AI (11235) add no firewall line in their modules. They are reached through Tailscale Serve (see [Tailscale](tailscale.md)).
 

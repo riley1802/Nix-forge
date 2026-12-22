@@ -30,6 +30,7 @@
 }:
 let
   cfg = config.my.agents.crawl4ai;
+  hp = config.my.monitoring.homepage.link;
   stateDir = "/var/lib/crawl4ai";
   envFile = "${stateDir}/env";
   # The oci-containers unit: "<backend>-<name>".
@@ -45,50 +46,72 @@ in
     };
   };
 
-  config = lib.mkIf cfg.enable {
-    # Phone alert when this stops answering (monitoring/whats-running).
-    my.monitoring.whats-running.checks.Crawl4AI = {
-      url = "http://127.0.0.1:11235/health";
-      unit = "podman-crawl4ai.service";
-    };
+  config = lib.mkMerge [
+    {
+      # Crawl4AI: tailnet only, token sign-in. Declared even when off, so network/tailscale turns the
+      # route off (tailscaled keeps a route until it is turned off).
+      my.network.tailscale.routes = lib.mkOrder 610 [
+        {
+          port = 11235;
+          on = cfg.enable;
+        }
+      ];
+    }
+    (lib.mkIf cfg.enable {
+      # Homepage card (monitoring/homepage); the number keeps its place on the page.
+      my.monitoring.homepage.cards.AI = lib.mkOrder 540 [
+        (hp.card "Crawl4AI" {
+          icon = hp.icon "spider-web";
+          href = "${hp.serve 11235}/playground";
+          description = "Web pages to Markdown for agents (token needed)";
+          siteMonitor = hp.local 11235 "/health";
+        })
+      ];
 
-    assertions = [
-      {
-        assertion = config.my.system.podman.enable;
-        message = "agents/crawl4ai runs in Podman; enable system/podman too";
-      }
-    ];
-
-    virtualisation.oci-containers.containers.crawl4ai = {
-      image = "docker.io/unclecode/crawl4ai:0.9.6@sha256:4603d7c4d69769673dfa1214fa9abbcac2a874d4d9af07d784782af528b65c68";
-      ports = [ "127.0.0.1:${toString cfg.port}:11235" ];
-      environmentFiles = [ envFile ];
-      # Chromium needs more shared memory than Podman's 64 MB default.
-      extraOptions = [ "--shm-size=1g" ];
-    };
-
-    systemd = {
-      tmpfiles.rules = [ "d ${stateDir} 0700 root root -" ];
-      services.${container} = {
-        # Makes the token once, before Podman reads the env file.
-        preStart = lib.mkBefore ''
-          if [ ! -s ${envFile} ]; then
-            (
-              umask 077
-              printf 'CRAWL4AI_API_TOKEN=%s\n' "$(${pkgs.openssl}/bin/openssl rand -hex 32)" > ${envFile}.new
-              mv ${envFile}.new ${envFile}
-            )
-          fi
-        '';
-        requires = [ "podman.socket" ];
-        after = [
-          "podman.socket"
-          "network-online.target"
-        ];
-        # The first start pulls about 2.3 GB; oci-containers sets no start
-        # timeout, so the pull can take as long as it needs.
-        wants = [ "network-online.target" ];
+      # Phone alert when this stops answering (monitoring/whats-running).
+      my.monitoring.whats-running.checks.Crawl4AI = {
+        url = "http://127.0.0.1:11235/health";
+        unit = "podman-crawl4ai.service";
       };
-    };
-  };
+
+      assertions = [
+        {
+          assertion = config.my.system.podman.enable;
+          message = "agents/crawl4ai runs in Podman; enable system/podman too";
+        }
+      ];
+
+      virtualisation.oci-containers.containers.crawl4ai = {
+        image = "docker.io/unclecode/crawl4ai:0.9.6@sha256:4603d7c4d69769673dfa1214fa9abbcac2a874d4d9af07d784782af528b65c68";
+        ports = [ "127.0.0.1:${toString cfg.port}:11235" ];
+        environmentFiles = [ envFile ];
+        # Chromium needs more shared memory than Podman's 64 MB default.
+        extraOptions = [ "--shm-size=1g" ];
+      };
+
+      systemd = {
+        tmpfiles.rules = [ "d ${stateDir} 0700 root root -" ];
+        services.${container} = {
+          # Makes the token once, before Podman reads the env file.
+          preStart = lib.mkBefore ''
+            if [ ! -s ${envFile} ]; then
+              (
+                umask 077
+                printf 'CRAWL4AI_API_TOKEN=%s\n' "$(${pkgs.openssl}/bin/openssl rand -hex 32)" > ${envFile}.new
+                mv ${envFile}.new ${envFile}
+              )
+            fi
+          '';
+          requires = [ "podman.socket" ];
+          after = [
+            "podman.socket"
+            "network-online.target"
+          ];
+          # The first start pulls about 2.3 GB; oci-containers sets no start
+          # timeout, so the pull can take as long as it needs.
+          wants = [ "network-online.target" ];
+        };
+      };
+    })
+  ];
 }

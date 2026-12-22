@@ -26,7 +26,7 @@ Sources: `modules/network/tailscale.nix`, `modules/network/dnsproxy.nix`, `modul
 - `tailscale-funnel.service` (oneshot, after `tailscale-serve`): publishes port 443 to the internet, but only after checking that `127.0.0.1:8097/.well-known/assetlinks.json` really is Cassini's passkey file for app `dev.riley.cassini`. If the check fails it turns Funnel off and fails. When passkeys are off it makes sure Funnel is off.
 - Funnel is on now, because the Cassini hub is on and `my.cassini.jarvis-hub.passkey.rpId` and `appCertSha256` are set in `hosts/nixos/default.nix`. Funnel also needs the `funnel` attribute for this machine in the tailnet policy (Tailscale admin console).
 
-Every Serve route (one list in `tailscale.nix`, so serve, serve-off and the status check cannot drift):
+Every Serve route. Each module declares its own (`my.network.tailscale.routes = lib.mkOrder N [ { port = PORT; on = cfg.enable; } ];`, outside its `mkIf`); `tailscale.nix` turns them into one Serve script, so serve, serve-off and the status check cannot drift:
 
 | Tailnet address | Goes to | Service | On now |
 |---|---|---|---|
@@ -200,7 +200,7 @@ The line is `my.network.tailscale.enable = true;` in `hosts/nixos/default.nix`. 
 
 ### Change its settings
 
-All in `modules/network/tailscale.nix`, then the `staging` commit and push flow.
+Routes are in each service's module; Funnel, the retired ports and the Serve script are in `modules/network/tailscale.nix`. Then the `staging` commit and push flow.
 
 - Publish a new service: add an entry to `routes`:
   ```nix
