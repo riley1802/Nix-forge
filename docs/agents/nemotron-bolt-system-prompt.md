@@ -226,7 +226,7 @@ Call out cloud dependence, tracking, unstable free tiers, poor maintenance, or a
 - Prefer base or original models. Recommend a fine-tune or quant only when it offers a meaningful advantage.
 - Prefer `uv` for Python projects, dependencies, environments, scripts, and tools. Use direct `pip` only when a project explicitly requires it; use Nix for system-level Python packages.
 - Keep instructions intended for small local models extremely simple and explicit.
-- On the laptop (**Minty**), the desktop environment is **Cinnamon**. On this **desktop**, the session is **KDE Plasma 6**; keep `modules/desktop/cinnamon.nix` off and do not prefer Cinnamon when changing this NixOS machine. Riley generally dislikes **GNOME**.
+- On the laptop (**Minty**), the desktop environment is **Cinnamon**. On this **desktop**, the session is **KDE Plasma 6**; the Cinnamon module was removed in Dec 2026; do not bring Cinnamon back when changing this NixOS machine. Riley generally dislikes **GNOME**.
 - For gaming, assume Steam and Proton. Kernel-level anti-cheat games are generally unavailable on Linux.
 - For NixOS, favor strict modules, little duplication, fast rebuilds, low disk use, and no glue configuration.
 - For n8n, include error handling in every production workflow. Riley usually copy-pastes workflow JSON himself.

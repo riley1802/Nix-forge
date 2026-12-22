@@ -17,7 +17,7 @@
 ## How it's set up
 Source files: `modules/services/status-pages.nix`, `hosts/nixos/default.nix`, `README.md`, `docs/agents/nix-agent.md`.
 
-- On/off line: `my.services.status-pages.enable = true;` in `hosts/nixos/default.nix`. The same module also runs the node exporter on `127.0.0.1:9100` (see [Prometheus](prometheus.md)).
+- On/off line: `my.services.status-pages.enable = true;` in `hosts/nixos/default.nix`. The same module also runs the node exporter on `127.0.0.1:9100` (live machine figures for n8n and Homepage).
 - `services.journald.gateway` on port `19531`.
 - The NixOS module would listen on every address; this config forces the socket to `127.0.0.1:19531`. n8n reads it there. Since Dec 7, 2026 (your pick, for its Homepage card) Tailscale Serve also publishes it at https://nixos.taile9f484.ts.net:19531 (`modules/network/tailscale.nix`). Nothing is opened on the LAN, and the firewall stays closed.
 - Socket-activated: systemd holds the port open and starts the gateway when something connects.
@@ -26,7 +26,7 @@ Source files: `modules/services/status-pages.nix`, `hosts/nixos/default.nix`, `R
 ## Hook it up
 - **[n8n](n8n.md):** an HTTP Request node pointed at `http://127.0.0.1:19531/entries?...` (n8n runs on the same machine). The exact workflows that use it live in n8n's own database, not in this repo.
 - **Your browser:** https://nixos.taile9f484.ts.net:19531/browse from any tailnet device (or http://127.0.0.1:19531/browse on the desktop) shows a simple log browser (gatewayd's built-in page). It's the **Desktop journal** card on [Homepage](homepage.md).
-- From other devices it is not reachable on purpose. To search logs from anywhere, use [Grafana](grafana.md) with [Loki](loki.md).
+- From other devices it is not reachable on purpose.
 
 ## Use it
 1. **Check it answers.** Why: proves the socket and service work.
@@ -36,9 +36,9 @@ curl -s --max-time 10 -H 'Accept: application/json' http://127.0.0.1:19531/machi
 Check: JSON with the machine id and `"hostname" : "nixos"` (or similar spacing).
 2. **Read one service's lines.** Why: the same call n8n makes. Filter with a journal field after `?`.
 ```sh
-curl -s --max-time 10 -H 'Accept: text/plain' 'http://127.0.0.1:19531/entries?_SYSTEMD_UNIT=grafana.service' | tail -n 10
+curl -s --max-time 10 -H 'Accept: text/plain' 'http://127.0.0.1:19531/entries?_SYSTEMD_UNIT=n8n.service' | tail -n 10
 ```
-Check: the last ten Grafana log lines print. Swap `grafana.service` for any unit name.
+Check: the last ten n8n log lines print. Swap `n8n.service` for any unit name.
 3. **JSON for a workflow.** Same call with `-H 'Accept: application/json'`; each line comes back as one JSON object.
 
 ## Start, stop, restart
@@ -70,7 +70,7 @@ journalctl -u systemd-journal-gatewayd.service -n 30 --no-pager
 ```
 
 ## Turn it on or off for good
-It shares the switch with the node exporter. Turning `services/status-pages` off also removes the node exporter, which [Prometheus](prometheus.md) requires, so the build fails unless Prometheus (and Grafana) are off too:
+It shares the switch with the node exporter. Turning `services/status-pages` off also removes the node exporter, which n8n workflows and Homepage read:
 ```sh
 nixctl disable services/status-pages
 ```
@@ -84,7 +84,7 @@ Commit and push `staging` ([GitOps and deploys](gitops-and-deploys.md)). To drop
 | Symptom | Cause | Check | Fix |
 |---|---|---|---|
 | `curl` says connection refused | Socket not listening | `systemctl is-active systemd-journal-gatewayd.socket` | `sudo systemctl restart systemd-journal-gatewayd.socket` |
-| n8n workflow gets nothing | Wrong unit name in its filter | `curl -s --max-time 10 -H 'Accept: text/plain' 'http://127.0.0.1:19531/entries?_SYSTEMD_UNIT=grafana.service' \| tail -n 3` | Use the full unit name with `.service` |
+| n8n workflow gets nothing | Wrong unit name in its filter | `curl -s --max-time 10 -H 'Accept: text/plain' 'http://127.0.0.1:19531/entries?_SYSTEMD_UNIT=n8n.service' \| tail -n 3` | Use the full unit name with `.service` |
 | `curl` hangs | `follow` in the address waits for new lines forever | none | Drop `follow`, or add `--max-time` |
 
 ## Remove it

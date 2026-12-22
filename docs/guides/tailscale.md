@@ -33,17 +33,12 @@ Every Serve route (one list in `tailscale.nix`, so serve, serve-off and the stat
 | https://nixos.taile9f484.ts.net:2283 | 127.0.0.1:2283 | [Immich](immich.md) | yes |
 | https://nixos.taile9f484.ts.net:5678 | 127.0.0.1:5678 | [n8n](n8n.md) | yes |
 | https://nixos.taile9f484.ts.net:2586 | 127.0.0.1:2586 | [ntfy](ntfy.md) | yes |
-| https://nixos.taile9f484.ts.net:3001 | 127.0.0.1:3001 | [Uptime Kuma](uptime-kuma.md) | yes |
 | https://nixos.taile9f484.ts.net:11011 | 127.0.0.1:11011 | Cleanuparr | yes |
-| https://nixos.taile9f484.ts.net:3000 | 127.0.0.1:3000 | [Grafana](grafana.md) | yes |
 | https://nixos.taile9f484.ts.net:8222 | 127.0.0.1:8222 | [Vaultwarden](vaultwarden.md) | yes |
 | https://nixos.taile9f484.ts.net:8095 | 127.0.0.1:8095 | [FreshRSS](freshrss.md) | yes |
-| https://nixos.taile9f484.ts.net:9443 | 127.0.0.1:9000 | [Portainer](portainer-and-podman.md) | yes |
 | https://nixos.taile9f484.ts.net:8443 | 127.0.0.1:8093 | [Cassini hub](jarvis-hub.md) | yes |
 | https://nixos.taile9f484.ts.net:3010 | 127.0.0.1:3010 | [Homepage](homepage.md) | yes |
-| https://nixos.taile9f484.ts.net:9090 | 127.0.0.1:9090 | [Prometheus](prometheus.md) (no sign-in) | yes, since Dec 7 |
-| https://nixos.taile9f484.ts.net:3100 | 127.0.0.1:3100 | [Loki](loki.md) API (no sign-in) | yes, since Dec 7 |
-| https://nixos.taile9f484.ts.net:9100 | 127.0.0.1:9100 | Node exporter, `/metrics` ([Prometheus](prometheus.md)) | yes, since Dec 7 |
+| https://nixos.taile9f484.ts.net:9100 | 127.0.0.1:9100 | Node exporter, `/metrics` (no sign-in) | yes, since Dec 7 |
 | https://nixos.taile9f484.ts.net:19531 | 127.0.0.1:19531 | [Journal gateway](journal-gateway-desktop.md), `/browse` (no sign-in) | yes, since Dec 7 |
 | https://nixos.taile9f484.ts.net:8888 | 127.0.0.1:8888 | [SearXNG](searxng.md) (no sign-in) | yes, since Dec 8 |
 | https://nixos.taile9f484.ts.net:8086 | 127.0.0.1:8086 | [Cassini knowledge](cassini-knowledge.md) Harrier embeddings (no sign-in) | yes, since Dec 17 |
@@ -80,8 +75,8 @@ Not through Serve: Jellyfin is plain HTTP on `http://nixos.taile9f484.ts.net:809
 
 2. Open a service from another tailnet device.
    Why: confirms Serve and the HTTPS certificate work.
-   Open `https://nixos.taile9f484.ts.net:3001` in the phone's browser (Tailscale app connected).
-   Check: the Uptime Kuma page loads with a valid padlock.
+   Open `https://nixos.taile9f484.ts.net:3010` in the phone's browser (Tailscale app connected).
+   Check: the Homepage page loads with a valid padlock.
 
 3. Allow Funnel in the tailnet policy (only if `tailscale-funnel` fails with "Funnel isn't allowed for this machine yet").
    In the Tailscale admin console (login.tailscale.com, Access controls), add the `funnel` node attribute for this machine. The exact policy text is not in this repo.
@@ -172,7 +167,7 @@ journalctl -u tailscale-funnel -b --no-pager -n 50
 ```sh
 nixctl logs tailscale-serve
 ```
-Grafana: Explore, Loki, `{unit="tailscale-serve.service"}`.
+From another tailnet device: the [journal gateway](journal-gateway-desktop.md).
 
 ### Turn it on or off for good
 

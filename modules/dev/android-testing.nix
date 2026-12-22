@@ -1,5 +1,5 @@
-# Android app testing for Riley and his coding agents (Claude Code, Cursor,
-# Google's Antigravity CLI, `agy`, and Qwen Code on Qwen3.6): build, install, look at, tap through
+# Android app testing for Riley and his coding agents (Claude Code, Cursor
+# and Google's Antigravity CLI, `agy`): build, install, look at, tap through
 # and debug Cassini (and any other app) like a developer, not only unit tests.
 #
 # Riley's picks, Dec 3 2026:
@@ -15,8 +15,7 @@
 # - android-studio wired to that SDK, Maestro, scrcpy, JDK 17.
 # - `android-emu`: start/stop/status for the test emulator (headless by default).
 # - `android-agents-setup`: registers both MCP servers with Claude Code, Cursor
-#   agy and Qwen Code, and installs the testing guide as a skill for Claude
-#   Code and Qwen Code.
+#   and agy, and installs the testing guide as a skill for Claude Code.
 #
 # USB: NixOS 26.05 removed programs.adb; systemd 258's uaccess rules give the
 # logged-in user the phone. Nothing else is needed for the cable.
@@ -214,17 +213,6 @@ let
       merge "$HOME/.cursor/mcp.json"
       # Antigravity CLI (agy): user-wide MCP servers.
       merge "$HOME/.gemini/config/mcp_config.json"
-
-      # Qwen Code (qwen-code.nix): same mcpServers key, plus the guide as a
-      # skill. Only when it is installed, so its settings file isn't made
-      # for nothing.
-      if command -v qwen >/dev/null 2>&1; then
-        merge "$HOME/.qwen/settings.json"
-        qskill="$HOME/.qwen/skills/android-ui-testing"
-        mkdir -p "$qskill"
-        install -m 0644 ${guide} "$qskill/SKILL.md"
-        echo "OK  $qskill/SKILL.md"
-      fi
 
       # Claude Code: user scope, through its own CLI (it owns ~/.claude.json).
       if command -v claude >/dev/null 2>&1; then

@@ -21,7 +21,7 @@ in
     virtualisation.podman = {
       enable = true;
       # Serves Podman's Docker-compatible API on /run/docker.sock, so tools
-      # that expect Docker (docker-compose, Portainer) work on Podman.
+      # that expect Docker (docker-compose) work on Podman.
       # Only members of the podman group can use it.
       dockerSocket.enable = true;
     };

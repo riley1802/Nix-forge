@@ -94,7 +94,7 @@ journalctl -u dnsproxy -b --no-pager -n 50
 ```sh
 nixctl logs dnsproxy
 ```
-Grafana's Loki data source also has these lines: Explore, Loki, query `{unit="dnsproxy.service"}`.
+From another tailnet device, the [journal gateway](journal-gateway-desktop.md) has these lines too.
 
 ## Turn it on or off for good
 

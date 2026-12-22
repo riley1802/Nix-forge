@@ -15,13 +15,7 @@ in
   config = lib.mkIf cfg.enable {
     programs.kdeconnect.enable = true;
 
-    # The package autostarts kdeconnectd. Plasma draws its own tray icon,
-    # and this indicator is NotShowIn=KDE, so it is installed only with
-    # the Cinnamon module.
-    environment.etc = lib.mkIf config.my.desktop.cinnamon.enable {
-      "xdg/autostart/org.kde.kdeconnect.nonplasma.desktop".source =
-        "${config.programs.kdeconnect.package}/share/applications/org.kde.kdeconnect.nonplasma.desktop";
-    };
+    # The package autostarts kdeconnectd; Plasma draws its own tray icon.
 
     # KDE Connect stays open for the phone on the home network only.
     networking.firewall.interfaces.${config.my.lanInterface} = {

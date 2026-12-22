@@ -33,7 +33,7 @@ All of these are set inside Seerr's settings pages and saved in its data, not in
 - **Sonarr:** `127.0.0.1`, port `8989`, with Sonarr's API key. See [Sonarr](sonarr.md).
 - **Radarr:** `127.0.0.1`, port `7878`, with Radarr's API key. See [Radarr](radarr.md).
 - **Phone:** open `http://nixos.taile9f484.ts.net:5055` with Tailscale on. In Chrome, see Troubleshooting.
-- **Uptime Kuma** checks Seerr every 60 seconds (`README.md`).
+- **What's running** checks Seerr's address every minute and tells your phone (ntfy `uptime`) if it stops answering ([What's running](whats-running.md)).
 
 Check for each: Seerr's settings page shows the connection test as passing.
 

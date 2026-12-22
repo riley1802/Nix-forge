@@ -4,9 +4,8 @@
 
 A read-only page listing what is running on a computer: services, containers and
 programs listening on the network, who started each one, and which file it came
-from. On the desktop it also tells your phone when something is down. It takes
-that job over from Uptime Kuma, which is removed in the next step of the Dec
-2026 cleanup; until then both may tell the same outage.
+from. On the desktop it also tells your phone when something is down. It took
+that job over from Uptime Kuma in Dec 2026.
 
 ## At a glance
 

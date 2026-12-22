@@ -1,5 +1,10 @@
 # KDE Plasma 6 on Wayland, with SDDM. Plasma (X11) stays in the session menu.
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.my.desktop.plasma;
   # KWin splits KWIN_DRM_DEVICES on ":". The 3050's by-path node is
@@ -17,17 +22,11 @@ in
         assertion = config.my.hardware.nvidia.enable;
         message = "desktop/plasma needs hardware/nvidia (nixctl enable hardware/nvidia)";
       }
-      {
-        assertion = !config.my.desktop.cinnamon.enable;
-        message = "desktop/plasma and desktop/cinnamon each start a display manager; turn one off";
-      }
     ];
 
     services = {
       # xserver.enable loads the NVIDIA kernel modules at boot. The driver
-      # package is hardware/nvidia. desktop/cinnamon sets the same xserver
-      # pair. Only one desktop module can be on, because each one starts
-      # its own display manager.
+      # package is hardware/nvidia.
       # https://github.com/NixOS/nixpkgs/blob/6713828a351efa628b025a1adf7f43cbf8597513/nixos/modules/hardware/video/nvidia.nix
       xserver = {
         enable = true;
@@ -45,6 +44,13 @@ in
         defaultSession = "plasma";
       };
 
+      # Not used here (Riley, Dec 2026): Plasma turns on the Orca screen
+      # reader, and Orca turns on speech-dispatcher and its voices.
+      # https://github.com/NixOS/nixpkgs/blob/6713828a351efa628b025a1adf7f43cbf8597513/nixos/modules/services/desktop-managers/plasma6.nix
+      # https://github.com/NixOS/nixpkgs/blob/6713828a351efa628b025a1adf7f43cbf8597513/nixos/modules/services/accessibility/orca.nix
+      orca.enable = false;
+      speechd.enable = false;
+
       # Sound goes through PipeWire.
       pulseaudio.enable = false;
       pipewire = {
@@ -61,5 +67,8 @@ in
     environment.sessionVariables.KWIN_DRM_DEVICES = displayGpu;
 
     security.rtkit.enable = true;
+
+    # KDE Discover, Plasma's app store, isn't used: programs come from Nix.
+    environment.plasma6.excludePackages = [ pkgs.kdePackages.discover ];
   };
 }
