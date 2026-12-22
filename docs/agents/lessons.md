@@ -45,7 +45,7 @@ Taken from the saved Cursor chats on this computer, 2026-06-29 through 2026-11-0
 - **Wrong:** `services.displayManager.gdm.wayland = true` was rejected on NixOS 26.05 / GNOME 50.
   **Resolved:** Drop the option. GDM already defaults to Wayland. **Historical:** the desktop was later Cinnamon on X11. It is Plasma 6 on Wayland now. See `nix-agent.md`. (2026-06-29, d4e585e0)
 
-- **Wrong:** Two `systemd.services` assignments in one attrset in `modules/services/arr/media.nix` failed evaluation.
+- **Wrong:** Two `systemd.services` assignments in one attrset in `modules/media/media.nix` failed evaluation.
   **Resolved:** One attrset, with each unit's settings inside it. Nix does not merge duplicate keys inside a single set. (2026-11-03, 11e74586)
 
 - **Wrong:** A file move looked behavior-preserving while unit order changed the system derivation.
@@ -248,7 +248,7 @@ Taken from the saved Cursor chats on this computer, 2026-06-29 through 2026-11-0
   **Resolved:** A one-time chmod of those trees to `700`/`600`, plus a `preStart` that keeps them there. (2026-10-28, c6e1ac1a)
 
 - **Wrong:** Lidarr offered an in-app update. Installing it would not replace the Nix store path and would drift from the pinned tarball.
-  **Resolved:** `LIDARR__UPDATE__MECHANISM=external` in `modules/services/arr/lidarr.nix`. The package is the official 3.1.6.5079 tarball in `packages/lidarr.nix`. (2026-10-28, 34647357)
+  **Resolved:** `LIDARR__UPDATE__MECHANISM=external` in `modules/media/lidarr.nix`. The package is the official 3.1.6.5079 tarball in `packages/lidarr.nix`. (2026-10-28, 34647357)
 
 - **Wrong:** Prowlarr API automation used `appProfileId` 0, omitted sync categories, and Seerr was pointed at Jellyfin with a bad `urlBase`.
   **Resolved:** `appProfileId = 1`, the sync categories including `8000`, and `urlBase = ""`. (2026-10-28, 0ea4217b)
@@ -361,7 +361,7 @@ These were installed, broke or got in the way, and Riley had them taken out. Do 
 
 ## A DynamicUser state directory turns noexec for good (Dec 1, 2026)
 
-- **What happened:** `services/jarvis-voice` first ran as a `DynamicUser`
+- **What happened:** `cassini/jarvis-voice` first ran as a `DynamicUser`
   unit. It exited within seconds, hit systemd's start limit
   (`Result: start-limit-hit`) and stayed failed; the runner could not see
   why (no journal access, and `/var/lib/private` is hidden from other

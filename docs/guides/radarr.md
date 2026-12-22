@@ -1,6 +1,6 @@
 # Radarr
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/arr/radarr.nix` · **Last checked:** 2026-12-06
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/media/radarr.nix` · **Last checked:** 2026-12-06
 
 Radarr runs the movie library: it tracks the movies Riley wants, asks Prowlarr for torrents, sends them to qBittorrent, and moves finished movies into the movie library for Jellyfin.
 
@@ -16,13 +16,13 @@ Radarr runs the movie library: it tracks the movies Riley wants, asks Prowlarr f
 
 ## How it's set up
 
-Source files: `modules/services/arr/radarr.nix`, `modules/core/overlays.nix`, `modules/services/arr/media.nix`, `modules/network/pia.nix`, `README.md` ("Media stack", "ntfy"), `docs/agents/lessons.md`.
+Source files: `modules/media/radarr.nix`, `modules/system/overlays.nix`, `modules/media/media.nix`, `modules/network/pia.nix`, `README.md` ("Media stack", "ntfy"), `docs/agents/lessons.md`.
 
 - Stock NixOS `services.radarr` module, group `media`.
-- The package comes from the nixpkgs-unstable pin (`modules/core/overlays.nix`). `pia.nix` notes it is Radarr 6, which takes commands on `/api/v3`.
+- The package comes from the nixpkgs-unstable pin (`modules/system/overlays.nix`). `pia.nix` notes it is Radarr 6, which takes commands on `/api/v3`.
 - `bindaddress = "*"`; the firewall opens 7878 only on `tailscale0`.
 - `UMask=0002` so new movie files stay writable for the `media` group. Unlike Sonarr, there is no extra start script that locks down Radarr's config folder.
-- Needs `services/arr/media` (build check) and stops if the game drive goes away. See [Media layout](media-layout.md).
+- Needs `media/media` (build check) and stops if the game drive goes away. See [Media layout](media-layout.md).
 - Not on the VPN itself; searches go through [Prowlarr](prowlarr.md) and downloads through [qBittorrent](qbittorrent.md), both on the tunnel.
 - `pia-health` ([PIA VPN](pia-vpn.md)) can stop and start Radarr after the VPN recovers and then triggers an RSS sync.
 
@@ -88,7 +88,7 @@ Radarr's System > Status page lists its own health warnings.
 
 ## Turn it on or off for good
 
-The line is `my.services.arr.radarr.enable = true;` in `hosts/nixos/default.nix`.
+The line is `my.media.radarr.enable = true;` in `hosts/nixos/default.nix`.
 
 1. Go to the repo on staging. Check: `git status` says `On branch staging`.
 
@@ -107,7 +107,7 @@ git pull
 2. Flip it. Check: `git diff` shows one line.
 
 ```sh
-nixctl disable services/arr/radarr
+nixctl disable media/radarr
 ```
 
 3. Commit and push; Comin switches within about 60 seconds of `main` moving.
@@ -132,7 +132,7 @@ Then `systemctl is-active radarr.service`.
 
 - **In Radarr:** profiles, root folder, download client, connections. Saved in its database.
 - **Updates:** from the nixpkgs-unstable pin via `nixctl update`; no in-app updates.
-- **Port, bind address, umask:** `modules/services/arr/radarr.nix`, then commit and push on `staging`.
+- **Port, bind address, umask:** `modules/media/radarr.nix`, then commit and push on `staging`.
 
 ## Troubleshooting
 
@@ -148,7 +148,7 @@ Then `systemctl is-active radarr.service`.
 ## Remove it
 
 1. Turn it off as above.
-2. To delete the code: remove `modules/services/arr/radarr.nix`, its line in `hosts/nixos/default.nix`, `"radarr"` in the list near the end of `media.nix` and in the `media-stack-boot` loop, and the `radarr` lines in `pia-health` in `pia.nix`. Run `nixctl check`, then commit and push.
+2. To delete the code: remove `modules/media/radarr.nix`, its line in `hosts/nixos/default.nix`, `"radarr"` in the list near the end of `media.nix` and in the `media-stack-boot` loop, and the `radarr` lines in `pia-health` in `pia.nix`. Run `nixctl check`, then commit and push.
 3. What stays: `/var/lib/radarr` and every movie in `/vault/media/library/movies`.
 4. To get it back: turn it on again; it reuses `/var/lib/radarr`.
 

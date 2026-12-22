@@ -49,7 +49,7 @@ Package id `dev.riley.cassini`; the code still says `dev.riley.jarvis` (leave it
 
 ## Nix-forge side (desktop)
 
-- The hub's code is pinned in `modules/services/jarvis-hub/jarvis-hub.nix` (`cassini = pkgs.fetchFromGitHub { ... rev = ...; hash = ...; }`). A hub change only goes live through a Nix-forge PR that moves that pin. See `ship-and-release.md`.
+- The hub's code is pinned in `modules/cassini/jarvis-hub/jarvis-hub.nix` (`cassini = pkgs.fetchFromGitHub { ... rev = ...; hash = ...; }`). A hub change only goes live through a Nix-forge PR that moves that pin. See `ship-and-release.md`.
 - Hub env vars for a new feature are set in the same module. Secrets: agenix file in `secrets/`, `LoadCredential`, then a `JARVIS_..._FILE` env var. Copy how `cassini-hub-polystrata` is wired.
 - Hub guide: `docs/guides/jarvis-hub.md` (add a bullet for what the new pin adds). New service: its own guide plus a section in `docs/master-user-guide.md`.
 - Cassini's data on the desktop lives on `/data` (Riley, Dec 17: "Cassini owns that data drive"): anything that isn't a core hub table (files, caches, indexes, mail, documents) goes there. Core tables stay in the shared Postgres.

@@ -1,6 +1,6 @@
 # Immich
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/immich.nix` · **Last checked:** 2026-12-06
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/apps/immich.nix` · **Last checked:** 2026-12-06
 
 Immich is the self-hosted photo and video backup and gallery. The phone app uploads the camera roll to the desktop over the tailnet, and the web page shows the library with face and search features.
 
@@ -10,12 +10,12 @@ Immich is the self-hosted photo and video backup and gallery. The phone app uplo
 | Address | https://nixos.taile9f484.ts.net:2283 (tailnet only) |
 | Local port | 127.0.0.1:2283 (on this PC: http://127.0.0.1:2283) |
 | Unit | `immich-server.service`, plus `immich-machine-learning.service`, `redis-immich.service`, `immich-media-directory.service`, and the shared `postgresql.service` |
-| Config | `modules/services/immich.nix`; version pin in `modules/core/overlays.nix` |
+| Config | `modules/apps/immich.nix`; version pin in `modules/system/overlays.nix` |
 | Data | photos and videos in `/vault/immich` (mode 0700, user and group `immich`); database in the shared Postgres on the root disk |
 | Secrets | none in this repo |
 
 ## How it's set up
-Sources: `modules/services/immich.nix`, `modules/core/overlays.nix`, `modules/network/tailscale.nix`, `README.md` (Immich section and firewall list).
+Sources: `modules/apps/immich.nix`, `modules/system/overlays.nix`, `modules/network/tailscale.nix`, `README.md` (Immich section and firewall list).
 
 - Server: Immich 3.3.5 from the nixpkgs-unstable pin, because nixos-26.05 packages 2.7.5, which is marked insecure.
 - The server listens on `127.0.0.1:2283`. Tailscale Serve gives HTTPS on 2283 of the tailnet name. The firewall accepts 2283 on `tailscale0` only; the home network and the VPN cannot reach it. `openFirewall` stays false.
@@ -24,7 +24,7 @@ Sources: `modules/services/immich.nix`, `modules/core/overlays.nix`, `modules/ne
 - Redis: the module's local unix socket (`redis-immich.service`).
 - Machine learning (faces, smart search) runs on the CPU with one worker. No GPU is given to it: the RTX 3050 runs the desktop and the GTX 1660 SUPER runs Jarvis's voice.
 - Admin account: the config does not create one. The first visit creates it.
-- Needs `hardware/disks` on (for `/vault`).
+- Needs `system/disks` on (for `/vault`).
 - **There is no off-site backup.** The nightly backup module was removed on Dec 21, 2026 (it had never run). Your photos exist only in `/vault/immich` on this desktop, plus whatever is still on your phone.
 
 ## Hook it up
@@ -109,12 +109,12 @@ The full deploy flow (staging, check, promote, Comin) is in [GitOps and deploys]
 
 Line in `hosts/nixos/default.nix`:
 ```
-my.services.immich.enable = true; # Immich: self-hosted photo/video backup and gallery
+my.apps.immich.enable = true; # Immich: self-hosted photo/video backup and gallery
 ```
 1. ```sh
    cd /etc/nixos && git switch staging && git pull
    ```
-2. Set `false` (or `true`), or `nixctl disable services/immich` / `nixctl enable services/immich`.
+2. Set `false` (or `true`), or `nixctl disable apps/immich` / `nixctl enable apps/immich`.
 3. ```sh
    git commit -am "immich: turn off" && git push
    ```
@@ -122,8 +122,8 @@ my.services.immich.enable = true; # Immich: self-hosted photo/video backup and g
 4. Within about 60 s Comin switches. Check: `systemctl is-active immich-server.service`.
 
 ## Change its settings
-- Port, listen address, library path: the `services.immich` block in `modules/services/immich.nix`. Moving the library also means moving the files and changing `immich-media-directory`. A port change also needs `modules/network/tailscale.nix` and the firewall line.
-- Version: `modules/core/overlays.nix` (Immich comes from the unstable pin). After a server update, update the phone app to the same minor version.
+- Port, listen address, library path: the `services.immich` block in `modules/apps/immich.nix`. Moving the library also means moving the files and changing `immich-media-directory`. A port change also needs `modules/network/tailscale.nix` and the firewall line.
+- Version: `modules/system/overlays.nix` (Immich comes from the unstable pin). After a server update, update the phone app to the same minor version.
 - In-app settings (storage template, machine learning models, users) are in Immich's Administration page and stored in its database, not in this repo.
 - Flow: edit on `staging`, commit, push, wait for the check and Comin, then `systemctl is-active immich-server.service` and the ping above.
 - Careful: a change to another module's Postgres databases or roles (FreshRSS, Cassini hub) restarts Postgres, and Immich with it, for a few seconds on that deploy.
@@ -139,7 +139,7 @@ my.services.immich.enable = true; # Immich: self-hosted photo/video backup and g
 | Uploads stall on the phone | Battery optimization or background refresh off | phone settings | Exempt Immich (Android) or turn on Background App Refresh (iOS) |
 
 ## Remove it
-1. Set `my.services.immich.enable = false` and deploy. The services, firewall port and Tailscale route go.
+1. Set `my.apps.immich.enable = false` and deploy. The services, firewall port and Tailscale route go.
 2. What stays: every photo in `/vault/immich`, and Immich's database in the shared Postgres. Nothing deletes them.
 3. To get it back: set it to `true`. Immich starts with the same library and database.
 4. To wipe for good (cannot be undone): delete `/vault/immich` and drop Immich's database in Postgres (see [PostgreSQL](postgresql.md)). Copy the photos somewhere else first if you want to keep them.

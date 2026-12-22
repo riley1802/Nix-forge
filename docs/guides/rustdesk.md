@@ -1,6 +1,6 @@
 # RustDesk
 
-**Devices:** NixOS desktop (`nixos`), Minty · **Module:** `modules/apps/rustdesk.nix` (desktop) · **Last checked:** 2026-12-06
+**Devices:** NixOS desktop (`nixos`), Minty · **Module:** `modules/desktop/rustdesk.nix` (desktop) · **Last checked:** 2026-12-06
 
 RustDesk is remote desktop: from the phone (Android RustDesk app) you see and control the desktop's screen. The desktop is the host, reached directly over the tailnet on port 21118, with no RustDesk relay server in between.
 
@@ -10,7 +10,7 @@ RustDesk is remote desktop: from the phone (Android RustDesk app) you see and co
 | Address | `100.84.132.3` (desktop's tailnet IP), direct-access port 21118 (tailnet only) |
 | Local port | 21118 (accepted on `tailscale0` only) |
 | Unit | `rustdesk-direct-access-seed.service` (one-time settings); the host itself starts from `/etc/xdg/autostart/rustdesk.desktop` at Plasma login |
-| Config | `modules/apps/rustdesk.nix`; `~/.config/rustdesk/RustDesk2.toml` |
+| Config | `modules/desktop/rustdesk.nix`; `~/.config/rustdesk/RustDesk2.toml` |
 | Data | `~/.config/rustdesk/` |
 | Secrets | none in the repo (the RustDesk password is set in the app and not confirmed from the config) |
 
@@ -18,10 +18,10 @@ RustDesk is remote desktop: from the phone (Android RustDesk app) you see and co
 
 ### How it's set up
 
-Sources: `modules/apps/rustdesk.nix`, `modules/core/overlays.nix`, README "RustDesk" and "System configuration".
+Sources: `modules/desktop/rustdesk.nix`, `modules/system/overlays.nix`, README "RustDesk" and "System configuration".
 
 - Package `rustdesk-flutter` 1.5.0 from the unstable pin: the Wayland Flutter client. The 26.05 `rustdesk` is the old Sciter client and must not be used on Plasma Wayland.
-- The module refuses to build unless Tailscale is on ("apps/rustdesk needs network/tailscale").
+- The module refuses to build unless Tailscale is on ("desktop/rustdesk needs network/tailscale").
 - Firewall: TCP 21118 open on `tailscale0` only. Not on the home network or the VPN.
 - `rustdesk-direct-access-seed.service` runs once at boot, as `rileyt`, before the login screen. It makes sure `~/.config/rustdesk/RustDesk2.toml` has, under `[options]`:
   ```text
@@ -116,7 +116,7 @@ journalctl --user -b --no-pager | grep -i rustdesk | tail -n 30
 
 The full deploy flow is in [GitOps and deploys](gitops-and-deploys.md); the `nixctl` commands are in [nixctl](nixctl.md).
 
-The line is `my.apps.rustdesk.enable = true;` in `hosts/nixos/default.nix`.
+The line is `my.desktop.rustdesk.enable = true;` in `hosts/nixos/default.nix`.
 
 1. Go to the repo on `staging`.
    ```sh
@@ -126,9 +126,9 @@ The line is `my.apps.rustdesk.enable = true;` in `hosts/nixos/default.nix`.
    ```
 2. Flip the line.
    ```sh
-   nixctl disable apps/rustdesk
+   nixctl disable desktop/rustdesk
    ```
-   (Back on: `nixctl enable apps/rustdesk`; needs Tailscale on.)
+   (Back on: `nixctl enable desktop/rustdesk`; needs Tailscale on.)
 3. Check the config.
    ```sh
    nixctl check
@@ -143,7 +143,7 @@ The line is `my.apps.rustdesk.enable = true;` in `hosts/nixos/default.nix`.
 
 ### Change its settings
 
-- Port or direct access: the `required` block in the seed script and the `allowedTCPPorts = [ 21118 ]` line in `modules/apps/rustdesk.nix` must match. The seed only adds missing keys, so to change an existing value also edit `~/.config/rustdesk/RustDesk2.toml` (with RustDesk closed).
+- Port or direct access: the `required` block in the seed script and the `allowedTCPPorts = [ 21118 ]` line in `modules/desktop/rustdesk.nix` must match. The seed only adds missing keys, so to change an existing value also edit `~/.config/rustdesk/RustDesk2.toml` (with RustDesk closed).
 - Password, quality, permissions: in the RustDesk app; saved in `~/.config/rustdesk/`.
 
 ### Troubleshooting

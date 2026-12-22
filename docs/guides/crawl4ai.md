@@ -1,6 +1,6 @@
 # Crawl4AI
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/crawl4ai.nix` · **Last checked:** 2026-12-08
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/agents/crawl4ai.nix` · **Last checked:** 2026-12-08
 
 Crawl4AI opens a web page in a headless Chromium and hands it back as clean Markdown (or structured JSON), so an agent can read the page instead of raw HTML. It's the reading half of the local research tools you picked on Dec 8, 2026: agents search with [SearXNG](searxng.md), then read the result pages with Crawl4AI.
 
@@ -10,13 +10,13 @@ Crawl4AI opens a web page in a headless Chromium and hands it back as clean Mark
 | Address | https://nixos.taile9f484.ts.net:11235 (tailnet only); playground at `/playground` |
 | Local port | 127.0.0.1:11235 |
 | Unit | `podman-crawl4ai.service` (the Podman container `crawl4ai`) |
-| Config | `modules/services/crawl4ai.nix` |
+| Config | `modules/agents/crawl4ai.nix` |
 | Image | `docker.io/unclecode/crawl4ai:0.9.6`, pinned by digest (`sha256:4603d7c4…`), about 2.3 GB |
 | Data | none kept; the container is new at every start |
 | Secrets | `/var/lib/crawl4ai/env` (root only, made on first start, not in git): `CRAWL4AI_API_TOKEN` |
 
 ## How it's set up
-Sources: `modules/services/crawl4ai.nix`, `modules/services/podman.nix`, `modules/network/tailscale.nix`, `modules/services/homepage.nix`, `hosts/nixos/default.nix`.
+Sources: `modules/agents/crawl4ai.nix`, `modules/system/podman.nix`, `modules/network/tailscale.nix`, `modules/monitoring/homepage.nix`, `hosts/nixos/default.nix`.
 
 - nixpkgs has no Crawl4AI package, so it runs as the project's own image in Podman (`virtualisation.oci-containers`), pinned by digest so a deploy never pulls a new version by surprise. 0.9.6 was the newest tag on Docker Hub on Dec 8, 2026 (published Nov 20, 2026).
 - Published on `127.0.0.1:11235` only (the Podman module refuses anything else). Tailscale Serve gives HTTPS on 11235 of the tailnet name, so Minty can use it.
@@ -99,12 +99,12 @@ The full deploy flow (staging, check, promote, Comin) is in [GitOps and deploys]
 
 Line in `hosts/nixos/default.nix`:
 ```
-my.services.crawl4ai.enable = true; # Crawl4AI: web pages to Markdown for agents, Podman, HTTPS on :11235 through Tailscale Serve, token sign-in
+my.agents.crawl4ai.enable = true; # Crawl4AI: web pages to Markdown for agents, Podman, HTTPS on :11235 through Tailscale Serve, token sign-in
 ```
 1. ```sh
    cd /etc/nixos && git switch staging && git pull
    ```
-2. Set `false` (or `true`), or `nixctl disable services/crawl4ai` / `nixctl enable services/crawl4ai`.
+2. Set `false` (or `true`), or `nixctl disable agents/crawl4ai` / `nixctl enable agents/crawl4ai`.
 3. ```sh
    git commit -am "crawl4ai: turn off" && git push
    ```
@@ -112,7 +112,7 @@ my.services.crawl4ai.enable = true; # Crawl4AI: web pages to Markdown for agents
 4. Within about 60 s Comin switches. Check: `systemctl is-active podman-crawl4ai.service`.
 
 ## Change its settings
-- **Port:** `my.services.crawl4ai.port` (default 11235). The Tailscale route in `modules/network/tailscale.nix` and the Homepage card use 11235 directly, so change them too.
+- **Port:** `my.agents.crawl4ai.port` (default 11235). The Tailscale route in `modules/network/tailscale.nix` and the Homepage card use 11235 directly, so change them too.
 - **Newer version:** look up the new tag's digest on Docker Hub (`unclecode/crawl4ai`), put `<tag>@sha256:<digest>` in `image` in the module, and read Crawl4AI's release notes first: 0.9.0 changed the API on purpose.
 - **New token:** delete the file and restart; a new token is made. Anything holding the old one (agents, the hub) needs the new one.
   ```sh
@@ -135,7 +135,7 @@ my.services.crawl4ai.enable = true; # Crawl4AI: web pages to Markdown for agents
 | Page won't load from the phone or Minty | Device off the tailnet, or the Serve route missing | `tailscale serve status` on the desktop | Turn Tailscale on; restart `tailscale-serve.service` |
 
 ## Remove it
-1. Set `my.services.crawl4ai.enable = false` and deploy. The container and its Tailscale route go. In the same change, remove the Crawl4AI card from `modules/services/homepage.nix` (Homepage rule); otherwise it stays with a red dot.
+1. Set `my.agents.crawl4ai.enable = false` and deploy. The container and its Tailscale route go. In the same change, remove the Crawl4AI card from `modules/monitoring/homepage.nix` (Homepage rule); otherwise it stays with a red dot.
 2. What stays: the token file in `/var/lib/crawl4ai` and the pulled image in Podman's storage (about 2.3 GB).
 3. To get it back: set it to `true`. Same token, no new pull.
 4. To wipe for good:

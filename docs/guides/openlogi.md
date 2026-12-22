@@ -1,6 +1,6 @@
 # OpenLogi
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/apps/openlogi.nix` · **Last checked:** 2026-12-06
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/desktop/openlogi.nix` · **Last checked:** 2026-12-06
 
 OpenLogi is the local manager for the Logitech MX Master 4 mouse: it sets the extra buttons and gestures, and shows the Actions Ring overlay. It is a desktop app with a background agent that starts with your graphical session.
 
@@ -10,13 +10,13 @@ OpenLogi is the local manager for the Logitech MX Master 4 mouse: it sets the ex
 | Address | none (desktop app) |
 | Local port | none |
 | Unit | none set by this repo (the upstream module's `launchAtLogin` starts the agent at login; how it does that is not confirmed from the config) |
-| Config | `modules/apps/openlogi.nix`; OpenLogi's own `config.toml` in your home folder (exact path not confirmed from the config) |
+| Config | `modules/desktop/openlogi.nix`; OpenLogi's own `config.toml` in your home folder (exact path not confirmed from the config) |
 | Data | none |
 | Secrets | none |
 
 ## How it's set up
 
-Sources: `modules/apps/openlogi.nix`, `flake.nix`, `flake.lock`, README "System configuration", `docs/agents/nix-agent.md`.
+Sources: `modules/desktop/openlogi.nix`, `flake.nix`, `flake.lock`, README "System configuration", `docs/agents/nix-agent.md`.
 
 - The package and NixOS module come from the flake input `openlogi` (GitHub `AprilNEA/OpenLogi`, folder `packaging`, pinned in `flake.lock` to rev `324acfed509924dc4214646d99c4645c8ec408be`). `flake.nix` imports `openlogi.nixosModules.default`.
 - `programs.openlogi.enable = true` installs the app and its udev rules.
@@ -79,7 +79,7 @@ If the agent runs as a user service, the `systemctl --user` line shows it; if th
 
 The full deploy flow is in [GitOps and deploys](gitops-and-deploys.md); the `nixctl` commands are in [nixctl](nixctl.md).
 
-The line is `my.apps.openlogi.enable = true;` in `hosts/nixos/default.nix`.
+The line is `my.desktop.openlogi.enable = true;` in `hosts/nixos/default.nix`.
 
 1. Go to the repo on `staging`.
    ```sh
@@ -89,9 +89,9 @@ The line is `my.apps.openlogi.enable = true;` in `hosts/nixos/default.nix`.
    ```
 2. Flip the line.
    ```sh
-   nixctl disable apps/openlogi
+   nixctl disable desktop/openlogi
    ```
-   (Back on: `nixctl enable apps/openlogi`.)
+   (Back on: `nixctl enable desktop/openlogi`.)
 3. Check the config.
    ```sh
    nixctl check
@@ -122,7 +122,7 @@ The line is `my.apps.openlogi.enable = true;` in `hosts/nixos/default.nix`.
   ```sh
   journalctl --user -b --no-pager | grep -i -E 'openlogi|NoWaylandLib' | tail -n 30
   ```
-- Fix: the `postFixup` patch in `modules/apps/openlogi.nix` adds those libraries. If an update changed the binary name or location, the patch needs updating there.
+- Fix: the `postFixup` patch in `modules/desktop/openlogi.nix` adds those libraries. If an update changed the binary name or location, the patch needs updating there.
 
 **Buttons do nothing**
 - Cause: no access to `/dev/uinput` because `uinput` was not loaded when the udev rule ran, or the agent is not running.

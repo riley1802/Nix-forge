@@ -1,6 +1,6 @@
 # ntfy
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/ntfy.nix` · **Last checked:** 2026-12-06
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/apps/ntfy.nix` · **Last checked:** 2026-12-06
 
 ntfy is the push-notification server for the phone. Radarr, Sonarr, Lidarr, What's running's alerts, the deploy report and the n8n export post short messages to topics here, and the ntfy app on the phone shows them.
 
@@ -10,12 +10,12 @@ ntfy is the push-notification server for the phone. Radarr, Sonarr, Lidarr, What
 | Address | https://nixos.taile9f484.ts.net:2586 (tailnet only) |
 | Local port | 127.0.0.1:2586 (on this PC: http://127.0.0.1:2586) |
 | Unit | `ntfy-sh.service` |
-| Config | `modules/services/ntfy.nix` |
+| Config | `modules/apps/ntfy.nix` |
 | Data | ntfy's message cache, kept by the NixOS ntfy module in its own state folder (path not set in this repo) |
 | Secrets | `secrets/ntfy-auth.age` → `/run/agenix/ntfy-auth` (users, tokens, topic access); `secrets/ntfy-passwords.age` → `/run/agenix/ntfy-passwords` (the phone password and the `apps_token`). Both root only |
 
 ## How it's set up
-Sources: `modules/services/ntfy.nix`, `modules/network/tailscale.nix`, `README.md` (ntfy section), `modules/core/deploy-report.nix`, `modules/services/whats-running/whats-running.nix`, `modules/services/n8n-export.nix`.
+Sources: `modules/apps/ntfy.nix`, `modules/network/tailscale.nix`, `README.md` (ntfy section), `modules/system/deploy-report.nix`, `modules/monitoring/whats-running/whats-running.nix`, `modules/apps/n8n-export.nix`.
 
 - ntfy 2.26.0 from nixos-26.05. Listens on `127.0.0.1:2586`; Tailscale Serve gives HTTPS on 2586 of the tailnet name (Chrome and the iOS app need HTTPS). `base-url` is `https://nixos.taile9f484.ts.net:2586`, `behind-proxy` is on. The firewall accepts 2586 on `tailscale0` only.
 - Access: anonymous users are denied (`auth-default-access = deny-all`), login is on, sign-up is off.
@@ -34,7 +34,7 @@ Sources: `modules/services/ntfy.nix`, `modules/network/tailscale.nix`, `README.m
 | `shows` | Sonarr | an episode is imported |
 | `music` | Lidarr | a release is imported |
 | `uptime` | [What's running](whats-running.md) | a service crashes or stops answering (priority 4), and when it is back (priority 2, no sound) |
-| `deploy` | the deploy report (`modules/core/deploy-report.nix`) | only when a deploy fails |
+| `deploy` | the deploy report (`modules/system/deploy-report.nix`) | only when a deploy fails |
 | `backup` | the nightly n8n workflow export | only when a run fails |
 | `overnight` | the [overnight agent](overnight-agent.md), which is off | nothing posts here now |
 
@@ -109,13 +109,13 @@ The full deploy flow (staging, check, promote, Comin) is in [GitOps and deploys]
 
 Line in `hosts/nixos/default.nix`:
 ```
-my.services.ntfy.enable = true; # ntfy: simple HTTP-based push notifications
+my.apps.ntfy.enable = true; # ntfy: simple HTTP-based push notifications
 ```
 What's running's phone alerts will not build with ntfy off (they send through ntfy).
 1. ```sh
    cd /etc/nixos && git switch staging && git pull
    ```
-2. Set `false` (or `true`), or `nixctl disable services/ntfy` / `nixctl enable services/ntfy`.
+2. Set `false` (or `true`), or `nixctl disable apps/ntfy` / `nixctl enable apps/ntfy`.
 3. ```sh
    git commit -am "ntfy: turn off" && git push
    ```
@@ -123,7 +123,7 @@ What's running's phone alerts will not build with ntfy off (they send through nt
 4. Within about 60 s Comin switches. Check: `systemctl is-active ntfy-sh.service`.
 
 ## Change its settings
-- Server settings: the `settings` block in `modules/services/ntfy.nix` (names from https://docs.ntfy.sh/config/). For example `cache-duration`.
+- Server settings: the `settings` block in `modules/apps/ntfy.nix` (names from https://docs.ntfy.sh/config/). For example `cache-duration`.
 - Users, tokens and who may read or write which topic: inside the encrypted `secrets/ntfy-auth.age`. The phone password and `apps_token` are in `secrets/ntfy-passwords.age`. Edit them from `/etc/nixos` with agenix (it opens the decrypted file in your editor and re-encrypts on save):
   ```sh
   cd /etc/nixos && AGENIX_RULES=secrets/secrets.nix agenix -e ntfy-auth.age
@@ -143,7 +143,7 @@ What's running's phone alerts will not build with ntfy off (they send through nt
 | Test curl says unauthorized | Wrong `rileyt` password | `pkexec cat /run/agenix/ntfy-passwords` | Use the password from that file |
 
 ## Remove it
-1. Turn off What's running's phone alerts first (`my.services.whats-running.alerts.enable = false`; they require ntfy), then set `my.services.ntfy.enable = false` and deploy. The server and its Tailscale route go.
+1. Turn off What's running's phone alerts first (`my.monitoring.whats-running.alerts.enable = false`; they require ntfy), then set `my.apps.ntfy.enable = false` and deploy. The server and its Tailscale route go.
 2. What stays: the two `.age` files in `secrets/`. The 24-hour message cache is not worth keeping.
 3. To get it back: set it to `true`. Same users and topics (they come from the secret).
 4. Apps that post (deploy report, n8n export, *arr) just fail to notify while it is off.

@@ -1,6 +1,6 @@
 # Bazarr
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/arr/bazarr.nix` · **Last checked:** 2026-12-06
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/media/bazarr.nix` · **Last checked:** 2026-12-06
 
 Bazarr finds and downloads subtitles for the shows in Sonarr and the movies in Radarr, and saves them next to the video files so Jellyfin shows them.
 
@@ -16,11 +16,11 @@ Bazarr finds and downloads subtitles for the shows in Sonarr and the movies in R
 
 ## How it's set up
 
-Source files: `modules/services/arr/bazarr.nix`, `modules/services/arr/media.nix`, `README.md` ("Media stack"), `hosts/nixos/default.nix`.
+Source files: `modules/media/bazarr.nix`, `modules/media/media.nix`, `README.md` ("Media stack"), `hosts/nixos/default.nix`.
 
 - Stock NixOS `services.bazarr` module, group `media`, `UMask=0002` so subtitle files stay writable for the other media apps.
 - `openFirewall = false`; the repo opens 6767 only on `tailscale0`.
-- Needs `services/arr/media` (build check). It is tied to the media folders like the other apps, so it stops when the game drive goes away and `media-stack-boot` starts it once the drive appears ([Media layout](media-layout.md)).
+- Needs `media/media` (build check). It is tied to the media folders like the other apps, so it stops when the game drive goes away and `media-stack-boot` starts it once the drive appears ([Media layout](media-layout.md)).
 - Not on the VPN. Subtitle downloads use the normal home connection.
 - `README.md` notes it does nothing until a language profile is chosen.
 
@@ -97,7 +97,7 @@ systemctl show -p User -p Group -p StateDirectory -p WorkingDirectory -p ExecSta
 
 ## Turn it on or off for good
 
-The line is `my.services.arr.bazarr.enable = true;` in `hosts/nixos/default.nix`.
+The line is `my.media.bazarr.enable = true;` in `hosts/nixos/default.nix`.
 
 1. Go to the repo on staging. Check: `git status` says `On branch staging`.
 
@@ -116,7 +116,7 @@ git pull
 2. Flip it. Check: `git diff` shows one line.
 
 ```sh
-nixctl disable services/arr/bazarr
+nixctl disable media/bazarr
 ```
 
 3. Commit and push; Comin switches within about 60 seconds of `main` moving.
@@ -140,7 +140,7 @@ Then `systemctl is-active bazarr.service`.
 ## Change its settings
 
 - **Languages, providers, Sonarr/Radarr connections:** in Bazarr's Settings; they survive restarts.
-- **Port, firewall, umask:** `modules/services/arr/bazarr.nix`, then commit and push on `staging`.
+- **Port, firewall, umask:** `modules/media/bazarr.nix`, then commit and push on `staging`.
 
 ## Troubleshooting
 

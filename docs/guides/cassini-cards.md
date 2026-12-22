@@ -1,6 +1,6 @@
 # Cassini cards
 
-**Device:** NixOS desktop (`nixos`) · **Hub module:** `modules/services/jarvis-hub/jarvis-hub.nix` · **Feeds:** [FreshRSS](freshrss.md)
+**Device:** NixOS desktop (`nixos`) · **Hub module:** `modules/cassini/jarvis-hub/jarvis-hub.nix` · **Feeds:** [FreshRSS](freshrss.md)
 
 Cassini writes one card an hour from 10 AM to midnight, America/Chicago (15 cards a day). Each card comes from unread FreshRSS items in the last 48 hours. Qwen3.6 writes the card text. Nothing is invented: if a category is missing, empty, FreshRSS is down, Minty is busy, or a game is running on Minty, that slot is skipped and logged.
 
@@ -30,7 +30,7 @@ Midnight belongs to the day that started at 10 AM. The hub never back-fills a mi
 Category names match `hub/cards.py` in Cassini exactly: `Local news`, `Gaming`, `World news`, `U.S. news`, `Self-hosting`, `Homelab`, `National news`. Cassini picks reads every category.
 
 ## Feeds for card topics
-These are the starter feeds in `modules/services/freshrss.nix`. Riley can cut any of them.
+These are the starter feeds in `modules/apps/freshrss.nix`. Riley can cut any of them.
 
 | Category | Feeds |
 |---|---|

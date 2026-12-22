@@ -14,7 +14,7 @@
 # is no install step and no disk-clearing step.
 #
 # Deploy watchdog: after main moves, the desktop posts the commit status
-# "deploy/desktop" once Comin has switched (modules/core/deploy-report.nix).
+# "deploy/desktop" once Comin has switched (modules/system/deploy-report.nix).
 # The watchdog job waits for it on a GitHub-hosted runner, so it still works
 # when the desktop is down. No report within 10 minutes counts as a failure.
 # A commit that doesn't change the system is marked green straight away,

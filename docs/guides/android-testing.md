@@ -17,7 +17,7 @@ A full Android testing kit on the desktop: one Android SDK, a test emulator (`ca
 
 ## How it's set up
 
-Sources: `modules/dev/android-testing.nix`, `modules/dev/android-testing-guide.md`, `modules/core/overlays.nix`, README "Android app testing (dev/android-testing)".
+Sources: `modules/dev/android-testing.nix`, `modules/dev/android-testing-guide.md`, `modules/system/overlays.nix`, README "Android app testing (dev/android-testing)".
 
 - One SDK, built by Nix: platform tools, emulator, API 36 platform, the `system-images;android-36;google_apis;x86_64` image, build tools 35.0.0 and 36.0.0. Linked at `/etc/android-sdk`.
 - Environment variables for every login: `ANDROID_HOME` and `ANDROID_SDK_ROOT` = `/etc/android-sdk`; `ADB` = `/etc/android-sdk/platform-tools/adb` (so scrcpy and Maestro share one adb server); `GRADLE_OPTS` points Gradle at the SDK's `aapt2` from build tools 36.0.0, because Gradle's own download does not run on NixOS.

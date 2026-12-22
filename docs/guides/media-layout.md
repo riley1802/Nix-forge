@@ -1,6 +1,6 @@
 # Media layout
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/arr/media.nix` (disk mounts in `modules/hardware/disks.nix`) · **Last checked:** 2026-12-06
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/media/media.nix` (disk mounts in `modules/system/disks.nix`) · **Last checked:** 2026-12-06
 
 This is the shared storage under the whole media stack: where downloads and the library live, how the USB game drive is shared with the apps, and how a request travels from Seerr to Jellyfin. Every other media guide depends on it.
 
@@ -10,13 +10,13 @@ This is the shared storage under the whole media stack: where downloads and the 
 | Address | none (storage and background units) |
 | Local port | none |
 | Units | `vault-media.service` (the shared view), `media-directories.service` (creates folders), `media-stack-boot.timer` + `.service` (late-drive retry), `mnt-game\x2ddrive.mount`, `vault.mount` |
-| Config | `modules/services/arr/media.nix`, `modules/hardware/disks.nix` |
+| Config | `modules/media/media.nix`, `modules/system/disks.nix` |
 | Data | `/vault/media` (view of `/mnt/game-drive/media`) |
 | Secrets | none |
 
 ## How it's set up
 
-Source files: `modules/services/arr/media.nix`, `modules/hardware/disks.nix`, `modules/core/users.nix`, `README.md` ("Media stack"), `docs/agents/lessons.md` ("Disks and storage", "Media stack and PIA"), `docs/agents/nix-agent.md`.
+Source files: `modules/media/media.nix`, `modules/system/disks.nix`, `modules/system/users.nix`, `README.md` ("Media stack"), `docs/agents/lessons.md` ("Disks and storage", "Media stack and PIA"), `docs/agents/nix-agent.md`.
 
 **The disks**
 
@@ -154,7 +154,7 @@ nixctl logs vault-media
 
 ## Turn it on or off for good
 
-The line is `my.services.arr.media.enable = true;` in `hosts/nixos/default.nix`. It needs `hardware/disks`. Sonarr, Radarr, Lidarr, Bazarr, Jellyfin, qBittorrent, Cleanuparr and lidarr-drive all require it, so turn those off first or the build check fails.
+The line is `my.media.media.enable = true;` in `hosts/nixos/default.nix`. It needs `system/disks`. Sonarr, Radarr, Lidarr, Bazarr, Jellyfin, qBittorrent, Cleanuparr and lidarr-drive all require it, so turn those off first or the build check fails.
 
 1. Go to the repo on staging. Check: `git status` says `On branch staging`.
 
@@ -173,7 +173,7 @@ git pull
 2. Flip it, then let nixctl check for broken dependencies. Check: `nixctl check` ends with `RESULT: OK`.
 
 ```sh
-nixctl disable services/arr/media
+nixctl disable media/media
 ```
 
 ```sh
@@ -200,7 +200,7 @@ gh run list --workflow check.yml --limit 3
 
 - **New folder:** add it to the `install -d` list in `media-directories` in `media.nix`.
 - **Permissions of the view:** the `bindfs` options in `vault-media`. Keep `force-group=media`; `mirror-only=@media` broke Sonarr and Lidarr before (`docs/agents/lessons.md`, Nov 4).
-- **How long to wait for the drive:** `x-systemd.device-timeout` and `x-systemd.mount-timeout` in `modules/hardware/disks.nix`; the retry count (6) and interval (30 s) in `media-stack-boot` in `media.nix`.
+- **How long to wait for the drive:** `x-systemd.device-timeout` and `x-systemd.mount-timeout` in `modules/system/disks.nix`; the retry count (6) and interval (30 s) in `media-stack-boot` in `media.nix`.
 
 Commit and push on `staging`.
 
@@ -217,7 +217,7 @@ Commit and push on `staging`.
 
 ## Remove it
 
-Removing this module means removing the whole media stack first: every app guide linked above, plus `lidarr-drive`. Then delete `media.nix`, its line in `hosts/nixos/default.nix`, and the `media` group line in `modules/core/users.nix`; run `nixctl check`, commit and push. Nothing on the game drive is deleted: all media stays in `/mnt/game-drive/media`. Turning the module back on recreates the view and the folders over the same files.
+Removing this module means removing the whole media stack first: every app guide linked above, plus `lidarr-drive`. Then delete `media.nix`, its line in `hosts/nixos/default.nix`, and the `media` group line in `modules/system/users.nix`; run `nixctl check`, commit and push. Nothing on the game drive is deleted: all media stays in `/mnt/game-drive/media`. Turning the module back on recreates the view and the folders over the same files.
 
 ## Tested
 Not test-run. Riley asked on Dec 6, 2026 to skip running each command, so the commands above come from the config and haven't been run on the desktop yet. The read-only ones (status, logs, health checks) are safe to try first.

@@ -1,6 +1,6 @@
 # Cassini knowledge models
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/cassini-knowledge.nix` · **Last checked:** 2026-12-17
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/cassini/cassini-knowledge.nix` · **Last checked:** 2026-12-17
 
 Two small llama.cpp servers on the CPU: **Harrier** for embedding text (meaning search for Cassini) and **Qwen3-Reranker-0.6B** for re-ranking search hits. They listen on loopback only; Tailscale Serve gives HTTPS on the same ports for the tailnet. There is no API key: the tailnet is the lock, like [SearXNG](searxng.md).
 
@@ -12,12 +12,12 @@ These are **not** the retired GPU llama.cpp chat servers (ports 8081–8082, 808
 | Tailnet address | https://nixos.taile9f484.ts.net:8086 | https://nixos.taile9f484.ts.net:8110 |
 | Local port | `127.0.0.1:8086` | `127.0.0.1:8110` |
 | Unit | `cassini-harrier.service` | `cassini-reranker.service` |
-| Config | `modules/services/cassini-knowledge.nix`, `packages/llama-cpp-cpu.nix` | same |
+| Config | `modules/cassini/cassini-knowledge.nix`, `packages/llama-cpp-cpu.nix` | same |
 | Data | `/var/lib/cassini-knowledge/cache` (llama.cpp cache); weights in the Nix store | same |
 | Secrets | none | none |
 
 ## How it's set up
-Sources: `modules/services/cassini-knowledge.nix`, `packages/llama-cpp-cpu.nix`, `modules/network/tailscale.nix`, `modules/services/homepage.nix`, `hosts/nixos/default.nix`.
+Sources: `modules/cassini/cassini-knowledge.nix`, `packages/llama-cpp-cpu.nix`, `modules/network/tailscale.nix`, `modules/monitoring/homepage.nix`, `hosts/nixos/default.nix`.
 
 - **CPU only.** Both units set `CUDA_VISIBLE_DEVICES=""` and pass **`-ngl 0`**. llama-server's default is auto, which would use a GPU on this desktop. The package builds the tools server and skips v0.8.0's unified `llama` binary, which does not compile (its include path is empty).
 - **Harrier:** `microsoft/harrier-oss-v1-0.6b` as Q8_0 GGUF (`harrier-oss-v1-0.6B-Q8_0.gguf`, 639,447,872 bytes, MIT). Store hash `sha256-+XCSvXP2gUuLEXDKhVBxvEaLX6LPYabefh0sSopqULA=` (file sha256 hex `f97092bd73f6814b8b1170ca855071bc468b5fa2cf61a6de7e1d2c4a8a6a50b0`). 1024-dimensional embeddings, last-token pooling, L2 norm; the model allows 32768 context but the server slot is **8192** (`-c 8192`). Alias `harrier-oss-v1-0.6b`.
@@ -106,9 +106,9 @@ The full deploy flow is in [GitOps and deploys](gitops-and-deploys.md).
 
 Line in `hosts/nixos/default.nix`:
 ```
-my.services.cassini-knowledge.enable = true; # Cassini knowledge models, Harrier embeddings and Qwen3 re-ranker, CPU only, tailnet HTTPS on 8086 and 8110
+my.cassini.cassini-knowledge.enable = true; # Cassini knowledge models, Harrier embeddings and Qwen3 re-ranker, CPU only, tailnet HTTPS on 8086 and 8110
 ```
-1. Set `false` (or `true`), or use `nixctl disable services/cassini-knowledge` / `nixctl enable services/cassini-knowledge`.
+1. Set `false` (or `true`), or use `nixctl disable cassini/cassini-knowledge` / `nixctl enable cassini/cassini-knowledge`.
 2. Commit, push, and wait for Comin (see [GitOps and deploys](gitops-and-deploys.md)).
 3. Check: `systemctl is-active cassini-harrier.service cassini-reranker.service`.
 

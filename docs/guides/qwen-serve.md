@@ -115,7 +115,7 @@ journalctl -u qwen-serve-cert -n 20 --no-pager
 The last line of a run shows `notAfter=…`, the expiry date.
 
 ## Change its settings
-Edit `~/.config/qwen-serve/qwen-serve.env` (host, port, workspace), then `systemctl --user restart qwen-serve`. If you change the port, the Homepage card in `modules/services/homepage.nix` and your phone link need the new port too.
+Edit `~/.config/qwen-serve/qwen-serve.env` (host, port, workspace), then `systemctl --user restart qwen-serve`. If you change the port, the Homepage card in `modules/monitoring/homepage.nix` and your phone link need the new port too.
 
 **New token** (for example if the link leaked):
 ```sh

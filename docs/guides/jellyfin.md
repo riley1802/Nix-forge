@@ -1,6 +1,6 @@
 # Jellyfin
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/arr/jellyfin.nix` · **Last checked:** 2026-12-06
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/media/jellyfin.nix` · **Last checked:** 2026-12-06
 
 Jellyfin is the home media server: it plays the TV shows, movies and music that Sonarr, Radarr and Lidarr put in the library. Riley watches and listens through it on the desktop, the phone, Minty and anything on the home Wi-Fi.
 
@@ -16,7 +16,7 @@ Jellyfin is the home media server: it plays the TV shows, movies and music that 
 
 ## How it's set up
 
-Source files: `modules/services/arr/jellyfin.nix`, `modules/services/arr/media.nix`, `hosts/nixos/default.nix`, `README.md` ("System configuration" and "Media stack").
+Source files: `modules/media/jellyfin.nix`, `modules/media/media.nix`, `hosts/nixos/default.nix`, `README.md` ("System configuration" and "Media stack").
 
 - The stock NixOS `services.jellyfin` module runs it, as user `jellyfin` in group `media`, so it can read the library on the game drive. The user is also in the `render` and `video` groups so it can use the graphics chip.
 - Firewall: TCP 8096 is open on `tailscale0` (the tailnet) and on `enp132s0` (the home network) on purpose, so phones and TVs on the home Wi-Fi can play. It is not open on the VPN interface. There is no Tailscale Serve (HTTPS) route for Jellyfin.
@@ -103,7 +103,7 @@ systemctl show -p ExecStart jellyfin.service --no-pager
 
 ## Turn it on or off for good
 
-The on/off line is `my.services.arr.jellyfin.enable = true;` in `hosts/nixos/default.nix`.
+The on/off line is `my.media.jellyfin.enable = true;` in `hosts/nixos/default.nix`.
 
 1. Go to the repo on the staging branch. Why: changes deploy from `staging` through GitHub. Check: `git status` says `On branch staging`.
 
@@ -122,7 +122,7 @@ git pull
 2. Flip the line. `disable` deletes the line, `enable` adds it back. Check: `git diff` shows only that line.
 
 ```sh
-nixctl disable services/arr/jellyfin
+nixctl disable media/jellyfin
 ```
 
 3. Commit and push. Why: `check.yml` builds it on the runner `nixos`, `promote` moves `main`, and Comin switches the desktop within about 60 seconds.
@@ -146,7 +146,7 @@ After it is green and a minute has passed, `systemctl is-active jellyfin.service
 ## Change its settings
 
 - **In Jellyfin's dashboard:** users, libraries, playback and most other settings. They are saved in `/var/lib/jellyfin` and survive restarts.
-- **Exception, hardware transcoding:** the hardware acceleration type, the QuickSync and VA-API device, hardware encoding, AV1 encoding and the hardware decoding codecs are reset by the start script on every start. Change those in `modules/services/arr/jellyfin.nix` (the `set_text`, `set_bool` and `required_codecs` lines), not in the dashboard.
+- **Exception, hardware transcoding:** the hardware acceleration type, the QuickSync and VA-API device, hardware encoding, AV1 encoding and the hardware decoding codecs are reset by the start script on every start. Change those in `modules/media/jellyfin.nix` (the `set_text`, `set_bool` and `required_codecs` lines), not in the dashboard.
 - **Firewall or groups:** edit `jellyfin.nix`, then commit and push on `staging` as above.
 
 ## Troubleshooting
@@ -163,7 +163,7 @@ After it is green and a minute has passed, `systemctl is-active jellyfin.service
 ## Remove it
 
 1. Turn it off as in "Turn it on or off for good".
-2. To delete the code too, remove `modules/services/arr/jellyfin.nix`, its line in `hosts/nixos/default.nix`, and the `jellyfin` name in the list near the end of `modules/services/arr/media.nix` and in the start loop of `media-stack-boot`. Run `nixctl check` (it builds nothing and reports config errors), then commit and push on `staging`.
+2. To delete the code too, remove `modules/media/jellyfin.nix`, its line in `hosts/nixos/default.nix`, and the `jellyfin` name in the list near the end of `modules/media/media.nix` and in the start loop of `media-stack-boot`. Run `nixctl check` (it builds nothing and reports config errors), then commit and push on `staging`.
 3. What stays: `/var/lib/jellyfin` (watch history, users, settings) and every media file in `/vault/media/library`. Nothing in the library is deleted.
 4. To get it back: turn the module on again. It reuses `/var/lib/jellyfin` as it was.
 

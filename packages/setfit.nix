@@ -1,7 +1,7 @@
 # SetFit (Hugging Face): few-shot text classification on top of a
 # sentence-transformers model. Not in nixpkgs 26.05, so the wheel from PyPI
 # is built here against nixpkgs' own torch, transformers and
-# sentence-transformers. Used by services/message-router.
+# sentence-transformers. Used by cassini/message-router.
 # https://pypi.org/project/setfit/1.2.0/
 {
   lib,

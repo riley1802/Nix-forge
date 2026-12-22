@@ -1,6 +1,6 @@
 # GitOps and deploys
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/core/comin.nix`, `modules/core/deploy-report.nix`, `modules/core/github-runner.nix`, `.github/workflows/check.yml`, `.github/workflows/pr-base.yml` · **Last checked:** 2026-12-08
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/system/comin.nix`, `modules/system/deploy-report.nix`, `modules/dev/github-runner.nix`, `.github/workflows/check.yml`, `.github/workflows/pr-base.yml` · **Last checked:** 2026-12-08
 
 This is how a change to the config reaches the desktop: you push to the `staging` branch, a check builds it on the desktop's own runner, a green check moves `main`, and Comin on the desktop switches to `main` within about a minute. Afterwards the desktop reports to GitHub whether the deploy really worked.
 
@@ -10,12 +10,12 @@ This is how a change to the config reaches the desktop: you push to the `staging
 | Address | https://github.com/riley1802/Nix-forge (Actions tab and commit statuses) |
 | Local port | none you use (Comin's metrics stay on 127.0.0.1; port not set in the config) |
 | Unit | `comin.service`, `deploy-report@<commit>.service`, `github-runner-nix-forge.service` |
-| Config | `modules/core/comin.nix`, `modules/core/comin-skip-revert.patch`, `modules/core/deploy-report.nix`, `.github/workflows/check.yml`, `.github/workflows/pr-base.yml`, `.githooks/pre-push` |
+| Config | `modules/system/comin.nix`, `modules/system/comin-skip-revert.patch`, `modules/system/deploy-report.nix`, `.github/workflows/check.yml`, `.github/workflows/pr-base.yml`, `.githooks/pre-push` |
 | Data | your clone at `/etc/nixos`; Comin's deploy key at `/var/lib/comin-auth/deploy_key` |
 | Secrets | `secrets/github-deploy-status.age` (decrypted to `/run/agenix/github-deploy-status`, root-only); `/run/agenix/ntfy-passwords` for the failure push |
 
 ## How it's set up
-Source files: `modules/core/comin.nix`, `modules/core/deploy-report.nix`, `modules/core/github-runner.nix`, `.github/workflows/check.yml`, `.github/workflows/pr-base.yml`, `.githooks/pre-push`, `flake.nix`, `README.md` ("Git and deploy"), `docs/agents/nix-agent.md`.
+Source files: `modules/system/comin.nix`, `modules/system/deploy-report.nix`, `modules/dev/github-runner.nix`, `.github/workflows/check.yml`, `.github/workflows/pr-base.yml`, `.githooks/pre-push`, `flake.nix`, `README.md` ("Git and deploy"), `docs/agents/nix-agent.md`.
 
 The flow:
 ```text
@@ -37,14 +37,14 @@ watchdog on GitHub's servers: waits up to 10 min for that report
 
 **pr-base.yml** (`.github/workflows/pr-base.yml`), runs on `ubuntu-latest`: a pull request aimed at `main` gets a red X, "Wrong base branch". Every PR goes into `staging`. GitHub Free can't lock `main` on a private repo, so this is the guard for PRs, as the pre-push hook is for hand pushes. It exists because PRs went into `main` from Dec 6 to Dec 8, 2026, `staging` fell 65 commits behind, and the promote broke (`docs/agents/lessons.md` has the story).
 
-**Comin** (`modules/core/comin.nix`):
+**Comin** (`modules/system/comin.nix`):
 - Pulls `ssh://git@ssh.github.com:443/riley1802/Nix-forge.git` (SSH over port 443 so it works on any network), branch `main` only, every `60` seconds. No testing branch.
 - Signs in with a root-only, read-only GitHub deploy key at `/var/lib/comin-auth/deploy_key`. GitHub's host key is pinned in the config.
 - Comin 0.14.0 is patched (`comin-skip-revert.patch`, upstream fix nlewo/comin commit 9f2ada8) because without it a revert of the latest change was skipped and never deployed. Drop the patch once a Comin release includes that commit.
 - Its metrics listen on localhost only.
 - Comin refuses a `main` that was force-pushed.
 
-**Deploy report** (`modules/core/deploy-report.nix`), plain code:
+**Deploy report** (`modules/system/deploy-report.nix`), plain code:
 1. After each Comin deployment, a hook writes Comin's result to `/run/deploy-report/<commit>` and starts `deploy-report@<commit>.service`.
 2. That unit checks, in order: Comin said `done`; after 30 seconds, `/run/current-system` is the system Comin built for that commit; `systemctl --failed` is empty.
 3. It posts the commit status `deploy/desktop` to GitHub: `success` ("Deployed; system matches; no failed units") or `failure` with the reason (cut to 140 characters).
@@ -205,13 +205,13 @@ gh run list --repo riley1802/Nix-forge --workflow check.yml --limit 5
 ```
 
 ## Turn it on or off for good
-Comin, the deploy report and the runner are core modules; they are always on and `nixctl disable` refuses them. To stop auto-deploys for good you would delete or edit `modules/core/comin.nix`, which is a change for a careful session, not a quick toggle. For a short pause, stop `comin.service` (above).
+Comin, the deploy report and the runner have no on/off switch; they are always on and `nixctl disable` refuses them. To stop auto-deploys for good you would delete or edit `modules/system/comin.nix`, which is a change for a careful session, not a quick toggle. For a short pause, stop `comin.service` (above).
 
 ## Change its settings
-- **Poll interval:** `poller.period = 60;` in `modules/core/comin.nix`.
-- **Report wait after switch:** `settleSeconds = 30;` in `modules/core/deploy-report.nix`.
+- **Poll interval:** `poller.period = 60;` in `modules/system/comin.nix`.
+- **Report wait after switch:** `settleSeconds = 30;` in `modules/system/deploy-report.nix`.
 - **Watchdog wait:** `seq 1 30` and `sleep 20` (10 minutes) in `.github/workflows/check.yml`.
-- **Failure push topic:** the `http://127.0.0.1:2586/deploy` line in `modules/core/deploy-report.nix`.
+- **Failure push topic:** the `http://127.0.0.1:2586/deploy` line in `modules/system/deploy-report.nix`.
 - **Replace the deploy-status token** (it is fine-grained, Nix-forge only, Commit statuses read and write): from `/etc/nixos`, `AGENIX_RULES=secrets/secrets.nix agenix -e github-deploy-status.age`, paste the new token, save, commit, push `staging`.
 
 ## Troubleshooting
@@ -227,7 +227,7 @@ Comin, the deploy report and the runner are core modules; they are always on and
 | `deploy/desktop` red "Running system is not this commit's system" | Switch didn't take or a local `nixctl apply/rollback` changed it | `readlink -f /run/current-system` | Push a new commit or restart Comin |
 | Report never posts, journal shows curl 401/403 | Deploy-status token expired | `journalctl -u 'deploy-report@*' -n 40 --no-pager` | Replace the token (above) |
 | No ntfy push for a failed deploy | ntfy down or no `apps_token` line | `journalctl -u 'deploy-report@*' -n 40 --no-pager` | Look for "ntfy publish failed" or "no apps_token" |
-| A revert didn't deploy | Patch missing after a Comin upgrade | `git -C /etc/nixos log -3 --oneline -- modules/core/comin.nix` | Keep `comin-skip-revert.patch` until upstream has commit 9f2ada8 |
+| A revert didn't deploy | Patch missing after a Comin upgrade | `git -C /etc/nixos log -3 --oneline -- modules/system/comin.nix` | Keep `comin-skip-revert.patch` until upstream has commit 9f2ada8 |
 
 **nixctl apply and GitOps:** `nixctl apply` switches the desktop and commits locally, but does not push. The desktop then runs something `main` doesn't have, and the next new `main` commit Comin deploys replaces it. Push your change to `staging` so the two agree.
 

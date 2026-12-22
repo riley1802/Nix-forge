@@ -1,6 +1,6 @@
 # MiniCPM-OCR (document OCR)
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/minicpm-ocr/minicpm-ocr.nix` · **Last checked:** 2026-12-17
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/cassini/minicpm-ocr/minicpm-ocr.nix` · **Last checked:** 2026-12-17
 
 **Status: ON once this change deploys.** Recognition runs on the GTX 1660 SUPER next to Jarvis's voice, with the Q6_K model, everything on the GPU, context 4,096, and the model unloaded after 5 idle minutes. The numbers come from a hand test on Dec 17, 2026 (below); the service itself has not run yet.
 
@@ -12,12 +12,12 @@ MiniCPM-OCR 1.0 turns document images and PDFs into Markdown. Recognition runs i
 | Address | tailnet HTTPS on parse API once on (`https://nixos.taile9f484.ts.net:8113`); recognition is loopback |
 | Local ports | `127.0.0.1:8112` (llama-server), `127.0.0.1:8113` (parse API) |
 | Units | `minicpm-ocr.service`, `minicpm-ocr-parse.service` |
-| Config | `modules/services/minicpm-ocr/`, `packages/llama-cpp-upstream.nix`, `packages/gpu-vram-guard.nix`, `hosts/nixos/default.nix` |
+| Config | `modules/cassini/minicpm-ocr/`, `packages/llama-cpp-upstream.nix`, `packages/gpu-vram-guard.nix`, `hosts/nixos/default.nix` |
 | Data | `/var/lib/minicpm-ocr` (venv, cache, work, Hugging Face and Paddle layout downloads) |
 | Secrets | none |
 
 ## How it's set up
-Sources: `modules/services/minicpm-ocr/minicpm-ocr.nix`, `packages/llama-cpp-upstream.nix`, README section "Document OCR".
+Sources: `modules/cassini/minicpm-ocr/minicpm-ocr.nix`, `packages/llama-cpp-upstream.nix`, README section "Document OCR".
 
 - `hosts/nixos/default.nix` sets `enable = true`, `gpu` (the 1660 SUPER's UUID), `gpuName = "1660"`, `capMiB = 1900`, `reserveMiB = 256`, `floorMiB = 384` and `idleSeconds = 300`. The module has no defaults for `gpu`, `gpuName`, `capMiB` and `idleSeconds` on purpose.
 - Recognition: `llama-cpp-upstream` v0.8.0 `llama-server` on `127.0.0.1:8112` (default port), Q6_K main weights (630 MB) and the F16 4x mmproj (901 MB) from OpenBMB's Hugging Face repo, all layers (`-ngl 99`) and the image encoder on the GPU, `-c 4096`. A page is about 2,560 prompt tokens plus its text, so a very dense page can overflow 4,096. No DSpark draft: v0.8.0 could use `--spec-type draft-dspark`, but it adds about 0.33 GB of VRAM.
@@ -112,12 +112,12 @@ The full deploy flow is in [GitOps and deploys](gitops-and-deploys.md).
 
 1. Set `enable = true` in `hosts/nixos/default.nix` (or `false` to turn off).
 2. Commit, push, wait for CI and Comin.
-3. It needs `my.hardware.nvidia.enable = true`.
+3. It needs `my.system.nvidia.enable = true`.
 
 ## Change its settings
-- Ports: `my.services.minicpm-ocr.port` (default 8112), `parsePort` (default 8113).
+- Ports: `my.cassini.minicpm-ocr.port` (default 8112), `parsePort` (default 8113).
 - Guard reserves: `reserveMiB`, `floorMiB`.
-- Python pins: `modules/services/minicpm-ocr/requirements.txt`.
+- Python pins: `modules/cassini/minicpm-ocr/requirements.txt`.
 
 ## Troubleshooting
 | Symptom | Cause | Check | Fix |

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # nixctl: the one command for changing this NixOS computer.
-# Lives in the config repo as tools/nixctl.sh. modules/core/nixctl.nix
+# Lives in the config repo as tools/nixctl.sh. modules/system/nixctl.nix
 # installs it. Every command ends with a RESULT: line, and usually a
 # NEXT: line that says what to do next.
 set -euo pipefail
@@ -407,10 +407,34 @@ cmd_logs() {
   ok "last 60 log lines for $unit this boot" "nixctl map (to find the module for $unit)"
 }
 
-module_option() { # modules/services/foo.nix -> my.services.foo
+# A module is modules/GROUP/NAME.nix, or modules/GROUP/NAME/NAME.nix when it
+# has files of its own. Either way its name is GROUP/NAME and its option is
+# my.GROUP.NAME.
+module_name() { # modules/media/sonarr.nix or modules/cassini/jarvis-hub/jarvis-hub.nix -> GROUP/NAME
   local p=${1#modules/}
   p=${p%.nix}
+  if [[ $p == */*/* && ${p##*/} == "$(basename "$(dirname "$p")")" ]]; then p=${p%/*}; fi
+  say "$p"
+}
+
+module_option() { # modules/media/sonarr.nix -> my.media.sonarr
+  local p
+  p=$(module_name "$1")
   say "my.${p//\//.}"
+}
+
+module_file() { # GROUP/NAME -> its file, or nothing
+  if [[ -f modules/$1.nix ]]; then
+    say "modules/$1.nix"
+  elif [[ -f modules/$1/${1##*/}.nix ]]; then
+    say "modules/$1/${1##*/}.nix"
+  fi
+}
+
+# A module with an enable option is on or off; one without is always on,
+# whatever its folder.
+has_switch() { # FILE OPTION
+  grep -qF "options.$2" "$1"
 }
 
 cmd_map() {
@@ -423,15 +447,14 @@ cmd_map() {
     [[ $(basename "$f") == default.nix ]] && continue
     opt=$(module_option "$f")
     desc=$(head -1 "$f" | sed -E 's/^#[[:space:]]*//')
-    if [[ $f == modules/core/* ]]; then
+    if ! has_switch "$f" "$opt"; then
       state=always
     elif grep -qE "^[[:space:]]*${opt//./\\.}\.enable[[:space:]]*=[[:space:]]*true;" "$HOSTFILE"; then
       state=on
     else
       state=off
     fi
-    f=${f#modules/}
-    printf '%-28s %-7s %s\n' "${f%.nix}" "$state" "$desc"
+    printf '%-28s %-7s %s\n' "$(module_name "$f")" "$state" "$desc"
   done < <(find modules -name '*.nix' | sort)
   n=$(pkg_lines | wc -l)
   say ""
@@ -441,11 +464,11 @@ cmd_map() {
 
 cmd_new() {
   local name=${1:-} desc=${2:-} file opt
-  [[ $name =~ ^[a-z0-9-]+/[a-z0-9][a-z0-9-]*$ ]] || fail "name must look like GROUP/NAME, e.g. services/immich" "nixctl new services/NAME \"what it does\""
-  [[ $name != core/* ]] || fail "core modules are made by Claude, not with nixctl new" "pick another group, e.g. services/ or apps/"
+  [[ $name =~ ^[a-z0-9-]+/[a-z0-9][a-z0-9-]*$ ]] || fail "name must look like GROUP/NAME, e.g. apps/immich" "nixctl new apps/NAME \"what it does\""
+  [[ $name != system/* ]] || fail "system modules are made by Claude, not with nixctl new" "pick another group, e.g. apps/ or media/"
   [[ -n $desc ]] || fail "new needs a one-line description" "nixctl new $name \"what it does\""
   file=modules/$name.nix
-  [[ ! -e $file ]] || fail "$file already exists" "edit $file instead"
+  [[ ! -e $file && -z $(module_file "$name") ]] || fail "$name already exists" "edit $(module_file "$name") instead"
   opt=$(module_option "$file")
   mkdir -p "$(dirname "$file")"
   cat >"$file" <<EOF
@@ -472,10 +495,10 @@ enable_line_re() { # regex for the enable line of a module option
 
 cmd_enable() {
   local name=${1:-} file opt tmp
-  file=modules/$name.nix
-  [[ -n $name && -f $file ]] || fail "no module $file" "nixctl map (to see module names)"
-  [[ $name != core/* ]] || ok "$name is a core module; it is always on"
+  file=$(module_file "$name")
+  [[ -n $name && -n $file ]] || fail "no module $name" "nixctl map (to see module names)"
   opt=$(module_option "$file")
+  has_switch "$file" "$opt" || ok "$name has no on/off switch; it is always on"
   if grep -qE "$(enable_line_re "$opt")" "$HOSTFILE"; then
     sed -i -E "s#^([[:space:]]*)${opt//./\\.}\.enable[[:space:]]*=[[:space:]]*false;#\1$opt.enable = true;#" "$HOSTFILE"
   else
@@ -492,10 +515,10 @@ cmd_enable() {
 
 cmd_disable() {
   local name=${1:-} file opt
-  file=modules/$name.nix
-  [[ -n $name && -f $file ]] || fail "no module $file" "nixctl map (to see module names)"
-  [[ $name != core/* ]] || fail "$name is a core module and cannot be turned off" "nixctl map"
+  file=$(module_file "$name")
+  [[ -n $name && -n $file ]] || fail "no module $name" "nixctl map (to see module names)"
   opt=$(module_option "$file")
+  has_switch "$file" "$opt" || fail "$name has no on/off switch and cannot be turned off" "nixctl map"
   sed -i -E "/$(enable_line_re "$opt")/d" "$HOSTFILE"
   ok "$name is set to off (not applied yet)" "nixctl apply \"disable $name\""
 }
@@ -699,28 +722,30 @@ cmd_audit() {
     say "$n. [$1] $2"
     say "   FIX: $3"
   }
-  [[ $(jq -r .gc <<<"$facts") == true ]] || finding disk "Old system versions are never deleted automatically." "in modules/core/nix.nix set: nix.gc = { automatic = true; dates = \"weekly\"; options = \"--delete-older-than 14d\"; };"
-  [[ $(jq -r .optimise <<<"$facts") == true ]] || finding disk "Identical files in /nix/store are not merged." "in modules/core/nix.nix set: nix.optimise.automatic = true;"
+  [[ $(jq -r .gc <<<"$facts") == true ]] || finding disk "Old system versions are never deleted automatically." "in modules/system/nix.nix set: nix.gc = { automatic = true; dates = \"weekly\"; options = \"--delete-older-than 14d\"; };"
+  [[ $(jq -r .optimise <<<"$facts") == true ]] || finding disk "Identical files in /nix/store are not merged." "in modules/system/nix.nix set: nix.optimise.automatic = true;"
   if [[ $(jq -r .systemdBoot <<<"$facts") == true && $(jq -r .bootLimit <<<"$facts") == null ]]; then
-    finding disk "The boot menu keeps every version, so /boot can fill up." "in modules/core/boot.nix set: boot.loader.systemd-boot.configurationLimit = 10;"
+    finding disk "The boot menu keeps every version, so /boot can fill up." "in modules/system/boot.nix set: boot.loader.systemd-boot.configurationLimit = 10;"
   fi
-  [[ $(jq -r .minFree <<<"$facts") != null ]] || finding disk "Nothing frees space when the disk gets nearly full." "in modules/core/nix.nix set: nix.settings.min-free = 5 * 1024 * 1024 * 1024;"
-  grep -q SystemMaxUse <<<"$(jq -r .journal <<<"$facts")" || finding disk "System logs can grow to 4 GB." "in modules/core/system.nix set: services.journald.extraConfig = \"SystemMaxUse=500M\";"
-  [[ $(jq -r .zram <<<"$facts") == true ]] || finding speed "No compressed RAM swap, so heavy jobs hit the disk sooner." "in modules/core/system.nix set: zramSwap.enable = true;"
-  [[ $(jq -r .fstrim <<<"$facts") == true ]] || finding speed "SSD trim is off." "in modules/core/system.nix set: services.fstrim.enable = true;"
+  [[ $(jq -r .minFree <<<"$facts") != null ]] || finding disk "Nothing frees space when the disk gets nearly full." "in modules/system/nix.nix set: nix.settings.min-free = 5 * 1024 * 1024 * 1024;"
+  grep -q SystemMaxUse <<<"$(jq -r .journal <<<"$facts")" || finding disk "System logs can grow to 4 GB." "in modules/system/system.nix set: services.journald.extraConfig = \"SystemMaxUse=500M\";"
+  [[ $(jq -r .zram <<<"$facts") == true ]] || finding speed "No compressed RAM swap, so heavy jobs hit the disk sooner." "in modules/system/system.nix set: zramSwap.enable = true;"
+  [[ $(jq -r .fstrim <<<"$facts") == true ]] || finding speed "SSD trim is off." "in modules/system/system.nix set: services.fstrim.enable = true;"
   if [[ $(jq -r .nm <<<"$facts") == true && $(jq -r .waitOnline <<<"$facts") == true ]]; then
-    finding speed "Boot waits for the network to be fully online." "check first with: systemd-analyze blame | head; if NetworkManager-wait-online is near the top, set in modules/core/network.nix: systemd.services.NetworkManager-wait-online.enable = false; (skip if a service needs the network at boot)"
+    finding speed "Boot waits for the network to be fully online." "check first with: systemd-analyze blame | head; if NetworkManager-wait-online is near the top, set in modules/network/networkmanager.nix: systemd.services.NetworkManager-wait-online.enable = false; (skip if a service needs the network at boot)"
   fi
-  [[ $(jq -r .docs <<<"$facts") == false ]] || finding rebuild "Every rebuild regenerates the NixOS options manual." "optional, saves rebuild time: in modules/core/nix.nix set documentation.nixos.enable = false; (removes man configuration.nix; nixctl option still works)"
+  [[ $(jq -r .docs <<<"$facts") == false ]] || finding rebuild "Every rebuild regenerates the NixOS options manual." "optional, saves rebuild time: in modules/system/nix.nix set documentation.nixos.enable = false; (removes man configuration.nix; nixctl option still works)"
 
   # Layout checks: text only, no evaluation.
   local f opt stray dupes
   while IFS= read -r f; do
     [[ $(basename "$f") == default.nix ]] && continue
     head -1 "$f" | grep -q '^#' || finding layout "$f has no one-line description on line 1." "add a comment like '# What this module does' as the first line"
-    if [[ $f != modules/core/* ]]; then
-      opt=$(module_option "$f")
-      grep -qF "options.$opt" "$f" || finding layout "$f does not declare options.$opt.enable." "use the module shape from the skill (nixctl new makes it)"
+    opt=$(module_option "$f")
+    # Options it declares must sit at its own path (settings.nix declares
+    # the shared my.* values and is the one exception).
+    if grep -qE '^[[:space:]]*options\.my\.' "$f" && ! has_switch "$f" "$opt"; then
+      finding layout "$f declares options, but not under options.$opt." "the path is the name: rename the options to $opt (needs Claude)"
     fi
   done < <(find modules -name '*.nix' | sort)
   stray=$(find . -maxdepth 1 -type f -name '*.nix' ! -name flake.nix | sed 's#^\./##' || true)

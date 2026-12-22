@@ -1,6 +1,6 @@
 # Message router
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/message-router/message-router.nix` · **Last checked:** 2026-12-06
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/cassini/message-router/message-router.nix` · **Last checked:** 2026-12-06
 
 A small classifier on the CPU that reads each message you send the voice assistant and answers `phone` (the small model on your phone answers) or `flint` (wake Flint on Minty). The [Cassini hub](jarvis-hub.md) asks it in Auto mode, and it retrains itself every night.
 
@@ -10,15 +10,15 @@ A small classifier on the CPU that reads each message you send the voice assista
 | Address | none (loopback only, not on the tailnet) |
 | Local port | `127.0.0.1:8091` |
 | Unit | `message-router.service`; training `message-router-train.service` + `message-router-train.timer`; `message-router-train-on-deploy.service`; one-off `message-router-compare.service` |
-| Config | `modules/services/message-router/message-router.nix`, `modules/services/message-router/examples.toml` (the examples it learns from), `modules/services/message-router/router.py` |
+| Config | `modules/cassini/message-router/message-router.nix`, `modules/cassini/message-router/examples.toml` (the examples it learns from), `modules/cassini/message-router/router.py` |
 | Data | `/var/lib/message-router/` (`current` link to the running model, `models/<id>/metrics.json`, `last-train.json`, `corrections.jsonl`, `compare/2026-12-01/summary.json`, `hf/` weight cache) |
 | Secrets | none |
 
 ## How it's set up
-Sources: `modules/services/message-router/message-router.nix`, `router.py`, `examples.toml`, `.github/workflows/router-report.yml`, README section "Message router".
+Sources: `modules/cassini/message-router/message-router.nix`, `router.py`, `examples.toml`, `.github/workflows/router-report.yml`, README section "Message router".
 
 - It is a SetFit classifier (your pick over d1-2B, Dec 1 2026): a sentence-embedding model fine-tuned on example messages, plus a logistic-regression head. CPU only; `CUDA_VISIBLE_DEVICES` is empty, so neither GPU is touched.
-- Base model: `my.services.message-router.baseModel`, default `sentence-transformers/paraphrase-mpnet-base-v2`.
+- Base model: `my.cassini.message-router.baseModel`, default `sentence-transformers/paraphrase-mpnet-base-v2`.
 - `message-router.service` runs `router.py serve` as user `message-router` on `127.0.0.1:8091` with 2 threads, 2 GB memory cap, loopback-only network. It works offline (`HF_HUB_OFFLINE=1`). It does not log the messages it gets.
 - Endpoints: `POST /route` `{"text": "..."}` answers `{"route": "phone"|"flint", "confidence", "ms", "model"}`. `POST /feedback` `{"text": "...", "route": "phone"|"flint"}` stores a correction. `GET /health` shows the running model and its held-out score (503 until a model exists).
 - Training (`message-router-train.service`) runs nightly at 04:30 (`Persistent = true`, so a missed night runs at next boot) and after any deploy that changes `examples.toml`, `router.py` or `baseModel`. It runs at idle CPU priority, up to 3 hours, 8 GB memory cap. If nothing is new it does nothing. Otherwise it trains a new model, scores old and new on `[test]`, and swaps the new one in only if it scores at least as well. The service picks up the swap by itself.
@@ -101,9 +101,9 @@ wc -l /var/lib/message-router/corrections.jsonl
 ## Turn it on or off for good
 The full deploy flow is in [GitOps and deploys](gitops-and-deploys.md).
 
-The line is in `hosts/nixos/default.nix`: `my.services.message-router.enable = true;`.
+The line is in `hosts/nixos/default.nix`: `my.cassini.message-router.enable = true;`.
 
-`nixctl enable/disable` do not work for this module: for a module in its own folder nixctl builds the wrong option name (`my.services.message-router.message-router`), and `nixctl map` shows it as `off` even while it runs. Edit by hand:
+`nixctl enable/disable` do not work for this module: for a module in its own folder nixctl builds the wrong option name (`my.cassini.message-router.message-router`), and `nixctl map` shows it as `off` even while it runs. Edit by hand:
 
 1. Task: go to the repo clone on `staging`. Check: `git status` says "On branch staging".
 ```sh
@@ -124,7 +124,7 @@ systemctl is-active message-router.service
 With the router off, Auto chats in the hub fail with "The router didn't answer"; Fast, Smart and Flint still work.
 
 ## Change its settings
-- Base model: `my.services.message-router.baseModel = "BAAI/bge-small-en-v1.5";` in `hosts/nixos/default.nix`. The three compared models are listed in `compareModels` in the module; their scores are in `compare/2026-12-01/summary.json`. A change queues a retrain after the deploy.
+- Base model: `my.cassini.message-router.baseModel = "BAAI/bge-small-en-v1.5";` in `hosts/nixos/default.nix`. The three compared models are listed in `compareModels` in the module; their scores are in `compare/2026-12-01/summary.json`. A change queues a retrain after the deploy.
 - Nightly time: `OnCalendar = "*-*-* 04:30:00"` in the module.
 - Port 8091, threads and memory caps are fixed in the module's `let` block and `serviceConfig`.
 

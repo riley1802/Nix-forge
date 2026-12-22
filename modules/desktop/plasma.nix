@@ -19,14 +19,14 @@ in
   config = lib.mkIf cfg.enable {
     assertions = [
       {
-        assertion = config.my.hardware.nvidia.enable;
-        message = "desktop/plasma needs hardware/nvidia (nixctl enable hardware/nvidia)";
+        assertion = config.my.system.nvidia.enable;
+        message = "desktop/plasma needs system/nvidia (nixctl enable system/nvidia)";
       }
     ];
 
     services = {
       # xserver.enable loads the NVIDIA kernel modules at boot. The driver
-      # package is hardware/nvidia.
+      # package is system/nvidia.
       # https://github.com/NixOS/nixpkgs/blob/6713828a351efa628b025a1adf7f43cbf8597513/nixos/modules/hardware/video/nvidia.nix
       xserver = {
         enable = true;

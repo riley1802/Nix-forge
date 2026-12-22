@@ -1,6 +1,6 @@
 # NVIDIA driver and GPUs
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/hardware/nvidia.nix` · **Last checked:** 2026-12-06
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/system/nvidia.nix` · **Last checked:** 2026-12-06
 
 The desktop has two NVIDIA cards (6 GB each) plus Intel's built-in graphics. This module installs NVIDIA's proprietary driver. This guide also says which service uses which card and how to see what is using VRAM.
 
@@ -10,15 +10,15 @@ The desktop has two NVIDIA cards (6 GB each) plus Intel's built-in graphics. Thi
 | Address | none (hardware driver) |
 | Local port | none |
 | Unit | none of its own (kernel driver, loaded at boot because the desktop's X server setting uses `nvidia`) |
-| Config | `modules/hardware/nvidia.nix`; per-card choices in the service modules listed below |
+| Config | `modules/system/nvidia.nix`; per-card choices in the service modules listed below |
 | Data | none |
 | Secrets | none |
 
 ## How it's set up
-Source files: `modules/hardware/nvidia.nix`, `modules/desktop/plasma.nix`, `modules/services/jarvis-voice/jarvis-voice.nix`, `modules/services/minicpm-ocr/minicpm-ocr.nix`, `modules/services/immich.nix`, `modules/services/message-router/message-router.nix`, `modules/services/arr/jellyfin.nix`, `modules/core/github-runner.nix`, `packages/gpu-vram-guard.nix`, `README.md`, `docs/agents/nix-agent.md`.
+Source files: `modules/system/nvidia.nix`, `modules/desktop/plasma.nix`, `modules/cassini/jarvis-voice/jarvis-voice.nix`, `modules/cassini/minicpm-ocr/minicpm-ocr.nix`, `modules/apps/immich.nix`, `modules/cassini/message-router/message-router.nix`, `modules/media/jellyfin.nix`, `modules/dev/github-runner.nix`, `packages/gpu-vram-guard.nix`, `README.md`, `docs/agents/nix-agent.md`.
 
-Driver settings (`modules/hardware/nvidia.nix`):
-- On/off line: `my.hardware.nvidia.enable = true;`.
+Driver settings (`modules/system/nvidia.nix`):
+- On/off line: `my.system.nvidia.enable = true;`.
 - Package: `nvidiaPackages.stable` for the running kernel. `open = false` (NVIDIA's closed kernel module). `modesetting.enable = true`.
 - `powerManagement.enable = false` on purpose (Dec 4): it only saves GPU memory across suspend and hibernate, and nothing here sets up sleep.
 - `videoAcceleration = true` (Dec 4): adds the VA-API driver so browsers and players can decode video on the NVIDIA cards.
@@ -37,7 +37,7 @@ Which card does what:
 **gpu-vram-guard** (`packages/gpu-vram-guard.nix`) runs each GPU service on one card: it checks the card's name, refuses to start without enough free VRAM, sets `CUDA_VISIBLE_DEVICES` to that card only, and every 2 seconds kills the program if it goes over its cap or if free VRAM on the card falls under the floor. A refusal or kill exits with code 75; the unit then stays failed (no restart loop) and the deploy report lists it. The driver itself has no hard VRAM limit on GeForce cards, so the cap is enforced by watching.
 
 ## Hook it up
-A new GPU service should do what the existing ones do: run under `gpu-vram-guard` with `--gpu` (PCI bus id or UUID from `nvidia-smi`), `--expect` (part of the card's name), `--cap`, `--reserve`, `--floor`, and allow the NVIDIA device nodes (`/dev/nvidiactl`, `/dev/nvidia0` or `1`, `/dev/nvidia-uvm`, `/dev/nvidia-uvm-tools`), because the default sandbox hides them. Copy the pattern from `modules/services/minicpm-ocr/minicpm-ocr.nix`. Keep heavy jobs off the RTX 3050; it drives the screens.
+A new GPU service should do what the existing ones do: run under `gpu-vram-guard` with `--gpu` (PCI bus id or UUID from `nvidia-smi`), `--expect` (part of the card's name), `--cap`, `--reserve`, `--floor`, and allow the NVIDIA device nodes (`/dev/nvidiactl`, `/dev/nvidia0` or `1`, `/dev/nvidia-uvm`, `/dev/nvidia-uvm-tools`), because the default sandbox hides them. Copy the pattern from `modules/cassini/minicpm-ocr/minicpm-ocr.nix`. Keep heavy jobs off the RTX 3050; it drives the screens.
 
 ## Use it
 1. **See both cards and their VRAM.** Why: the first look when anything GPU-related acts up.
@@ -97,10 +97,10 @@ journalctl -k -b --no-pager | grep -i nvrm | tail -n 20
 `NVRM` lines are the driver's own kernel messages; `Xid` errors there mean the card or driver hit a fault.
 
 ## Turn it on or off for good
-Not practical: Plasma, `jarvis-voice` and `minicpm-ocr` all refuse to build without `hardware/nvidia`. Turning it off means turning those off first. Through GitOps ([GitOps and deploys](gitops-and-deploys.md)).
+Not practical: Plasma, `jarvis-voice` and `minicpm-ocr` all refuse to build without `system/nvidia`. Turning it off means turning those off first. Through GitOps ([GitOps and deploys](gitops-and-deploys.md)).
 
 ## Change its settings
-In `modules/hardware/nvidia.nix`, commit, push `staging`, reboot after the deploy:
+In `modules/system/nvidia.nix`, commit, push `staging`, reboot after the deploy:
 - **Driver branch:** `package = config.boot.kernelPackages.nvidiaPackages.stable;` (nixpkgs also offers other branches such as `beta`; not used here).
 - **Video decode on NVIDIA:** `videoAcceleration` (`true`/`false`).
 - **Suspend support:** `powerManagement.enable`.

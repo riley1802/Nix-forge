@@ -1,6 +1,6 @@
 # Jarvis's voice (Chatterbox TTS)
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/jarvis-voice/jarvis-voice.nix` · **Last checked:** 2026-12-06
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/cassini/jarvis-voice/jarvis-voice.nix` · **Last checked:** 2026-12-06
 
 Text-to-speech for Jarvis: Chatterbox Turbo on the GTX 1660 SUPER, with an OpenAI-style speech API. You send it text, it sends back audio in a calm British butler voice (your pick by ear, Dec 1 2026).
 
@@ -10,12 +10,12 @@ Text-to-speech for Jarvis: Chatterbox Turbo on the GTX 1660 SUPER, with an OpenA
 | Address | none (loopback only, not on the tailnet) |
 | Local port | `127.0.0.1:8092` |
 | Unit | `jarvis-voice.service` |
-| Config | `modules/services/jarvis-voice/jarvis-voice.nix`, `server.py`, `requirements.txt`, `voice.flac` (the voice clip) |
+| Config | `modules/cassini/jarvis-voice/jarvis-voice.nix`, `server.py`, `requirements.txt`, `voice.flac` (the voice clip) |
 | Data | `/var/lib/jarvis-voice-tts/` (Python venv, `hf/` weights, `service.log`, `service.log.1`) |
 | Secrets | none (no API key yet) |
 
 ## How it's set up
-Sources: `modules/services/jarvis-voice/jarvis-voice.nix`, `modules/services/jarvis-voice/server.py`, `packages/gpu-vram-guard.nix`, `.github/workflows/tts-check.yml`, README section "Jarvis's voice".
+Sources: `modules/cassini/jarvis-voice/jarvis-voice.nix`, `modules/cassini/jarvis-voice/server.py`, `packages/gpu-vram-guard.nix`, `.github/workflows/tts-check.yml`, README section "Jarvis's voice".
 
 - `jarvis-voice.service` runs as the fixed user `jarvis-voice` in `/var/lib/jarvis-voice-tts`.
 - On start it moves the old `service.log` to `service.log.1`, then writes everything to a new `service.log` (readable without sudo, because the GitHub runner can't read the journal).
@@ -96,7 +96,7 @@ Each start also logs who it runs as, the mount flags of its folder, and "test ma
 ## Turn it on or off for good
 The full deploy flow is in [GitOps and deploys](gitops-and-deploys.md).
 
-The line is in `hosts/nixos/default.nix`: `my.services.jarvis-voice.enable = true;`.
+The line is in `hosts/nixos/default.nix`: `my.cassini.jarvis-voice.enable = true;`.
 
 `nixctl enable/disable` do not work for this module (it lives in its own folder, so nixctl builds the wrong option name, and `nixctl map` shows it `off` even while it runs). Edit by hand:
 
@@ -116,7 +116,7 @@ git commit -am "jarvis-voice: off" && git push
 ```sh
 systemctl is-active jarvis-voice.service
 ```
-It needs `my.hardware.nvidia.enable = true`.
+It needs `my.system.nvidia.enable = true`.
 
 ## Change its settings
 There are no options besides `enable`. Everything is in the module's `let` block, changed through `staging` like any edit:
@@ -124,7 +124,7 @@ There are no options besides `enable`. Everything is in the module's `let` block
 - `gpu` (the 1660 SUPER's UUID from `nvidia-smi -L`).
 - `revision` (the pinned Hugging Face revision of chatterbox-turbo).
 - `port = 8092`.
-- The voice: replace `modules/services/jarvis-voice/voice.flac` with another clip (24 kHz, 16-bit, mono FLAC, about 6 to 11 s).
+- The voice: replace `modules/cassini/jarvis-voice/voice.flac` with another clip (24 kHz, 16-bit, mono FLAC, about 6 to 11 s).
 - Python packages: `requirements.txt` (a change rebuilds the venv on the next start, a few minutes).
 
 ## Troubleshooting

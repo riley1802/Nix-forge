@@ -1,6 +1,6 @@
 # Ledger Rush release and signing
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/ledger-rush-release/ledger-rush-release.nix`, `modules/services/ledger-rush-signing-key/ledger-rush-signing-key.nix` · **Last checked:** 2026-12-06
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/dev/ledger-rush-release/ledger-rush-release.nix`, `modules/dev/ledger-rush-signing-key/ledger-rush-signing-key.nix` · **Last checked:** 2026-12-06
 
 Two modules that keep the Ledger Rush game's signing key on this desktop and sign its releases here. GitHub builds the game unsigned; a GitHub runner on this desktop signs the APK with the Ledger Rush key, checks it, and publishes the GitHub Release, so the key never leaves this machine.
 
@@ -10,7 +10,7 @@ Two modules that keep the Ledger Rush game's signing key on this desktop and sig
 | Address | none (background jobs) |
 | Local port | none |
 | Unit | `ledger-rush-signing-key-check.service` (key check), `github-runner-ledger-rush.service` (the runner), `github-runner-ledger-rush-token.path` (starts the runner when the token appears) |
-| Config | `modules/services/ledger-rush-signing-key/ledger-rush-signing-key.nix`, `modules/services/ledger-rush-signing-key/cert.pem` (public certificate), `modules/services/ledger-rush-release/ledger-rush-release.nix`, `hosts/nixos/default.nix` |
+| Config | `modules/dev/ledger-rush-signing-key/ledger-rush-signing-key.nix`, `modules/dev/ledger-rush-signing-key/cert.pem` (public certificate), `modules/dev/ledger-rush-release/ledger-rush-release.nix`, `hosts/nixos/default.nix` |
 | Data | none of its own; the runner's work folders come from the NixOS `github-runners` module (paths not set in this repo) |
 | Secrets | `secrets/ledger-rush-keystore.age` -> `/run/agenix/ledger-rush-keystore`; `secrets/ledger-rush-keystore-password.age` -> `/run/agenix/ledger-rush-keystore-password`; runner token `/var/lib/github-runner-auth/ledger-rush-token` |
 
@@ -56,7 +56,7 @@ systemctl is-active github-runner-ledger-rush.service
 ```sh
 journalctl -u ledger-rush-signing-key-check.service -b --no-pager
 ```
-- **See the fingerprint:** `grep -n certSha256 /etc/nixos/modules/services/ledger-rush-signing-key/ledger-rush-signing-key.nix`.
+- **See the fingerprint:** `grep -n certSha256 /etc/nixos/modules/dev/ledger-rush-signing-key/ledger-rush-signing-key.nix`.
 
 ## Start, stop, restart
 These ask for your password.
@@ -101,8 +101,8 @@ ls -l /run/agenix/ledger-rush-keystore /run/agenix/ledger-rush-keystore-password
 The full deploy flow is in [GitOps and deploys](gitops-and-deploys.md).
 
 Two lines in `hosts/nixos/default.nix`:
-- `my.services.ledger-rush-signing-key.enable = true;`
-- `my.services.ledger-rush-release.enable = true;`
+- `my.dev.ledger-rush-signing-key.enable = true;`
+- `my.dev.ledger-rush-release.enable = true;`
 
 The runner needs the key: the build refuses `ledger-rush-release` on with `ledger-rush-signing-key` off. Turn the runner off first if you turn both off.
 
@@ -126,7 +126,7 @@ systemctl is-active github-runner-ledger-rush.service
 ```
 
 ## Change its settings
-- `my.services.ledger-rush-signing-key.readerGroup`: set by `ledger-rush-release` to `ledger-rush-runner`; null keeps the key root-only.
+- `my.dev.ledger-rush-signing-key.readerGroup`: set by `ledger-rush-release` to `ledger-rush-runner`; null keeps the key root-only.
 - `certSha256` is read-only on purpose. Never change the key or `cert.pem`.
 - Runner name, label, repo URL and tools are in `ledger-rush-release.nix`. A token, name, label or URL change makes it register again.
 - New token (old one expired or revoked): repeat "Hook it up" steps 1 to 3 (the command overwrites the file), then `sudo systemctl restart github-runner-ledger-rush.service`.

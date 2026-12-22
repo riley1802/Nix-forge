@@ -1,6 +1,6 @@
 # FreshRSS
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/freshrss.nix` · **Last checked:** 2026-12-06
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/apps/freshrss.nix` · **Last checked:** 2026-12-06
 
 FreshRSS is one feed reader for news, blogs, YouTube channels and subreddits, read in the browser or in a phone app that speaks the Google Reader API. n8n can pull items from it too.
 
@@ -10,12 +10,12 @@ FreshRSS is one feed reader for news, blogs, YouTube channels and subreddits, re
 | Address | https://nixos.taile9f484.ts.net:8095 (tailnet only) |
 | Local port | 127.0.0.1:8095 (nginx) |
 | Unit | `phpfpm-freshrss.service` (the app), `nginx.service` (the web server), `freshrss-updater.timer` (feed refresh), `freshrss-config.service` (setup at start), `freshrss-feeds.service` (one-time starter import) |
-| Config | `modules/services/freshrss.nix` |
+| Config | `modules/apps/freshrss.nix` |
 | Data | articles, feeds and read state in the `freshrss` database of the shared Postgres; settings in the module's data folder (`services.freshrss.dataDir`, default `/var/lib/freshrss`, not set in this repo) |
 | Secrets | none in this repo. The API password is set by you in the web page |
 
 ## How it's set up
-Sources: `modules/services/freshrss.nix`, `modules/network/tailscale.nix`, `modules/services/jarvis-hub/jarvis-hub.nix` (shared Postgres note).
+Sources: `modules/apps/freshrss.nix`, `modules/network/tailscale.nix`, `modules/cassini/jarvis-hub/jarvis-hub.nix` (shared Postgres note).
 
 - nginx listens on `127.0.0.1:8095` only. Tailscale Serve gives HTTPS on 8095 of the tailnet name. `baseUrl` is `https://nixos.taile9f484.ts.net:8095`.
 - Sign-in: none (`authType = "none"`). The tailnet is the lock: anyone on it lands in the `admin` user. Riley's pick.
@@ -101,12 +101,12 @@ The full deploy flow (staging, check, promote, Comin) is in [GitOps and deploys]
 
 Line in `hosts/nixos/default.nix`:
 ```
-my.services.freshrss.enable = true; # FreshRSS: feed reader, HTTPS on :8095 through Tailscale Serve, data in the shared Postgres
+my.apps.freshrss.enable = true; # FreshRSS: feed reader, HTTPS on :8095 through Tailscale Serve, data in the shared Postgres
 ```
 1. ```sh
    cd /etc/nixos && git switch staging && git pull
    ```
-2. Set `false` (or `true`), or `nixctl disable services/freshrss` / `nixctl enable services/freshrss`.
+2. Set `false` (or `true`), or `nixctl disable apps/freshrss` / `nixctl enable apps/freshrss`.
 3. ```sh
    git commit -am "freshrss: turn off" && git push
    ```
@@ -116,8 +116,8 @@ my.services.freshrss.enable = true; # FreshRSS: feed reader, HTTPS on :8095 thro
 The first deploy that adds the `freshrss` database and role restarts Postgres, Immich and the Cassini hub for a few seconds.
 
 ## Change its settings
-- **Port:** `my.services.freshrss.port` (default 8095). The Tailscale route in `modules/network/tailscale.nix` uses 8095 directly, so change it there too.
-- **Starting feeds:** the `feeds` list near the top of `modules/services/freshrss.nix`. A changed list imports again on the next deploy.
+- **Port:** `my.apps.freshrss.port` (default 8095). The Tailscale route in `modules/network/tailscale.nix` uses 8095 directly, so change it there too.
+- **Starting feeds:** the `feeds` list near the top of `modules/apps/freshrss.nix`. A changed list imports again on the next deploy.
 - **Turning sign-in on:** `authType` in the module (FreshRSS's NixOS module supports other types; which one to use is a decision, not set today).
 - Everyday settings (themes, refresh per feed, filters) live in the web page and its data folder, not in the repo.
 - Flow: edit on `staging`, commit, push, wait for the check and Comin, then the `curl` line above.
@@ -129,11 +129,11 @@ The first deploy that adds the `freshrss` database and role restarts Postgres, I
 | Page gives a database error | Postgres down or the role missing | `systemctl is-active postgresql.service` and `journalctl -u postgresql.service -b -n 30 --no-pager` | Start Postgres; see [PostgreSQL](postgresql.md) |
 | No new items | Updater not running or a feed broken | `systemctl list-timers freshrss-updater.timer --no-pager` and `journalctl -u freshrss-updater.service -n 30 --no-pager` | `sudo systemctl start freshrss-updater.timer`; fix or remove the broken feed |
 | Phone app won't sign in | API password not set, or wrong API address | Profile page in the web | Set the API password; copy the exact API address from the Profile page |
-| A deleted starter feed came back | The `feeds` list in the module changed, so the import ran again | `git log -p modules/services/freshrss.nix` | Delete it again, or remove it from the list |
+| A deleted starter feed came back | The `feeds` list in the module changed, so the import ran again | `git log -p modules/apps/freshrss.nix` | Delete it again, or remove it from the list |
 | Page won't load from the phone | Phone off the tailnet | open the address in the phone browser | Turn Tailscale on |
 
 ## Remove it
-1. Set `my.services.freshrss.enable = false` and deploy. The app, its nginx site and the Tailscale route go.
+1. Set `my.apps.freshrss.enable = false` and deploy. The app, its nginx site and the Tailscale route go.
 2. What stays: the `freshrss` database and role in Postgres, and the data folder. Nothing deletes them.
 3. To get it back: set it to `true`. It reuses the same database; the starter import is skipped because its stamp file is still there.
 4. To wipe for good (cannot be undone): export your feeds as OPML first, then drop the `freshrss` database (see [PostgreSQL](postgresql.md)) and delete the data folder.

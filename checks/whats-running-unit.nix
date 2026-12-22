@@ -9,7 +9,7 @@ pkgs.runCommand "whats-running-unit"
     ];
   }
   ''
-    cp -r ${../modules/services/whats-running} dir
+    cp -r ${../modules/monitoring/whats-running} dir
     python3 -B dir/test_whats_running.py
     python3 -B dir/test_alert_path.py
     touch $out

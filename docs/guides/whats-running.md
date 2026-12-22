@@ -1,6 +1,6 @@
 # What's running
 
-**Device:** NixOS desktop (`nixos`) and Minty · **Module:** `modules/services/whats-running/` · **Last checked:** Dec 21 2026 (the phone alerts: in throwaway NixOS test machines, and the 22 addresses tried on the desktop)
+**Device:** NixOS desktop (`nixos`) and Minty · **Module:** `modules/monitoring/whats-running/` · **Last checked:** Dec 21 2026 (the phone alerts: in throwaway NixOS test machines, and the 22 addresses tried on the desktop)
 
 A read-only page listing what is running on a computer: services, containers and
 programs listening on the network, who started each one, and which file it came
@@ -53,7 +53,7 @@ rebuild, in `/etc/whats-running.json`.
 ## Phone alerts (desktop)
 
 - **What is watched:** each module adds its own address with
-  `my.services.whats-running.checks.NAME = { url = "http://127.0.0.1:PORT/..."; unit = "NAME.service"; };`.
+  `my.monitoring.whats-running.checks.NAME = { url = "http://127.0.0.1:PORT/..."; unit = "NAME.service"; };`.
   The two Pi-hole checks (home network and over Tailscale) are in
   `hosts/nixos/default.nix`. On top of that, any service that crashes.
   The phone shows the name you give.
@@ -65,7 +65,7 @@ rebuild, in `/etc/whats-running.json`.
   restart, so nothing is told twice.
 - **Not told:** a service stopped on purpose (red on the page, but no alert)
   unless its address stops answering; units on the ignore list
-  (`my.services.whats-running.alerts.ignore`, today `n8n-export`, which tells
+  (`my.monitoring.whats-running.alerts.ignore`, today `n8n-export`, which tells
   the phone itself).
 - **Not covered at all:** the whole desktop off, ntfy itself down, Minty, and a
   service with no web address that hangs without crashing. Unlike Uptime Kuma,
@@ -109,7 +109,7 @@ rebuild, in `/etc/whats-running.json`.
 | Recent errors | `journalctl -u whats-running-collect -u whats-running -u whats-running-alert -n 30` |
 | Raw data | `cat /run/whats-running/state.json` |
 
-To remove it from the desktop, set `my.services.whats-running.enable = false` in
+To remove it from the desktop, set `my.monitoring.whats-running.enable = false` in
 `hosts/nixos/default.nix`. On Minty:
 `pkexec sh -c 'systemctl disable --now whats-running whats-running-collect; tailscale serve --https=8098 off'`.
 
@@ -121,8 +121,8 @@ To remove it from the desktop, set `my.services.whats-running.enable = false` in
 | Look of the page | `page.html` |
 | What Nix tells it about your config | `whats-running.nix` |
 | Sorting and alert rule tests, and the alert path through a real ntfy | `nix build .#checks.x86_64-linux.whats-running-unit` |
-| Watch a new service | `my.services.whats-running.checks.NAME` in that service's own module |
-| Turn the phone alerts off | `my.services.whats-running.alerts.enable = false` in `hosts/nixos/default.nix` |
+| Watch a new service | `my.monitoring.whats-running.checks.NAME` in that service's own module |
+| Turn the phone alerts off | `my.monitoring.whats-running.alerts.enable = false` in `hosts/nixos/default.nix` |
 | Whole-machine test (page and phone alerts, with a stand-in Pi and phone) | `nix build .#checks.x86_64-linux.whats-running` |
 
 Minty runs a copy, so after changing the program run the installer there again.

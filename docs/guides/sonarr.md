@@ -1,6 +1,6 @@
 # Sonarr
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/arr/sonarr.nix` · **Last checked:** 2026-12-06
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/media/sonarr.nix` · **Last checked:** 2026-12-06
 
 Sonarr runs the TV library: it tracks the shows Riley wants, asks Prowlarr for torrents, sends them to qBittorrent, and moves finished episodes into the TV library for Jellyfin.
 
@@ -16,13 +16,13 @@ Sonarr runs the TV library: it tracks the shows Riley wants, asks Prowlarr for t
 
 ## How it's set up
 
-Source files: `modules/services/arr/sonarr.nix`, `modules/core/overlays.nix`, `modules/services/arr/media.nix`, `modules/network/pia.nix`, `README.md` ("Media stack", "ntfy"), `docs/agents/lessons.md`.
+Source files: `modules/media/sonarr.nix`, `modules/system/overlays.nix`, `modules/media/media.nix`, `modules/network/pia.nix`, `README.md` ("Media stack", "ntfy"), `docs/agents/lessons.md`.
 
 - Stock NixOS `services.sonarr` module, group `media`, so it can read and write `/vault/media`.
-- The package comes from the nixpkgs-unstable pin (`modules/core/overlays.nix`), because the 26.05 version was behind (4.0.19 vs 4.0.20).
+- The package comes from the nixpkgs-unstable pin (`modules/system/overlays.nix`), because the 26.05 version was behind (4.0.19 vs 4.0.20).
 - `bindaddress = "*"`: it listens on every interface. The firewall opens 8989 only on `tailscale0`, so only this computer and the tailnet can reach it.
 - `UMask=0002` so new media files are group-writable. A start script (`preStart`) keeps the config folder at mode 700 and `config.xml` and `sonarr.db` at mode 600, so other local accounts cannot read the API key.
-- It needs `services/arr/media` (a build check enforces this) and stops if the game drive goes away. See [Media layout](media-layout.md).
+- It needs `media/media` (a build check enforces this) and stops if the game drive goes away. See [Media layout](media-layout.md).
 - Sonarr is not on the VPN. Only its searches through [Prowlarr](prowlarr.md) and the downloads in [qBittorrent](qbittorrent.md) use the tunnel.
 - `pia-health` (see [PIA VPN](pia-vpn.md)) can stop and start Sonarr after the VPN recovers, to clear indexer back-off, and then triggers an RSS sync on Sonarr's API (`/api/v3/command`).
 
@@ -94,7 +94,7 @@ It should print `700 sonarr`. Sonarr's own System > Status and System > Logs pag
 
 ## Turn it on or off for good
 
-The line is `my.services.arr.sonarr.enable = true;` in `hosts/nixos/default.nix`.
+The line is `my.media.sonarr.enable = true;` in `hosts/nixos/default.nix`.
 
 1. Go to the repo on staging. Check: `git status` says `On branch staging`.
 
@@ -113,7 +113,7 @@ git pull
 2. Flip it (`disable` deletes the line, `enable` adds it). Check: `git diff` shows one line.
 
 ```sh
-nixctl disable services/arr/sonarr
+nixctl disable media/sonarr
 ```
 
 3. Commit and push; `check.yml` builds, `promote` moves `main`, Comin switches within about 60 seconds.
@@ -138,7 +138,7 @@ Then `systemctl is-active sonarr.service`.
 
 - **In Sonarr:** profiles, root folders, download client, connections. Saved in `sonarr.db`; survives restarts.
 - **Updates:** come from the nixpkgs-unstable pin. Updating the flake inputs (`nixctl update`) brings a newer Sonarr. Do not use an in-app updater.
-- **Port, bind address, permissions:** `modules/services/arr/sonarr.nix`, then commit and push on `staging`.
+- **Port, bind address, permissions:** `modules/media/sonarr.nix`, then commit and push on `staging`.
 
 ## Troubleshooting
 
@@ -154,7 +154,7 @@ Then `systemctl is-active sonarr.service`.
 ## Remove it
 
 1. Turn it off as above.
-2. To delete the code: remove `modules/services/arr/sonarr.nix`, its line in `hosts/nixos/default.nix`, `"sonarr"` from the list near the end of `modules/services/arr/media.nix` and from the loop in `media-stack-boot`, and the `sonarr` lines in `pia-health` in `modules/network/pia.nix`. Run `nixctl check`, then commit and push.
+2. To delete the code: remove `modules/media/sonarr.nix`, its line in `hosts/nixos/default.nix`, `"sonarr"` from the list near the end of `modules/media/media.nix` and from the loop in `media-stack-boot`, and the `sonarr` lines in `pia-health` in `modules/network/pia.nix`. Run `nixctl check`, then commit and push.
 3. What stays: `/var/lib/sonarr` (series list, history, settings) and all TV files in `/vault/media/library/tv`.
 4. To get it back: turn it on again; it reuses `/var/lib/sonarr`.
 

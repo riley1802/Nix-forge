@@ -18,13 +18,13 @@ Tailscale is the private network (the "tailnet", `taile9f484.ts.net`) that joins
 
 ### How it's set up
 
-Sources: `modules/network/tailscale.nix`, `modules/network/dnsproxy.nix`, `modules/services/jarvis-hub/jarvis-hub.nix`, `hosts/nixos/default.nix`, README "System configuration".
+Sources: `modules/network/tailscale.nix`, `modules/network/dnsproxy.nix`, `modules/cassini/jarvis-hub/jarvis-hub.nix`, `hosts/nixos/default.nix`, README "System configuration".
 
 - `services.tailscale.enable = true`, with manual login and no automatically provisioned auth key (README).
 - `extraSetFlags = [ "--accept-dns=false" ]`: Tailscale never replaces the desktop's resolver, [dnsproxy](dnsproxy.md). MagicDNS still answers at `100.100.100.100`, and dnsproxy asks it for names under `taile9f484.ts.net`.
 - `tailscale-serve.service` (oneshot, runs once at boot and stays "active"): waits up to 120 s for the node to be `Running`, then runs `tailscale serve --bg --yes --https=PORT http://127.0.0.1:TARGET` for each active route, runs `serve off` for retired ports, and fails if any active port is missing from `tailscale serve status`. It retries every 10 s on failure (up to 6 starts in 15 minutes).
 - `tailscale-funnel.service` (oneshot, after `tailscale-serve`): publishes port 443 to the internet, but only after checking that `127.0.0.1:8097/.well-known/assetlinks.json` really is Cassini's passkey file for app `dev.riley.cassini`. If the check fails it turns Funnel off and fails. When passkeys are off it makes sure Funnel is off.
-- Funnel is on now, because the Cassini hub is on and `my.services.jarvis-hub.passkey.rpId` and `appCertSha256` are set in `hosts/nixos/default.nix`. Funnel also needs the `funnel` attribute for this machine in the tailnet policy (Tailscale admin console).
+- Funnel is on now, because the Cassini hub is on and `my.cassini.jarvis-hub.passkey.rpId` and `appCertSha256` are set in `hosts/nixos/default.nix`. Funnel also needs the `funnel` attribute for this machine in the tailnet policy (Tailscale admin console).
 
 Every Serve route (one list in `tailscale.nix`, so serve, serve-off and the status check cannot drift):
 
@@ -44,8 +44,8 @@ Every Serve route (one list in `tailscale.nix`, so serve, serve-off and the stat
 | https://nixos.taile9f484.ts.net:8086 | 127.0.0.1:8086 | [Cassini knowledge](cassini-knowledge.md) Harrier embeddings (no sign-in) | yes, since Dec 17 |
 | https://nixos.taile9f484.ts.net:8110 | 127.0.0.1:8110 | [Cassini knowledge](cassini-knowledge.md) Qwen3 reranker (no sign-in) | yes, since Dec 17 |
 | https://nixos.taile9f484.ts.net:11235 | 127.0.0.1:11235 | [Crawl4AI](crawl4ai.md) (token on every call but `/health`) | yes, since Dec 8 |
-| https://nixos.taile9f484.ts.net:8112 | 127.0.0.1:8112 | [MiniCPM-OCR](minicpm-ocr.md) recognition (llama-server) | no (`my.services.minicpm-ocr.enable` false) |
-| https://nixos.taile9f484.ts.net:8113 | 127.0.0.1:8113 | [MiniCPM-OCR](minicpm-ocr.md) parse API | no (`my.services.minicpm-ocr.enable` false) |
+| https://nixos.taile9f484.ts.net:8112 | 127.0.0.1:8112 | [MiniCPM-OCR](minicpm-ocr.md) recognition (llama-server) | no (`my.cassini.minicpm-ocr.enable` false) |
+| https://nixos.taile9f484.ts.net:8113 | 127.0.0.1:8113 | [MiniCPM-OCR](minicpm-ocr.md) parse API | no (`my.cassini.minicpm-ocr.enable` false) |
 
 A route is "on" when its module's `enable` line is `true`; when a module is turned off, its port moves to the retired list and `serve off` removes it.
 
@@ -185,7 +185,7 @@ The line is `my.network.tailscale.enable = true;` in `hosts/nixos/default.nix`. 
    ```sh
    nixctl disable network/tailscale
    ```
-   (Back on: `nixctl enable network/tailscale`.) With RustDesk on, `nixctl check` fails with "apps/rustdesk needs network/tailscale" until you also run `nixctl disable apps/rustdesk`.
+   (Back on: `nixctl enable network/tailscale`.) With RustDesk on, `nixctl check` fails with "desktop/rustdesk needs network/tailscale" until you also run `nixctl disable desktop/rustdesk`.
 3. Check the config.
    ```sh
    nixctl check

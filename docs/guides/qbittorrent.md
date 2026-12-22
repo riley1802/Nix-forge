@@ -1,6 +1,6 @@
 # qBittorrent
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/arr/qbittorrent.nix` (VPN parts in `modules/network/pia.nix`) · **Last checked:** 2026-12-06
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/media/qbittorrent.nix` (VPN parts in `modules/network/pia.nix`) · **Last checked:** 2026-12-06
 
 qBittorrent is the torrent client. Sonarr, Radarr and Lidarr send it torrents; it downloads them through the PIA VPN only, into `/vault/media/downloads`, and the apps import the finished files.
 
@@ -16,10 +16,10 @@ qBittorrent is the torrent client. Sonarr, Radarr and Lidarr send it torrents; i
 
 ## How it's set up
 
-Source files: `modules/services/arr/qbittorrent.nix`, `modules/network/pia.nix`, `modules/services/arr/media.nix`, `README.md` ("Media stack", "VPN"), `docs/agents/lessons.md` ("Media stack and PIA").
+Source files: `modules/media/qbittorrent.nix`, `modules/network/pia.nix`, `modules/media/media.nix`, `README.md` ("Media stack", "VPN"), `docs/agents/lessons.md` ("Media stack and PIA").
 
 - Stock NixOS `services.qbittorrent` module, WebUI port 8080, started with `--confirm-legal-notice`. Its user is in the `media` group with `UMask=0002`.
-- Needs `services/arr/media` and `network/pia` (build checks).
+- Needs `media/media` and `network/pia` (build checks).
 - **Settings written by Nix** (`serverConfig`):
   - Torrent traffic is bound to the `pia` interface.
   - Saves to `/vault/media/downloads`; unfinished files go to `/vault/media/downloads/incomplete`.
@@ -124,7 +124,7 @@ journalctl -u pia-port-forward.service -n 20 --no-pager
 
 ## Turn it on or off for good
 
-The line is `my.services.arr.qbittorrent.enable = true;` in `hosts/nixos/default.nix`. `pia.nix` still adds settings to `qbittorrent.service` while the VPN is on, so run `nixctl check` before pushing.
+The line is `my.media.qbittorrent.enable = true;` in `hosts/nixos/default.nix`. `pia.nix` still adds settings to `qbittorrent.service` while the VPN is on, so run `nixctl check` before pushing.
 
 1. Go to the repo on staging. Check: `git status` says `On branch staging`.
 
@@ -143,7 +143,7 @@ git pull
 2. Flip it and check the config. Check: `git diff` shows one line and `nixctl check` ends with `RESULT: OK`.
 
 ```sh
-nixctl disable services/arr/qbittorrent
+nixctl disable media/qbittorrent
 ```
 
 ```sh
@@ -170,7 +170,7 @@ Then `systemctl is-active qbittorrent.service`.
 
 ## Change its settings
 
-- **Anything that must last** (paths, queue limits, interface): edit `serverConfig` in `modules/services/arr/qbittorrent.nix`, commit and push on `staging`. Changes made only in the WebUI are lost at the next restart, except the WebUI login.
+- **Anything that must last** (paths, queue limits, interface): edit `serverConfig` in `modules/media/qbittorrent.nix`, commit and push on `staging`. Changes made only in the WebUI are lost at the next restart, except the WebUI login.
 - **Categories** are created by the apps and kept by qBittorrent; not in the repo.
 - **Queue helper:** the `preferVideo` script and its timer in the same file.
 - **Forwarded port:** not set by hand; `pia-port-forward` handles it.

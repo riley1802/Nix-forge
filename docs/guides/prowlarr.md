@@ -1,6 +1,6 @@
 # Prowlarr
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/arr/prowlarr.nix` (VPN routing in `modules/network/pia.nix`) · **Last checked:** 2026-12-06
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/media/prowlarr.nix` (VPN routing in `modules/network/pia.nix`) · **Last checked:** 2026-12-06
 
 Prowlarr keeps the list of torrent indexers (search sites) in one place and hands them to Sonarr, Radarr and Lidarr. Every search it makes leaves through the PIA VPN, never through the home connection.
 
@@ -16,7 +16,7 @@ Prowlarr keeps the list of torrent indexers (search sites) in one place and hand
 
 ## How it's set up
 
-Source files: `modules/services/arr/prowlarr.nix`, `modules/network/pia.nix`, `README.md` ("Media stack", "VPN"), `docs/agents/lessons.md` ("Media stack and PIA").
+Source files: `modules/media/prowlarr.nix`, `modules/network/pia.nix`, `README.md` ("Media stack", "VPN"), `docs/agents/lessons.md` ("Media stack and PIA").
 
 - Stock NixOS `services.prowlarr` module. It runs as a systemd dynamic user, which is why its data sits in `/var/lib/private/prowlarr` with `/var/lib/prowlarr` pointing there (`pia.nix` comment).
 - `bindaddress = "*"`; the firewall opens 9696 only on `tailscale0`, for the web page.
@@ -111,7 +111,7 @@ sudo iptables -t mangle -S PROWLARR-VPN
 
 ## Turn it on or off for good
 
-The line is `my.services.arr.prowlarr.enable = true;` in `hosts/nixos/default.nix`. With Prowlarr off, Sonarr, Radarr and Lidarr keep their last indexers but stop getting updates from it. `pia.nix` still adds settings to `prowlarr.service` while the VPN is on, so run `nixctl check` before pushing.
+The line is `my.media.prowlarr.enable = true;` in `hosts/nixos/default.nix`. With Prowlarr off, Sonarr, Radarr and Lidarr keep their last indexers but stop getting updates from it. `pia.nix` still adds settings to `prowlarr.service` while the VPN is on, so run `nixctl check` before pushing.
 
 1. Go to the repo on staging. Check: `git status` says `On branch staging`.
 
@@ -130,7 +130,7 @@ git pull
 2. Flip it. Check: `git diff` shows one line.
 
 ```sh
-nixctl disable services/arr/prowlarr
+nixctl disable media/prowlarr
 ```
 
 ```sh
@@ -158,7 +158,7 @@ Then `systemctl is-active prowlarr.service`.
 ## Change its settings
 
 - **Indexers, apps, sync:** inside Prowlarr; saved in its database.
-- **Port and firewall:** `modules/services/arr/prowlarr.nix`.
+- **Port and firewall:** `modules/media/prowlarr.nix`.
 - **VPN routing and kill switch:** the `prowlarrVpnRoute` script and the `prowlarr` service block in `modules/network/pia.nix`. Do not add an IPv6 reject rule for this service; it hung the .NET indexers before (`docs/agents/lessons.md`).
 
 Commit and push on `staging` after a `.nix` change.
@@ -177,7 +177,7 @@ Commit and push on `staging` after a `.nix` change.
 ## Remove it
 
 1. Turn it off as above.
-2. To delete the code: remove `modules/services/arr/prowlarr.nix`, its line in `hosts/nixos/default.nix`, and the Prowlarr parts of `modules/network/pia.nix` (the `prowlarr-vpn-route` service and scripts, the `prowlarr` service block, `prowlarr.service` in `pia-client-refresh`, and Prowlarr in `pia-health`). Run `nixctl check`, then commit and push.
+2. To delete the code: remove `modules/media/prowlarr.nix`, its line in `hosts/nixos/default.nix`, and the Prowlarr parts of `modules/network/pia.nix` (the `prowlarr-vpn-route` service and scripts, the `prowlarr` service block, `prowlarr.service` in `pia-client-refresh`, and Prowlarr in `pia-health`). Run `nixctl check`, then commit and push.
 3. What stays: `/var/lib/private/prowlarr` with the indexer list and logins. The indexers already copied into Sonarr, Radarr and Lidarr stay there.
 4. To get it back: turn it on again; it reuses that folder.
 

@@ -1,5 +1,5 @@
 # Prints the message router's state from the desktop
-# (modules/services/message-router): the last training run, the running
+# (modules/cassini/message-router): the last training run, the running
 # model's held-out score and misses, the base-model comparison, and a live
 # check of the service (route a few messages, time them, memory used).
 # Run by hand (workflow_dispatch). Reads only; finishes in seconds, so it

@@ -1,6 +1,6 @@
 # Vaultwarden
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/vaultwarden.nix` · **Last checked:** 2026-12-06
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/apps/vaultwarden.nix` · **Last checked:** 2026-12-06
 
 Vaultwarden is a Bitwarden-compatible password server. The Bitwarden apps on the phone, on Minty and in the browser sync with the desktop instead of Google. It is the first step of moving passwords off Google.
 
@@ -10,17 +10,17 @@ Vaultwarden is a Bitwarden-compatible password server. The Bitwarden apps on the
 | Address | https://nixos.taile9f484.ts.net:8222 (tailnet only) |
 | Local port | 127.0.0.1:8222 |
 | Unit | `vaultwarden.service`; nightly copy `backup-vaultwarden.timer` / `backup-vaultwarden.service` |
-| Config | `modules/services/vaultwarden.nix`; options in `hosts/nixos/default.nix` |
+| Config | `modules/apps/vaultwarden.nix`; options in `hosts/nixos/default.nix` |
 | Data | `/var/lib/vaultwarden` (SQLite database, keys, attachments) |
 | Backup copy | `/var/backup/vaultwarden` (mode 0700, owner `vaultwarden`), made at 04:45 |
 | Secrets | none in this repo. Your vault is encrypted with your master password, which only you know |
 
 ## How it's set up
-Sources: `modules/services/vaultwarden.nix`, `modules/network/tailscale.nix`, `hosts/nixos/default.nix`.
+Sources: `modules/apps/vaultwarden.nix`, `modules/network/tailscale.nix`, `hosts/nixos/default.nix`.
 
 - The process listens on `127.0.0.1:8222` (`ROCKET_ADDRESS`, `ROCKET_PORT`). Tailscale Serve gives HTTPS on 8222 of the tailnet name; the Bitwarden apps require HTTPS. `domain` is `nixos.taile9f484.ts.net:8222`.
 - Database: SQLite, one file in `/var/lib/vaultwarden`. It does not use the shared Postgres.
-- Sign-up: `my.services.vaultwarden.signups`, default `false`. It was on only until Riley made his account (Dec 4); it is off now.
+- Sign-up: `my.apps.vaultwarden.signups`, default `false`. It was on only until Riley made his account (Dec 4); it is off now.
 - Admin page: off (no `ADMIN_TOKEN`). No mail server, so no email verification and no invites by mail. Push sync (Bitwarden's relay) is off; apps pick up changes when they open or refresh.
 - Off the tailnet: the apps keep an encrypted copy and can unlock and read it, but cannot save or change logins until they reach the server again.
 - **Backup timer:** the NixOS Vaultwarden module's `backup-vaultwarden.service` copies the database with SQLite's online backup, plus the other files (keys, attachments), into `/var/backup/vaultwarden`. This repo sets its timer to `04:45` every day and creates the folder (the backup script stops if it is missing).
@@ -37,7 +37,7 @@ Sources: `modules/services/vaultwarden.nix`, `modules/network/tailscale.nix`, `h
 3. **Browser extension.** Same as the app: self-hosted, same address.
 4. **Let someone else in (only if needed).**
    Why: sign-up is closed.
-   Set `my.services.vaultwarden.signups = true;` in `hosts/nixos/default.nix`, deploy (see Change its settings), let them make the account, then set it back to `false` and deploy again.
+   Set `my.apps.vaultwarden.signups = true;` in `hosts/nixos/default.nix`, deploy (see Change its settings), let them make the account, then set it back to `false` and deploy again.
    Check: after the second deploy, the web vault's create-account option no longer works.
 
 ## Use it
@@ -105,12 +105,12 @@ The full deploy flow (staging, check, promote, Comin) is in [GitOps and deploys]
 
 Line in `hosts/nixos/default.nix`:
 ```
-my.services.vaultwarden.enable = true; # Vaultwarden: password server, HTTPS on :8222 through Tailscale Serve
+my.apps.vaultwarden.enable = true; # Vaultwarden: password server, HTTPS on :8222 through Tailscale Serve
 ```
 1. ```sh
    cd /etc/nixos && git switch staging && git pull
    ```
-2. Set `false` (or `true`), or `nixctl disable services/vaultwarden` / `nixctl enable services/vaultwarden`.
+2. Set `false` (or `true`), or `nixctl disable apps/vaultwarden` / `nixctl enable apps/vaultwarden`.
 3. ```sh
    git commit -am "vaultwarden: turn off" && git push
    ```
@@ -122,9 +122,9 @@ Turning it off leaves your apps working read-only from their cached copy.
 ## Change its settings
 Options (put them in `hosts/nixos/default.nix`):
 ```
-my.services.vaultwarden.port = 8222;                          # also change modules/network/tailscale.nix
-my.services.vaultwarden.signups = false;                      # true only while someone makes an account
-my.services.vaultwarden.backupDir = "/var/backup/vaultwarden"; # where the 04:45 copy goes
+my.apps.vaultwarden.port = 8222;                          # also change modules/network/tailscale.nix
+my.apps.vaultwarden.signups = false;                      # true only while someone makes an account
+my.apps.vaultwarden.backupDir = "/var/backup/vaultwarden"; # where the 04:45 copy goes
 ```
 - Backup time: `timers.backup-vaultwarden.timerConfig.OnCalendar` in the module (`"04:45"`).
 - Other Vaultwarden settings go in the module's `config` block (names from https://github.com/dani-garcia/vaultwarden/blob/main/src/config.rs).
@@ -164,7 +164,7 @@ Only if the live data is damaged. Root steps, each asks for your password.
    Check: `curl -s http://127.0.0.1:8222/alive` answers and the app shows your vault after a sync.
 
 ## Remove it
-1. Set `my.services.vaultwarden.enable = false` and deploy. The server, its backup timer and the Tailscale route go.
+1. Set `my.apps.vaultwarden.enable = false` and deploy. The server, its backup timer and the Tailscale route go.
 2. What stays: `/var/lib/vaultwarden` and `/var/backup/vaultwarden`. Nothing deletes them. Your apps keep a cached, read-only copy.
 3. To get it back: set it to `true`. Same data, same accounts.
 4. To wipe for good (cannot be undone): export your vault from the web vault first, then delete both folders.

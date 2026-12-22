@@ -129,6 +129,8 @@ Files that belong to a module (certificates, patches, scripts, guides) move with
 
 **Check:** record the system derivation before and after and compare them (`nix-diff`, or `cfgdiff.sh` from the skill). A pure move must not change the built system. Explain every difference: `/etc/whats-running.json` holds module paths and will change.
 
+Stage 2, done (Dec 21, 2026): 62 modules in the ten folders as listed, files moving with their module. `nixctl` names a module by `GROUP/NAME` (also for `GROUP/NAME/NAME.nix`), decides on/off/always by whether it declares an enable option, keeps `system/` for Claude in `nixctl new`, and the audit flags options not at the module's own path. The skill's embedded `nixctl.sh` (already 87 lines behind before this stage) now matches `tools/nixctl.sh` with its new checksum. Two path-is-name fixes on the way: `my.apps.n8n.export` became `my.apps.n8n-export`, and MiniCPM-OCR's settings in the host file are one line each, so `nixctl map` sees it as on. Built system against the stage 1b one: no package changes; only `/etc/whats-running.json` (module paths), the polkit rule's "Written by" comment, `nixctl`, and the order of tmpfiles lines and of the package list (contents identical), plus the store hashes those feed. Files copied into the store (the router's code and data, jarvis-voice's `server.py`) keep their old path comments so the router doesn't retrain.
+
 ## Stage 3: one file per service
 
 Move each service's Tailscale route and Homepage card into its own module, with the hub pattern. The on/off list in `hosts/nixos/default.nix` stays. The hub keeps retired ports, the public passkey file route, and cards for things that aren't desktop modules (Minty, the Pi, GitHub).
