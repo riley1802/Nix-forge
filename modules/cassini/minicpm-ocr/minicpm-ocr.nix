@@ -2,7 +2,7 @@
 # plus a CPU PaddleX layout step (OpenBMB minicpm-ocr SDK).
 #
 # gpu, gpuName, capMiB and idleSeconds have no defaults: hosts/nixos sets them
-# (GTX 1660 SUPER next to jarvis-voice, Q6_K, context 4096, idle unload 5 min).
+# (GTX 1660 SUPER next to cassini-voice, Q6_K, context 4096, idle unload 5 min).
 # Recognition: 127.0.0.1:<port> (llama-server). Parse API: 127.0.0.1:<parsePort>.
 {
   config,

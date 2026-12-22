@@ -6,12 +6,12 @@
 # 1. systemd: polkit lets the user rileyt start, stop, restart and reset-failed
 #    only the units in `units`, without a password. Every other unit, and every
 #    other action (enable, disable, edit, daemon-reload, power), still asks.
-#    Run it as plain `systemctl restart jarvis-hub.service`, not through
+#    Run it as plain `systemctl restart cassini-hub.service`, not through
 #    pkexec: the rule is on systemd's own check for the calling user.
 #
-# 2. Postgres: a login role named after the user, read-only, on the "jarvis"
+# 2. Postgres: a login role named after the user, read-only, on the "cassini"
 #    database only (SELECT on its tables, except the sign-in tables). It signs
-#    in by peer auth, so `psql -d jarvis` as rileyt works with no password and
+#    in by peer auth, so `psql -d cassini` as rileyt works with no password and
 #    no general access as the postgres superuser. A one-shot makes the role and
 #    grants; a timer repeats it hourly so tables the hub adds later show up.
 #
@@ -55,9 +55,9 @@ in
     units = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [
-        # Cassini and Jarvis
-        "jarvis-hub.service"
-        "jarvis-voice.service"
+        # Cassini
+        "cassini-hub.service"
+        "cassini-voice.service"
         "minicpm-ocr.service"
         "minicpm-ocr-parse.service"
         "cassini-harrier.service"
@@ -72,7 +72,7 @@ in
 
     database = lib.mkOption {
       type = lib.types.str;
-      default = "jarvis";
+      default = "cassini";
       description = "The one database the read-only role may read.";
     };
 

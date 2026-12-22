@@ -202,7 +202,7 @@ The goal is a config where every common change is one line in a predictable file
 Rules, and why each one exists:
 
 1. **One feature, one file.** `modules/GROUP/NAME.nix` holds everything that feature needs: service settings, firewall ports, users and groups, systemd overrides, tmpfiles, its `age.secrets` entries, its Tailscale route, its desktop entry. Why: an agent finds everything about a feature in one place, and deleting the file removes the feature completely.
-2. **The path is the name.** `modules/media/jellyfin.nix` declares exactly `options.my.media.jellyfin.enable`; `modules/cassini/jarvis-hub/jarvis-hub.nix` declares `options.my.cassini.jarvis-hub`. `nixctl map/enable/disable` depend on this. A module with no enable option is always on, in whatever group it sits.
+2. **The path is the name.** `modules/media/jellyfin.nix` declares exactly `options.my.media.jellyfin.enable`; `modules/cassini/cassini-hub/cassini-hub.nix` declares `options.my.cassini.cassini-hub`. `nixctl map/enable/disable` depend on this. A module with no enable option is always on, in whatever group it sits.
 3. **Modules talk only through options.** A module never edits another module's file and never hardcodes another module's port, path or user. Shared values are `my.*` options declared in `modules/system/settings.nix` and set in the host file. Cross-feature wiring uses the hub pattern (R2). Why: this is what "fits together with no glue" means in Nix. It's the same way NixOS's own `networking.firewall.allowedTCPPorts` collects ports from every module.
 4. **Explicit dependencies.** If a feature truly needs another, it asserts it:
    `assertions = [ { assertion = config.my.network.tailscale.enable; message = "apps/n8n needs network/tailscale (nixctl enable network/tailscale)"; } ];`
@@ -315,7 +315,7 @@ Run this once per repo. It's large, so confirm the planned module tree with Rile
    SKILL=<this skill's SKILL.md path>
    x() { awk -v b="<!-- BEGIN $1 -->" -v e="<!-- END $1 -->" '$0==b{f=1;next} $0==e{f=0} f' "$SKILL" | sed '1d;$d'; }
    mkdir -p tools && x tools/nixctl.sh > tools/nixctl.sh && x cfgdiff.sh > /tmp/cfgdiff.sh && chmod +x tools/nixctl.sh /tmp/cfgdiff.sh
-   sha256sum tools/nixctl.sh   # must be 79166f1ef2abedd9c4e36c4d8b0eaf5f51e2b31ac54f36ac53d0a857cca67cfb
+   sha256sum tools/nixctl.sh   # must be 1fb34aedd22f384922f055a374a439dedea3dae659a448be96392ff54146df6e
    ```
 
    If you can't read the skill file from disk, copy the R7 blocks exactly and check the hash. A wrong hash means a copy error.
@@ -1023,7 +1023,7 @@ cmd_logs() {
 # A module is modules/GROUP/NAME.nix, or modules/GROUP/NAME/NAME.nix when it
 # has files of its own. Either way its name is GROUP/NAME and its option is
 # my.GROUP.NAME.
-module_name() { # modules/media/sonarr.nix or modules/cassini/jarvis-hub/jarvis-hub.nix -> GROUP/NAME
+module_name() { # modules/media/sonarr.nix or modules/cassini/cassini-hub/cassini-hub.nix -> GROUP/NAME
   local p=${1#modules/}
   p=${p%.nix}
   if [[ $p == */*/* && ${p##*/} == "$(basename "$(dirname "$p")")" ]]; then p=${p%/*}; fi

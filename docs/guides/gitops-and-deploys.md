@@ -121,7 +121,7 @@ journalctl -u comin.service -n 30 --no-pager
 |---|---|---|
 | `lint` or `build` | Red X on the check run in GitHub Actions (and on the commit) | Nothing. `main` did not move |
 | `promote` | Red X on the promote job | Nothing deployed |
-| Comin's build or switch, a failed unit, or the wrong system running | Commit status `deploy/desktop` red with the reason; the watchdog job turns red; an ntfy push on topic `deploy` "Desktop deploy failed (abc1234)" with the reason | Comin tried it. Read the reason: e.g. "Failed units: jarvis-voice.service" |
+| Comin's build or switch, a failed unit, or the wrong system running | Commit status `deploy/desktop` red with the reason; the watchdog job turns red; an ntfy push on topic `deploy` "Desktop deploy failed (abc1234)" with the reason | Comin tried it. Read the reason: e.g. "Failed units: cassini-voice.service" |
 | Desktop off or Comin stuck | No report; after 10 minutes the watchdog posts `failure` "No deploy report from the desktop within 10 minutes" | Nothing yet; it deploys when the desktop is back |
 
 Read the failure on the desktop:

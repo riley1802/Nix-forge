@@ -1,6 +1,6 @@
 # Voice (tap to talk)
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/cassini/jarvis-hub/jarvis-hub.nix` · **App:** Cassini 0.4.0
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/cassini/cassini-hub/cassini-hub.nix` · **App:** Cassini 0.4.0
 
 Tap the orb in the Cassini app. The phone turns what you say into text itself (Moonshine), the hub answers as a normal chat message, and the reply is spoken back on the phone that tapped.
 
@@ -11,11 +11,11 @@ Tap the orb in the Cassini app. The phone turns what you say into text itself (M
 | | |
 |---|---|
 | Speech-to-text | on the phone (Moonshine) |
-| Voice | `http://127.0.0.1:8092` (`jarvis-voice.service`). `POST /v1/audio/speech` |
-| Hub | `http://127.0.0.1:8093` (`jarvis-hub.service`). The app uses `wss://nixos.taile9f484.ts.net:8443/v1/ws` |
-| Env | `JARVIS_TTS_URL=http://127.0.0.1:8092` on `jarvis-hub.service` |
-| Code | Cassini `backend/hub` (pinned in `jarvis-hub.nix`) and the app. The messages are in Cassini's `backend/hub/PROTOCOL.md`, section Voice |
-| Logs | `journalctl -u jarvis-voice.service`, `journalctl -u jarvis-hub.service` |
+| Voice | `http://127.0.0.1:8092` (`cassini-voice.service`). `POST /v1/audio/speech` |
+| Hub | `http://127.0.0.1:8093` (`cassini-hub.service`). The app uses `wss://nixos.taile9f484.ts.net:8443/v1/ws` |
+| Env | `CASSINI_TTS_URL=http://127.0.0.1:8092` on `cassini-hub.service` |
+| Code | Cassini `backend/hub` (pinned in `cassini-hub.nix`) and the app. The messages are in Cassini's `backend/hub/PROTOCOL.md`, section Voice |
+| Logs | `journalctl -u cassini-voice.service`, `journalctl -u cassini-hub.service` |
 
 ## How a turn flows
 
@@ -28,16 +28,16 @@ Tap the orb in the Cassini app. The phone turns what you say into text itself (M
 
 ## Env vars
 
-Set on `jarvis-hub.service` in `modules/cassini/jarvis-hub/jarvis-hub.nix`:
+Set on `cassini-hub.service` in `modules/cassini/cassini-hub/cassini-hub.nix`:
 
 | Variable | Value | What it is |
 |---|---|---|
-| `JARVIS_STT_URL` | `http://127.0.0.1:8089` | Nothing listens there any more. Only used when an old app streams audio, which then gets `stt_down` |
-| `JARVIS_TTS_URL` | `http://127.0.0.1:8092` | Chatterbox. The hub posts `…/v1/audio/speech` with `response_format: opus` |
+| `CASSINI_STT_URL` | `http://127.0.0.1:8089` | Nothing listens there any more. Only used when an old app streams audio, which then gets `stt_down` |
+| `CASSINI_TTS_URL` | `http://127.0.0.1:8092` | Chatterbox. The hub posts `…/v1/audio/speech` with `response_format: opus` |
 
 The defaults in the hub code are those same addresses. The unit sets them so a later move of either service is a one-line change here.
 
-The hub `After=` and `Wants=` `jarvis-voice.service`. It does not `Require=` it, so the hub still starts when the voice is down.
+The hub `After=` and `Wants=` `cassini-voice.service`. It does not `Require=` it, so the hub still starts when the voice is down.
 
 ## What each voice.error means
 
@@ -54,25 +54,25 @@ The `text` is shown in the app as written. `reason` is the short name.
 These ask for your password.
 
 ```sh
-pkexec systemctl start jarvis-voice.service
-pkexec systemctl start jarvis-hub.service
+pkexec systemctl start cassini-voice.service
+pkexec systemctl start cassini-hub.service
 ```
 
 ```sh
-pkexec systemctl stop jarvis-hub.service
-pkexec systemctl stop jarvis-voice.service
+pkexec systemctl stop cassini-hub.service
+pkexec systemctl stop cassini-voice.service
 ```
 
 ```sh
-pkexec systemctl restart jarvis-voice.service
-pkexec systemctl restart jarvis-hub.service
+pkexec systemctl restart cassini-voice.service
+pkexec systemctl restart cassini-hub.service
 ```
 
 Check:
 
 ```sh
-systemctl status jarvis-voice.service --no-pager
-systemctl status jarvis-hub.service --no-pager
+systemctl status cassini-voice.service --no-pager
+systemctl status cassini-hub.service --no-pager
 curl -s http://127.0.0.1:8092/health
 curl -s http://127.0.0.1:8093/v1/health
 ```
@@ -82,8 +82,8 @@ curl -s http://127.0.0.1:8093/v1/health
 ## Logs
 
 ```sh
-journalctl -u jarvis-voice.service -n 80 --no-pager
-journalctl -u jarvis-hub.service -n 80 --no-pager
+journalctl -u cassini-voice.service -n 80 --no-pager
+journalctl -u cassini-hub.service -n 80 --no-pager
 ```
 
 The voice service prints one line per sentence it spoke. The hub's own log is the unit journal (uvicorn).
@@ -91,5 +91,5 @@ The voice service prints one line per sentence it spoke. The hub's own log is th
 Follow one of them:
 
 ```sh
-journalctl -u jarvis-hub.service -f
+journalctl -u cassini-hub.service -f
 ```

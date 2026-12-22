@@ -20,7 +20,7 @@ Sources: both module files, `hosts/nixos/default.nix`, README "Repository layout
 **The key (`cassini-signing-key`).**
 - The keystore is PKCS12, alias `cassini`, RSA 4096, valid to Nov 2056. Its password opens both store and key.
 - Both secrets decrypt (agenix) to `/run/agenix/`. Because the release runner is on, they are mode `0440`, owner `root`, group `cassini-runner`. With the runner off they would be `0400` root-only.
-- `cert.pem` is the key's public certificate. Its SHA-256 fingerprint is the read-only option `certSha256` (`926AE336...D773` in the module). It is public by nature (it ships in every copy of the app). The [Cassini hub](jarvis-hub.md) uses it for passkeys (`assetlinks.json`).
+- `cert.pem` is the key's public certificate. Its SHA-256 fingerprint is the read-only option `certSha256` (`926AE336...D773` in the module). It is public by nature (it ships in every copy of the app). The [Cassini hub](cassini-hub.md) uses it for passkeys (`assetlinks.json`).
 - This key never changes: Android only installs an update signed with the same key, and passkeys check its fingerprint.
 - `cassini-signing-key-check.service` runs at boot and whenever either secret or `cert.pem` changes. It checks that `cert.pem` matches `certSha256`, that the keystore opens with the password, that the certificate inside matches, and that the private key belongs to it. It prints "Cassini signing key OK: <fingerprint>" or fails, so a broken key shows on the deploy, not on release day. It has no network.
 

@@ -9,7 +9,7 @@ Two Android apps, two repos. Both build and test on GitHub; release signing happ
 
 ## Cassini (`riley1802/Cassini`)
 
-Riley's assistant app ("Jarvis" in older names means Cassini). Kotlin + Jetpack Compose app in `app/`, package `dev.riley.cassini` (code still says `dev.riley.jarvis`; leave it). The hub (`backend/hub/`, FastAPI, WebSocket, Postgres + pgvector) runs on the desktop as `jarvis-hub`.
+Riley's assistant app ("Jarvis" in older names means Cassini). Kotlin + Jetpack Compose app in `app/`, package `dev.riley.cassini` (code still says `dev.riley.jarvis`; leave it). The hub (`backend/hub/`, FastAPI, WebSocket, Postgres + pgvector) runs on the desktop as `cassini-hub`.
 
 Adding or changing a Cassini feature with Riley at the computer: load skill `cassini-feature-add`; it carries the whole flow, including the one version-bump exception he allowed.
 

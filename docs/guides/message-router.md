@@ -2,7 +2,7 @@
 
 **Device:** NixOS desktop (`nixos`) · **Module:** `modules/cassini/message-router/message-router.nix` · **Last checked:** 2026-12-06
 
-A small classifier on the CPU that reads each message you send the voice assistant and answers `phone` (the small model on your phone answers) or `flint` (wake Flint on Minty). The [Cassini hub](jarvis-hub.md) asks it in Auto mode, and it retrains itself every night.
+A small classifier on the CPU that reads each message you send the voice assistant and answers `phone` (the small model on your phone answers) or `flint` (wake Flint on Minty). The [Cassini hub](cassini-hub.md) asks it in Auto mode, and it retrains itself every night.
 
 ## At a glance
 | | |
@@ -27,7 +27,7 @@ Sources: `modules/cassini/message-router/message-router.nix`, `router.py`, `exam
 - `/var/lib/message-router` is readable without sudo (mode 0755) so the GitHub runner can print reports.
 
 ## Hook it up
-- The [Cassini hub](jarvis-hub.md) calls `http://127.0.0.1:8091/route` for every message in an Auto chat, with a 3 second timeout. Nothing else to connect.
+- The [Cassini hub](cassini-hub.md) calls `http://127.0.0.1:8091/route` for every message in an Auto chat, with a 3 second timeout. Nothing else to connect.
 - It only accepts connections from this computer. Another device cannot reach it, by design.
 - The future thumbs-up/down in the app is meant to call `/feedback`.
 

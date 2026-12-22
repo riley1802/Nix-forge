@@ -1,6 +1,6 @@
 # Cassini cards
 
-**Device:** NixOS desktop (`nixos`) · **Hub module:** `modules/cassini/jarvis-hub/jarvis-hub.nix` · **Feeds:** [FreshRSS](freshrss.md)
+**Device:** NixOS desktop (`nixos`) · **Hub module:** `modules/cassini/cassini-hub/cassini-hub.nix` · **Feeds:** [FreshRSS](freshrss.md)
 
 Cassini writes one card an hour from 10 AM to midnight, America/Chicago (15 cards a day). Each card comes from unread FreshRSS items in the last 48 hours. Qwen3.6 writes the card text. Nothing is invented: if a category is missing, empty, FreshRSS is down, Minty is busy, or a game is running on Minty, that slot is skipped and logged.
 
@@ -52,7 +52,7 @@ Local news stayed at three feeds: other Canyon / Amarillo / Panhandle sources di
 AGENIX_RULES=secrets/secrets.nix agenix -e freshrss-api-password.age
 ```
 
-3. Commit `secrets/freshrss-api-password.age` (encrypted only) and deploy. The hub then gets `JARVIS_FRESHRSS_URL`, `JARVIS_FRESHRSS_USER`, and `JARVIS_FRESHRSS_PASSWORD_FILE`.
+3. Commit `secrets/freshrss-api-password.age` (encrypted only) and deploy. The hub then gets `CASSINI_FRESHRSS_URL`, `CASSINI_FRESHRSS_USER`, and `CASSINI_FRESHRSS_PASSWORD_FILE`.
 
 ## Add a feed
 - **In chat:** ask Cassini to add a feed, with the URL and category. It checks the URL is a real RSS or Atom feed first. Add, rename, move, and remove all show Undo.
@@ -60,14 +60,14 @@ AGENIX_RULES=secrets/secrets.nix agenix -e freshrss-api-password.age
 
 ## Logs
 ```sh
-journalctl -u jarvis-hub -n 80 --no-pager
+journalctl -u cassini-hub -n 80 --no-pager
 ```
 
 ## Troubleshooting
 | What you see | Likely cause | Check | What to do |
 |---|---|---|---|
-| App says FreshRSS isn't set up | API password secret missing | `journalctl -u jarvis-hub` | Set the FreshRSS API password and create `freshrss-api-password.age` |
+| App says FreshRSS isn't set up | API password secret missing | `journalctl -u cassini-hub` | Set the FreshRSS API password and create `freshrss-api-password.age` |
 | No card at a slot hour | Category missing or no unread items in 48 h | same log, `Cards slot` | Add feeds to that category, or wait for new items |
 | `skipped: game running on Minty` | MX Bikes or another Steam game is open | Minty status | Cards wait; a deep page says Cassini will write it when you're done gaming |
-| Minty busy / unreachable | PolyStrata off, or another model loaded | `systemctl status jarvis-hub`; Minty | The hub retries once after 15 minutes, then skips the day |
+| Minty busy / unreachable | PolyStrata off, or another model loaded | `systemctl status cassini-hub`; Minty | The hub retries once after 15 minutes, then skips the day |
 | Deep page says the article could not be fetched | Crawl4AI or the site blocked the page | hub log | The page uses feed text and says so; it does not invent details |

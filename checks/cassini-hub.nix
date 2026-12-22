@@ -1,5 +1,5 @@
 # The Cassini hub's tests (Cassini's backend/hub/tests, at the commit
-# modules/cassini/jarvis-hub pins), run by `nix flake check` and so by
+# modules/cassini/cassini-hub pins), run by `nix flake check` and so by
 # check.yml before anything reaches staging.
 # A throwaway Postgres of the same version as the desktop's, a fake Flint
 # a fake router and a software passkey, all on loopback inside the build
@@ -21,7 +21,7 @@ let
     ps.websockets
   ]);
 in
-pkgs.runCommand "jarvis-hub-tests"
+pkgs.runCommand "cassini-hub-tests"
   {
     nativeBuildInputs = [
       python

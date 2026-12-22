@@ -23,7 +23,7 @@
 | `/data/cache` | caches that can be rebuilt | `rileyt:cassini-data`, `2770` |
 
 - **Core records stay on `/`.** The hub's chat, history, schedule and health data live in the shared Postgres in its default tablespace on the root disk. Only a table created `TABLESPACE cassini_index` lands on `/data`.
-- Group `cassini-data` has these members: `rileyt`, plus `jarvis` and `cassini-knowledge` while those modules are on. Add a member in `modules/cassini/cassini-data.nix` if another service needs the folders.
+- Group `cassini-data` has these members: `rileyt`, plus `cassini` (the hub's user) and `cassini-knowledge` while those modules are on. Add a member in `modules/cassini/cassini-data.nix` if another service needs the folders.
 - `/data` itself stays `rileyt:users`, mode `755` (as it was), so Postgres and the services can walk down into it.
 
 ## The search-index tablespace

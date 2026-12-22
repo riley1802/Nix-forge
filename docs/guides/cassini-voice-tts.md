@@ -1,23 +1,23 @@
-# Jarvis's voice (Chatterbox TTS)
+# Cassini's voice (Chatterbox TTS)
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/cassini/jarvis-voice/jarvis-voice.nix` · **Last checked:** 2026-12-06
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/cassini/cassini-voice/cassini-voice.nix` · **Last checked:** 2026-12-06
 
-Text-to-speech for Jarvis: Chatterbox Turbo on the GTX 1660 SUPER, with an OpenAI-style speech API. You send it text, it sends back audio in a calm British butler voice (your pick by ear, Dec 1 2026).
+Text-to-speech for Cassini: Chatterbox Turbo on the GTX 1660 SUPER, with an OpenAI-style speech API. You send it text, it sends back audio in a calm British butler voice (your pick by ear, Dec 1 2026).
 
 ## At a glance
 | | |
 |---|---|
 | Address | none (loopback only, not on the tailnet) |
 | Local port | `127.0.0.1:8092` |
-| Unit | `jarvis-voice.service` |
-| Config | `modules/cassini/jarvis-voice/jarvis-voice.nix`, `server.py`, `requirements.txt`, `voice.flac` (the voice clip) |
-| Data | `/var/lib/jarvis-voice-tts/` (Python venv, `hf/` weights, `service.log`, `service.log.1`) |
+| Unit | `cassini-voice.service` |
+| Config | `modules/cassini/cassini-voice/cassini-voice.nix`, `server.py`, `requirements.txt`, `voice.flac` (the voice clip) |
+| Data | `/var/lib/cassini-voice/` (Python venv, `hf/` weights, `service.log`, `service.log.1`) |
 | Secrets | none (no API key yet) |
 
 ## How it's set up
-Sources: `modules/cassini/jarvis-voice/jarvis-voice.nix`, `modules/cassini/jarvis-voice/server.py`, `packages/gpu-vram-guard.nix`, `.github/workflows/tts-check.yml`, README section "Jarvis's voice".
+Sources: `modules/cassini/cassini-voice/cassini-voice.nix`, `modules/cassini/cassini-voice/server.py`, `packages/gpu-vram-guard.nix`, `.github/workflows/tts-check.yml`, README section "Cassini's voice".
 
-- `jarvis-voice.service` runs as the fixed user `jarvis-voice` in `/var/lib/jarvis-voice-tts`.
+- `cassini-voice.service` runs as the fixed user `cassini-voice` in `/var/lib/cassini-voice`.
 - On start it moves the old `service.log` to `service.log.1`, then writes everything to a new `service.log` (readable without sudo, because the GitHub runner can't read the journal).
 - Python packages come from PyPI into a uv venv in the state folder, pinned in `requirements.txt`. The venv is rebuilt only when that file changes. Weights for `ResembleAI/chatterbox-turbo` come from Hugging Face at a pinned revision, once. So the first start takes a few minutes.
 - `gpu-vram-guard` runs it on the GTX 1660 SUPER only (by its UUID, name checked for "1660"), capped at 5,000 MiB of VRAM, with 256 MiB reserve at start and a 128 MiB free floor. The RTX 3050 (display) is never used.
@@ -53,17 +53,17 @@ curl -s -D - -o /dev/null http://127.0.0.1:8092/v1/audio/speech -H 'Content-Type
 ## Start, stop, restart
 These ask for your password.
 ```sh
-sudo systemctl restart jarvis-voice.service
+sudo systemctl restart cassini-voice.service
 ```
 ```sh
-sudo systemctl stop jarvis-voice.service
+sudo systemctl stop cassini-voice.service
 ```
 ```sh
-sudo systemctl start jarvis-voice.service
+sudo systemctl start cassini-voice.service
 ```
 Stopping frees its VRAM on the GTX 1660 SUPER. Check:
 ```sh
-systemctl is-active jarvis-voice.service
+systemctl is-active cassini-voice.service
 ```
 
 ## Health and logs
@@ -76,16 +76,16 @@ curl -s http://127.0.0.1:8092/health
 curl -s http://127.0.0.1:8092/v1/models
 ```
 ```sh
-systemctl status jarvis-voice.service --no-pager
+systemctl status cassini-voice.service --no-pager
 ```
 ```sh
-tail -n 40 /var/lib/jarvis-voice-tts/service.log
+tail -n 40 /var/lib/cassini-voice/service.log
 ```
 ```sh
-tail -n 40 /var/lib/jarvis-voice-tts/service.log.1
+tail -n 40 /var/lib/cassini-voice/service.log.1
 ```
 ```sh
-journalctl -u jarvis-voice.service -n 50 --no-pager
+journalctl -u cassini-voice.service -n 50 --no-pager
 ```
 VRAM use on both cards:
 ```sh
@@ -96,7 +96,7 @@ Each start also logs who it runs as, the mount flags of its folder, and "test ma
 ## Turn it on or off for good
 The full deploy flow is in [GitOps and deploys](gitops-and-deploys.md).
 
-The line is in `hosts/nixos/default.nix`: `my.cassini.jarvis-voice.enable = true;`.
+The line is in `hosts/nixos/default.nix`: `my.cassini.cassini-voice.enable = true;`.
 
 `nixctl enable/disable` do not work for this module (it lives in its own folder, so nixctl builds the wrong option name, and `nixctl map` shows it `off` even while it runs). Edit by hand:
 
@@ -110,11 +110,11 @@ nano hosts/nixos/default.nix
 ```
 3. Task: commit and push; `check.yml` builds it, `promote` moves `main`. Check: green run in the Actions tab.
 ```sh
-git commit -am "jarvis-voice: off" && git push
+git commit -am "cassini-voice: off" && git push
 ```
 4. Task: wait about a minute for Comin. Check:
 ```sh
-systemctl is-active jarvis-voice.service
+systemctl is-active cassini-voice.service
 ```
 It needs `my.system.nvidia.enable = true`.
 
@@ -124,28 +124,24 @@ There are no options besides `enable`. Everything is in the module's `let` block
 - `gpu` (the 1660 SUPER's UUID from `nvidia-smi -L`).
 - `revision` (the pinned Hugging Face revision of chatterbox-turbo).
 - `port = 8092`.
-- The voice: replace `modules/cassini/jarvis-voice/voice.flac` with another clip (24 kHz, 16-bit, mono FLAC, about 6 to 11 s).
+- The voice: replace `modules/cassini/cassini-voice/voice.flac` with another clip (24 kHz, 16-bit, mono FLAC, about 6 to 11 s).
 - Python packages: `requirements.txt` (a change rebuilds the venv on the next start, a few minutes).
 
 ## Troubleshooting
 | Symptom | Cause | Check | Fix |
 |---|---|---|---|
-| `/health` gives 503 `loading` for minutes | First start or new `requirements.txt`: installing packages and downloading weights | `tail -n 40 /var/lib/jarvis-voice-tts/service.log` | Wait; it says when the model is loaded |
+| `/health` gives 503 `loading` for minutes | First start or new `requirements.txt`: installing packages and downloading weights | `tail -n 40 /var/lib/cassini-voice/service.log` | Wait; it says when the model is loaded |
 | `/health` gives 503 `failed` | Model load error | same log, and `service.log.1` | Read the error; restart once it is fixed |
-| Unit failed, log says "not starting" or "over the ... MiB cap" | `gpu-vram-guard` stopped it (exit 75, not restarted) | `nvidia-smi` | Free VRAM on the 1660 SUPER, then `sudo systemctl reset-failed jarvis-voice.service` and `sudo systemctl start jarvis-voice.service` |
-| "failed to map segment from shared object" | The state folder is on a noexec mount (happened with the first DynamicUser deploy) | look for the "test map" line in `service.log` | The module already uses a fixed user and the fresh folder `/var/lib/jarvis-voice-tts`; if it comes back, check the mount lines the start logs |
+| Unit failed, log says "not starting" or "over the ... MiB cap" | `gpu-vram-guard` stopped it (exit 75, not restarted) | `nvidia-smi` | Free VRAM on the 1660 SUPER, then `sudo systemctl reset-failed cassini-voice.service` and `sudo systemctl start cassini-voice.service` |
+| "failed to map segment from shared object" | The state folder is on a noexec mount (happened with the first DynamicUser deploy) | look for the "test map" line in `service.log` | The module already uses a fixed user and the fresh folder `/var/lib/cassini-voice`; if it comes back, check the mount lines the start logs |
 | Request error 400 | Empty input, over 4,096 characters, or unknown format | the error text | Fix the request |
 
 ## Remove it
 1. Turn it off (above). The GTX 1660 SUPER is then free.
-2. What stays: `/var/lib/jarvis-voice-tts` (venv and weights, several GB). Two old folders are also unused: `/var/lib/jarvis-voice` (about 6 GB, the first deploy's venv, owned by nobody) and `/var/lib/jarvis-voice-samples` (a few MB).
-3. To delete for good (needs sudo):
+2. What stays: `/var/lib/cassini-voice` (venv and weights, several GB). Two old folders, `/var/lib/jarvis-voice` (about 6 GB, the first deploy's venv, owned by nobody) and `/var/lib/jarvis-voice-samples` (a few MB), are unused; the restructure's stage 5 deletes them.
+3. To delete for good (asks for your password):
 ```sh
-sudo rm -rf /var/lib/jarvis-voice-tts
-```
-The two old ones can go any time:
-```sh
-sudo rm -rf /var/lib/jarvis-voice /var/lib/jarvis-voice-samples
+pkexec rm -rf /var/lib/cassini-voice
 ```
 4. To get it back: turn it on. Without the state folder, the first start reinstalls packages and downloads weights again (a few minutes).
 

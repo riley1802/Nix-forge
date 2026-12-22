@@ -22,7 +22,7 @@ Sources: `modules/apps/immich.nix`, `modules/system/overlays.nix`, `modules/netw
 - Library: `/vault/immich` on the vault disk. A small unit, `immich-media-directory.service`, creates that folder after `vault.mount` and before the server starts; if `/vault` is not mounted, the server stays down instead of writing to the wrong disk.
 - Database: the NixOS Immich module's own Postgres database in the desktop's shared Postgres (the same server FreshRSS and the Cassini hub use). Its name and role come from the module's defaults and are not set in this repo. See [PostgreSQL](postgresql.md).
 - Redis: the module's local unix socket (`redis-immich.service`).
-- Machine learning (faces, smart search) runs on the CPU with one worker. No GPU is given to it: the RTX 3050 runs the desktop and the GTX 1660 SUPER runs Jarvis's voice.
+- Machine learning (faces, smart search) runs on the CPU with one worker. No GPU is given to it: the RTX 3050 runs the desktop and the GTX 1660 SUPER runs Cassini's voice.
 - Admin account: the config does not create one. The first visit creates it.
 - Needs `system/disks` on (for `/vault`).
 - **There is no off-site backup.** The nightly backup module was removed on Dec 21, 2026 (it had never run). Your photos exist only in `/vault/immich` on this desktop, plus whatever is still on your phone.

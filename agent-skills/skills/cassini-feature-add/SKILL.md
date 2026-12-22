@@ -111,7 +111,7 @@ Rules while building (each one has bitten before):
 - **Outside APIs:** read the current official docs before you code a call; never write an endpoint from memory.
 - **Libraries:** prefer none. Any new one is well known and named in the PR with why.
 - **Versions:** never touch `versionName`/`versionCode` in phases 4 to 7. Phase 8 is the only place, and only with the number Riley types. That is his Dec 19 pick for this skill and the one exception to `rules.md`'s "Never change versionName".
-- **Nix-forge service checklist:** if part C adds a service, follow skill `nix-forge-changes` ("Adding a service: the whole checklist"): `127.0.0.1` only, Tailscale Serve route, Homepage card, a section in `docs/master-user-guide.md` plus a full `docs/guides/<service>.md`, all in the same PR. Even when part C adds no service, a hub feature that he'll use gets a short section in `docs/guides/jarvis-hub.md` describing what the new pin adds.
+- **Nix-forge service checklist:** if part C adds a service, follow skill `nix-forge-changes` ("Adding a service: the whole checklist"): `127.0.0.1` only, Tailscale Serve route, Homepage card, a section in `docs/master-user-guide.md` plus a full `docs/guides/<service>.md`, all in the same PR. Even when part C adds no service, a hub feature that he'll use gets a short section in `docs/guides/cassini-hub.md` describing what the new pin adds.
 - **Gotchas:** see `references/codebase-map.md`, "Gotchas".
 
 If you hit a choice that phase 2 missed, stop that piece, finish everything that doesn't depend on it, and ask Riley in the phase 2 format. Never pick a default yourself.

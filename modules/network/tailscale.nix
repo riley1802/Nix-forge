@@ -23,7 +23,7 @@ let
   # that the port really serves that file for the app; anything else there
   # (on Dec 2 2026 it was nixctl-bridge) turns Funnel off instead. Funnel also
   # needs the "funnel" attribute for this machine in the tailnet policy.
-  hub = config.my.cassini.jarvis-hub;
+  hub = config.my.cassini.cassini-hub;
   funnelOn = hub.enable && hub.passkey.rpId != "" && hub.passkey.appCertSha256 != [ ];
   funnelPort = 443;
   funnelTarget = hub.passkey.filePort;
