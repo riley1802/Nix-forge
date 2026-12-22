@@ -116,7 +116,7 @@ in
         } > "$work/report"
         # Written as the user, so a link in the home folder can't point a
         # root write somewhere else.
-        runuser -u ${user} -- sh -c 'umask 077; cat > "$1"' _ ${report} < "$work/report"
+        runuser -u ${user} -- ${pkgs.bash}/bin/sh -c 'umask 077; cat > "$1"' _ ${report} < "$work/report"
         rm -rf "$work"
         echo "wrote ${report}: $monitors Kuma monitors, $hits n8n nodes mention those ports"
       '';
