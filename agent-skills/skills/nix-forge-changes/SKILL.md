@@ -36,8 +36,8 @@ A service is not done until all of these are in the same PR:
 1. A module under `modules/<area>/` with a `my.<area>.<name>.enable` option.
 2. Turned on in `hosts/nixos/default.nix` with a short comment.
 3. The app listens on `127.0.0.1` only. Containers run on Podman and publish ports as `127.0.0.1:HOST:CONTAINER` (the build fails otherwise).
-4. The port opened on `tailscale0` only, and its route added to the **one** Tailscale Serve unit (`modules/network/tailscale.nix`). Never a second Serve unit.
-5. A Homepage card in `modules/monitoring/homepage.nix`: `href` (the `https://nixos.taile9f484.ts.net:PORT` address), `siteMonitor` (the loopback URL), the right group (Media, Infra, AI, GitHub, Devices), a white icon, official widgets only, no orange. Plus its row in `docs/guides/homepage.md`.
+4. The port opened on `tailscale0` only, and its route declared in the service's own module, outside its `mkIf`: `my.network.tailscale.routes = lib.mkOrder N [ { port = PORT; on = cfg.enable; } ];`. The **one** Tailscale Serve unit (`modules/network/tailscale.nix`) writes every route. Never a second Serve unit.
+5. A Homepage card in the service's own module (`my.monitoring.homepage.cards.GROUP = lib.mkOrder N [ (hp.card "Name" { ... }) ];` with `hp = config.my.monitoring.homepage.link;`): `href` (the `https://nixos.taile9f484.ts.net:PORT` address), `siteMonitor` (the loopback URL), the right group (Media, Infra, AI, GitHub, Devices), a white icon, official widgets only, no orange. Plus its row in `docs/guides/homepage.md`.
 6. A short section in `docs/master-user-guide.md` and a full guide `docs/guides/<service>.md`, written now, not later.
 7. Secrets through agenix only. You can't make or read them: write which secret is needed and Riley adds it. Never print, commit or log a secret.
 

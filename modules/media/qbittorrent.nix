@@ -7,6 +7,7 @@
 }:
 let
   cfg = config.my.media.qbittorrent;
+  hp = config.my.monitoring.homepage.link;
   qbitConf = "/var/lib/qBittorrent/qBittorrent/config/qBittorrent.conf";
   qbitHashLine = "/var/lib/qBittorrent/qBittorrent/config/webui-password-line";
   qbitNameLine = "/var/lib/qBittorrent/qBittorrent/config/webui-username-line";
@@ -81,6 +82,22 @@ in
   options.my.media.qbittorrent.enable = lib.mkEnableOption "qBittorrent";
 
   config = lib.mkIf cfg.enable {
+    # Homepage card (monitoring/homepage); the number keeps its place on the page.
+    my.monitoring.homepage.cards.Media = lib.mkOrder 590 [
+      (hp.card "qBittorrent" {
+        icon = hp.icon "download";
+        href = hp.plain hp.desktopIp 8080;
+        description = "Torrents, through PIA";
+        siteMonitor = hp.local 8080 "/api/v2/app/version";
+        # No username or password: qBittorrent skips the login for
+        # 127.0.0.1 (LocalHostAuth = false in arr/qbittorrent.nix).
+        widget = {
+          type = "qbittorrent";
+          url = hp.local 8080 "";
+        };
+      })
+    ];
+
     # Phone alert when this stops answering (monitoring/whats-running).
     my.monitoring.whats-running.checks.qBittorrent = {
       url = "http://127.0.0.1:8080/api/v2/app/version";

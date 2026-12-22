@@ -2,11 +2,22 @@
 { config, lib, ... }:
 let
   cfg = config.my.media.radarr;
+  hp = config.my.monitoring.homepage.link;
 in
 {
   options.my.media.radarr.enable = lib.mkEnableOption "Radarr";
 
   config = lib.mkIf cfg.enable {
+    # Homepage card (monitoring/homepage); the number keeps its place on the page.
+    my.monitoring.homepage.cards.Media = lib.mkOrder 550 [
+      (hp.card "Radarr" {
+        icon = hp.icon "filmstrip";
+        href = hp.plain hp.desktopIp 7878;
+        description = "Movies";
+        siteMonitor = hp.local 7878 "/ping";
+      })
+    ];
+
     # Phone alert when this stops answering (monitoring/whats-running).
     my.monitoring.whats-running.checks.Radarr = {
       url = "http://127.0.0.1:7878/ping";

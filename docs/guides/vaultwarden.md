@@ -122,7 +122,7 @@ Turning it off leaves your apps working read-only from their cached copy.
 ## Change its settings
 Options (put them in `hosts/nixos/default.nix`):
 ```
-my.apps.vaultwarden.port = 8222;                          # also change modules/network/tailscale.nix
+my.apps.vaultwarden.port = 8222;                          # also change its route in vaultwarden.nix
 my.apps.vaultwarden.signups = false;                      # true only while someone makes an account
 my.apps.vaultwarden.backupDir = "/var/backup/vaultwarden"; # where the 04:45 copy goes
 ```

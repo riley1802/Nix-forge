@@ -10,7 +10,7 @@ Homepage is one start page for everything you run on the tailnet. Each service i
 | Address | https://nixos.taile9f484.ts.net:3010 (tailnet only, no sign-in) |
 | Local port | 127.0.0.1:3010 (on this PC: http://127.0.0.1:3010) |
 | Unit | `homepage-dashboard.service` |
-| Config | `modules/monitoring/homepage.nix` (cards, top bar, bookmarks, look) |
+| Config | `modules/monitoring/homepage.nix` (top bar, bookmarks, look, group order, and the cards for Minty, the Pi and GitHub); each desktop service's card is in its own module (`my.monitoring.homepage.cards`) |
 | Files it writes | `/etc/homepage-dashboard/*.yaml` (made by Nix on every deploy; don't edit them by hand) |
 | Secrets | `/var/lib/homepage-keys/keys.env`: Immich and Jellyfin API keys, root-only, **not in git**. Written by `pkexec homepage-keys` |
 | Start page | Chrome on the desktop opens it at startup (recommended policy `/etc/opt/chrome/policies/recommended/homepage.json`, changeable in Chrome's Settings) |
@@ -67,7 +67,7 @@ Added Dec 8, 2026: SearXNG and Crawl4AI (the local research tools you picked for
 
 Added Dec 17, 2026: Harrier embeddings and Qwen3 reranker ([cassini-knowledge](cassini-knowledge.md)).
 
-Added Dec 17, 2026: MiniCPM-OCR (document OCR for Cassini). The card lives in `modules/monitoring/homepage.nix` inside `lib.optionals config.my.cassini.minicpm-ocr.enable` and only appears after you turn the service on.
+Added Dec 17, 2026: MiniCPM-OCR (document OCR for Cassini). The card lived in `modules/monitoring/homepage.nix` inside `lib.optionals config.my.cassini.minicpm-ocr.enable` and only appears after you turn the service on.
 
 Removed Dec 21, 2026, with the services: Nod, OpenHands, OpenHands Night.
 
@@ -99,7 +99,7 @@ Added Dec 7, 2026 (your picks): qBittorrent; Prometheus and Loki (removed again 
 - Search: start typing on the page to filter cards (Homepage's built-in quick launch).
 
 ## Change what's on it
-Everything is in `modules/monitoring/homepage.nix`; a deploy rewrites the page.
+The look, top bar, bookmarks and group order are in `modules/monitoring/homepage.nix`. Each desktop service's card is in that service's module: `my.monitoring.homepage.cards.GROUP = lib.mkOrder N [ (hp.card "Name" { ... }) ];` with `hp = config.my.monitoring.homepage.link;`. `N` is its place in the group (510, 520, ... in page order); the hub copies whichever icons the cards use. A deploy rewrites the page.
 
 - **Add a service:** copy a `card` block in the right group. `href` is the address you open (Serve HTTPS address, or `http://` plus the tailnet IP for plain HTTP pages, because Chrome forces HTTPS on `*.ts.net`). `siteMonitor` is the address the dot checks (loopback for desktop services).
 - **Add a widget:** only widgets from https://gethomepage.dev/widgets/. If it needs a key, add a line to `homepage-keys` and the file it writes, and use `{{HOMEPAGE_VAR_NAME}}` in the module.

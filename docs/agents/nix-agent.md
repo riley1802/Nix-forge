@@ -51,15 +51,15 @@ Riley's push rule still applies: agents push only when he asks. `nixctl apply` m
 
 ## Homepage rule (Riley, Dec 6 2026)
 
-Every service on any of Riley's devices (this desktop, Minty, the Pi) that is reachable on Tailscale has a card on Homepage (`modules/monitoring/homepage.nix`, https://nixos.taile9f484.ts.net:3010). Services that are not on Tailscale stay off it. Every service that can be on Tailscale should be.
+Every service on any of Riley's devices (this desktop, Minty, the Pi) that is reachable on Tailscale has a card on Homepage (https://nixos.taile9f484.ts.net:3010). A desktop service's card lives in its own module: `my.monitoring.homepage.cards.GROUP = lib.mkOrder N [ (hp.card "Name" { ... }) ];` with `hp = config.my.monitoring.homepage.link;`. `N` places it in its group (cards are 510, 520, ... in page order). Cards for things that aren't desktop modules (Minty, the Pi, GitHub) stay in the hub, `modules/monitoring/homepage.nix`. Services that are not on Tailscale stay off it. Every service that can be on Tailscale should be.
 
 1. Adding, moving, renaming or removing a service on any device means updating its Homepage card in the same change: href (Serve HTTPS address, or the tailnet IP for plain HTTP), siteMonitor (loopback URL for desktop services), group, and the services table in `docs/guides/homepage.md`.
 2. A service that could be on Tailscale but isn't: list it for Riley. Don't publish it yourself.
-3. Groups stay in his order: Media, Infra, AI, GitHub, Devices. Official widgets only, no custom CSS or JS, white icons from the `icons` list in the module, nothing loaded from outside services, no orange.
+3. Groups stay in his order: Media, Infra, AI, GitHub, Devices. Official widgets only, no custom CSS or JS, white Material Design icons (the hub copies whichever icons the cards use), nothing loaded from outside services, no orange.
 
 ## How a service is published
 
-- Bind the app to loopback. Open the port on `tailscale0` only. Add the route in the single Tailscale Serve unit. A second unit that also writes Serve config races the first and drops routes at boot.
+- Bind the app to loopback. Open the port on `tailscale0` only. Add its route in its own module, outside its `mkIf` so a turned-off module still turns its route off: `my.network.tailscale.routes = lib.mkOrder N [ { port = PORT; on = cfg.enable; } ];` (`config = lib.mkMerge [ { route } (lib.mkIf cfg.enable { ... }) ];`). The one Tailscale Serve unit in `modules/network/tailscale.nix` writes them all; a second unit that also writes Serve config races it and drops routes at boot. A deleted module's port goes into the hub's `retiredPortsExplicit`.
 - `openFirewall = true` opens the home LAN. That is a separate decision. SSH is tailnet-only.
 - Containers run on Podman. Publish every port as `127.0.0.1:HOST:CONTAINER`. Podman's port rules skip the NixOS firewall, so a port published on every address is on the LAN even when the firewall looks closed; `modules/system/podman.nix` fails the build for any other form.
 - Accounts for Immich live under `/var/lib/…`. Nix does not own those databases. Edit them with the app's own UI or its database, with the service stopped when the file is sqlite.

@@ -25,6 +25,7 @@
 { config, lib, ... }:
 let
   cfg = config.my.apps.vaultwarden;
+  hp = config.my.monitoring.homepage.link;
 in
 {
   options.my.apps.vaultwarden = {
@@ -49,29 +50,51 @@ in
     };
   };
 
-  config = lib.mkIf cfg.enable {
-    # Phone alert when this stops answering (monitoring/whats-running).
-    my.monitoring.whats-running.checks.Vaultwarden = {
-      url = "http://127.0.0.1:8222/alive";
-      unit = "vaultwarden.service";
-    };
+  config = lib.mkMerge [
+    {
+      # Vaultwarden: tailnet only. Declared even when off, so network/tailscale turns the
+      # route off (tailscaled keeps a route until it is turned off).
+      my.network.tailscale.routes = lib.mkOrder 550 [
+        {
+          port = 8222;
+          on = cfg.enable;
+        }
+      ];
+    }
+    (lib.mkIf cfg.enable {
+      # Homepage card (monitoring/homepage); the number keeps its place on the page.
+      my.monitoring.homepage.cards.Infra = lib.mkOrder 540 [
+        (hp.card "Vaultwarden" {
+          icon = hp.icon "shield-key";
+          href = hp.serve 8222;
+          description = "Passwords";
+          siteMonitor = hp.local 8222 "/alive";
+        })
+      ];
 
-    services.vaultwarden = {
-      enable = true;
-      dbBackend = "sqlite";
-      inherit (cfg) backupDir;
-      domain = "${config.my.tailnetHost}:${toString cfg.port}";
-      config = {
-        ROCKET_ADDRESS = "127.0.0.1";
-        ROCKET_PORT = cfg.port;
-        SIGNUPS_ALLOWED = cfg.signups;
+      # Phone alert when this stops answering (monitoring/whats-running).
+      my.monitoring.whats-running.checks.Vaultwarden = {
+        url = "http://127.0.0.1:8222/alive";
+        unit = "vaultwarden.service";
       };
-    };
 
-    systemd = {
-      # backup.sh stops if the folder is missing.
-      tmpfiles.rules = [ "d ${cfg.backupDir} 0700 vaultwarden vaultwarden -" ];
-      timers.backup-vaultwarden.timerConfig.OnCalendar = "04:45";
-    };
-  };
+      services.vaultwarden = {
+        enable = true;
+        dbBackend = "sqlite";
+        inherit (cfg) backupDir;
+        domain = "${config.my.tailnetHost}:${toString cfg.port}";
+        config = {
+          ROCKET_ADDRESS = "127.0.0.1";
+          ROCKET_PORT = cfg.port;
+          SIGNUPS_ALLOWED = cfg.signups;
+        };
+      };
+
+      systemd = {
+        # backup.sh stops if the folder is missing.
+        tmpfiles.rules = [ "d ${cfg.backupDir} 0700 vaultwarden vaultwarden -" ];
+        timers.backup-vaultwarden.timerConfig.OnCalendar = "04:45";
+      };
+    })
+  ];
 }

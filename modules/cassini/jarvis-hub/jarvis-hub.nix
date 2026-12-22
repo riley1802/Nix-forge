@@ -45,6 +45,7 @@
 }:
 let
   cfg = config.my.cassini.jarvis-hub;
+  hp = config.my.monitoring.homepage.link;
   port = 8093;
   assetlinksPort = cfg.passkey.filePort;
   passkeysOn = cfg.passkey.rpId != "" && cfg.passkey.appCertSha256 != [ ];
@@ -221,160 +222,183 @@ in
     };
   };
 
-  config = lib.mkIf cfg.enable {
-    # Phone alert when this stops answering (monitoring/whats-running).
-    my.monitoring.whats-running.checks."Cassini hub" = {
-      url = "http://127.0.0.1:8093/v1/health";
-      unit = "jarvis-hub.service";
-    };
-
-    # The hub's own PolyStrata key (Riley's pick, Dec 15 2026); root-only,
-    # handed to the hub as a credential.
-    age.secrets.cassini-hub-polystrata = {
-      file = ../../../secrets/cassini-hub-polystrata.age;
-      mode = "0400";
-      owner = "root";
-      group = "root";
-    };
-
-    # FreshRSS API password for Cards and feed tools. Off until Riley
-    # creates secrets/freshrss-api-password.age; the hub then reports
-    # "FreshRSS not set up" and writes no cards.
-    age.secrets.freshrss-api-password =
-      lib.mkIf (builtins.pathExists ../../../secrets/freshrss-api-password.age)
+  config = lib.mkMerge [
+    {
+      # Cassini hub: tailnet only, sign-in required. Declared even when off, so network/tailscale turns the
+      # route off (tailscaled keeps a route until it is turned off).
+      my.network.tailscale.routes = lib.mkOrder 570 [
         {
-          file = ../../../secrets/freshrss-api-password.age;
-          mode = "0400";
-          owner = "root";
-          group = "root";
-        };
-
-    users.users.jarvis = {
-      isSystemUser = true;
-      group = "jarvis";
-    };
-    users.groups.jarvis = { };
-
-    # Same server as Immich; only a database and a role are added.
-    services.postgresql = {
-      enable = true;
-      ensureDatabases = [ "jarvis" ];
-      ensureUsers = [
-        {
-          name = "jarvis";
-          ensureDBOwnership = true;
+          port = 8443;
+          target = 8093;
+          on = cfg.enable;
         }
       ];
-    };
+    }
+    (lib.mkIf cfg.enable {
+      # Homepage card (monitoring/homepage); the number keeps its place on the page.
+      my.monitoring.homepage.cards.Infra = lib.mkOrder 570 [
+        (hp.card "Cassini hub" {
+          icon = hp.icon "cellphone-link";
+          href = hp.serve 8443;
+          description = "Cassini app backend";
+          siteMonitor = hp.local 8093 "/v1/health";
+        })
+      ];
 
-    systemd.services.jarvis-hub = {
-      description = "Cassini hub on 127.0.0.1:${toString port}";
-      # The voice is wanted, not required: the hub still starts if it is
-      # down, and a voice turn then tells the phone why.
-      after = [
-        "network-online.target"
-        "postgresql-setup.service"
-        "jarvis-voice.service"
-      ];
-      wants = [
-        "network-online.target"
-        "jarvis-voice.service"
-      ];
-      requires = [ "postgresql-setup.service" ];
-      wantedBy = [ "multi-user.target" ];
-      environment = {
-        JARVIS_DB_DSN = "postgresql:///jarvis?host=/run/postgresql";
-        JARVIS_ROUTER_URL = "http://127.0.0.1:8091";
-        # The hub's model client is still called Flint in its code; it now
-        # talks to PolyStrata, which serves every model.
-        JARVIS_FLINT_URL = cfg.polystrataUrl;
-        JARVIS_FLINT_KEY_FILE = "%d/polystrata-key";
-        JARVIS_MODE_MODELS = lib.concatStringsSep "," (
-          lib.mapAttrsToList (mode: model: "${mode}=${model}") cfg.modeModels
-        );
-        JARVIS_AUTO_PHONE_MODEL = cfg.autoPhoneModel;
-        # Tap to talk. The app turns speech into text on the phone (voice.text). Nothing
-        # listens on 8089 any more (the desktop's Nemotron was removed Dec 21 2026); apps
-        # that still stream audio (0.5.1 and older) get stt_down.
-        # Chatterbox on 8092 speaks the reply.
-        JARVIS_STT_URL = "http://127.0.0.1:8089";
-        JARVIS_TTS_URL = "http://127.0.0.1:8092";
-        # Schedule: which desktop timers to show, and when each next fires.
-        JARVIS_SCHEDULE_TIMERS = builtins.toJSON scheduleTimers;
-        JARVIS_SYSTEMD_ANALYZE = "${config.systemd.package}/bin/systemd-analyze";
-        JARVIS_FRESHRSS_URL = cfg.freshrssUrl;
-        JARVIS_FRESHRSS_USER = cfg.freshrssUser;
-      }
-      // lib.optionalAttrs passkeysOn {
-        JARVIS_RP_ID = cfg.passkey.rpId;
-        JARVIS_APP_CERTS = lib.concatStringsSep "," cfg.passkey.appCertSha256;
-      }
-      // lib.optionalAttrs (cfg.freshrssPasswordFile != null) {
-        JARVIS_FRESHRSS_PASSWORD_FILE = "%d/freshrss-api-password";
+      # Phone alert when this stops answering (monitoring/whats-running).
+      my.monitoring.whats-running.checks."Cassini hub" = {
+        url = "http://127.0.0.1:8093/v1/health";
+        unit = "jarvis-hub.service";
       };
-      serviceConfig = {
-        ExecStart = "${python}/bin/python3 -I ${src}/main.py --host 127.0.0.1 --port ${toString port}";
-        User = "jarvis";
-        Group = "jarvis";
-        Restart = "always";
-        RestartSec = 2;
-        LoadCredential = [
-          "polystrata-key:${cfg.polystrataKeyFile}"
-        ]
-        ++ lib.optional (
-          cfg.freshrssPasswordFile != null
-        ) "freshrss-api-password:${cfg.freshrssPasswordFile}";
-        MemoryMax = "1G";
-        RestrictAddressFamilies = [
-          "AF_INET"
-          "AF_INET6"
-          "AF_UNIX"
-        ];
-        # Loopback (the router, the app's local tests) and the tailnet
-        # (PolyStrata on Minty), nothing else.
-        IPAddressAllow = [
-          "localhost"
-          "100.64.0.0/10"
-          "fd7a:115c:a1e0::/48"
-        ];
-        IPAddressDeny = "any";
-      }
-      // hardening;
-    };
 
-    # The public file for passkeys. Loopback only; Tailscale Funnel is what
-    # makes it public (modules/network/tailscale.nix, tailscale-funnel).
-    systemd.services.cassini-assetlinks = lib.mkIf passkeysOn {
-      description = "Cassini's passkey file (assetlinks.json) on 127.0.0.1:${toString assetlinksPort}";
-      wantedBy = [ "multi-user.target" ];
-      serviceConfig = {
-        ExecStart = lib.escapeShellArgs (
-          [
-            "${pkgs.python3}/bin/python3"
-            "-I"
-            "${src}/assetlinks.py"
-            "--port"
-            (toString assetlinksPort)
-            "--package"
-            cfg.passkey.appId
-          ]
-          ++ lib.concatMap (c: [
-            "--cert"
-            c
-          ]) cfg.passkey.appCertSha256
-        );
-        DynamicUser = true;
-        Restart = "always";
-        RestartSec = 2;
-        MemoryMax = "64M";
-        RestrictAddressFamilies = [
-          "AF_INET"
-          "AF_INET6"
+      # The hub's own PolyStrata key (Riley's pick, Dec 15 2026); root-only,
+      # handed to the hub as a credential.
+      age.secrets.cassini-hub-polystrata = {
+        file = ../../../secrets/cassini-hub-polystrata.age;
+        mode = "0400";
+        owner = "root";
+        group = "root";
+      };
+
+      # FreshRSS API password for Cards and feed tools. Off until Riley
+      # creates secrets/freshrss-api-password.age; the hub then reports
+      # "FreshRSS not set up" and writes no cards.
+      age.secrets.freshrss-api-password =
+        lib.mkIf (builtins.pathExists ../../../secrets/freshrss-api-password.age)
+          {
+            file = ../../../secrets/freshrss-api-password.age;
+            mode = "0400";
+            owner = "root";
+            group = "root";
+          };
+
+      users.users.jarvis = {
+        isSystemUser = true;
+        group = "jarvis";
+      };
+      users.groups.jarvis = { };
+
+      # Same server as Immich; only a database and a role are added.
+      services.postgresql = {
+        enable = true;
+        ensureDatabases = [ "jarvis" ];
+        ensureUsers = [
+          {
+            name = "jarvis";
+            ensureDBOwnership = true;
+          }
         ];
-        IPAddressAllow = "localhost";
-        IPAddressDeny = "any";
-      }
-      // hardening;
-    };
-  };
+      };
+
+      systemd.services.jarvis-hub = {
+        description = "Cassini hub on 127.0.0.1:${toString port}";
+        # The voice is wanted, not required: the hub still starts if it is
+        # down, and a voice turn then tells the phone why.
+        after = [
+          "network-online.target"
+          "postgresql-setup.service"
+          "jarvis-voice.service"
+        ];
+        wants = [
+          "network-online.target"
+          "jarvis-voice.service"
+        ];
+        requires = [ "postgresql-setup.service" ];
+        wantedBy = [ "multi-user.target" ];
+        environment = {
+          JARVIS_DB_DSN = "postgresql:///jarvis?host=/run/postgresql";
+          JARVIS_ROUTER_URL = "http://127.0.0.1:8091";
+          # The hub's model client is still called Flint in its code; it now
+          # talks to PolyStrata, which serves every model.
+          JARVIS_FLINT_URL = cfg.polystrataUrl;
+          JARVIS_FLINT_KEY_FILE = "%d/polystrata-key";
+          JARVIS_MODE_MODELS = lib.concatStringsSep "," (
+            lib.mapAttrsToList (mode: model: "${mode}=${model}") cfg.modeModels
+          );
+          JARVIS_AUTO_PHONE_MODEL = cfg.autoPhoneModel;
+          # Tap to talk. The app turns speech into text on the phone (voice.text). Nothing
+          # listens on 8089 any more (the desktop's Nemotron was removed Dec 21 2026); apps
+          # that still stream audio (0.5.1 and older) get stt_down.
+          # Chatterbox on 8092 speaks the reply.
+          JARVIS_STT_URL = "http://127.0.0.1:8089";
+          JARVIS_TTS_URL = "http://127.0.0.1:8092";
+          # Schedule: which desktop timers to show, and when each next fires.
+          JARVIS_SCHEDULE_TIMERS = builtins.toJSON scheduleTimers;
+          JARVIS_SYSTEMD_ANALYZE = "${config.systemd.package}/bin/systemd-analyze";
+          JARVIS_FRESHRSS_URL = cfg.freshrssUrl;
+          JARVIS_FRESHRSS_USER = cfg.freshrssUser;
+        }
+        // lib.optionalAttrs passkeysOn {
+          JARVIS_RP_ID = cfg.passkey.rpId;
+          JARVIS_APP_CERTS = lib.concatStringsSep "," cfg.passkey.appCertSha256;
+        }
+        // lib.optionalAttrs (cfg.freshrssPasswordFile != null) {
+          JARVIS_FRESHRSS_PASSWORD_FILE = "%d/freshrss-api-password";
+        };
+        serviceConfig = {
+          ExecStart = "${python}/bin/python3 -I ${src}/main.py --host 127.0.0.1 --port ${toString port}";
+          User = "jarvis";
+          Group = "jarvis";
+          Restart = "always";
+          RestartSec = 2;
+          LoadCredential = [
+            "polystrata-key:${cfg.polystrataKeyFile}"
+          ]
+          ++ lib.optional (
+            cfg.freshrssPasswordFile != null
+          ) "freshrss-api-password:${cfg.freshrssPasswordFile}";
+          MemoryMax = "1G";
+          RestrictAddressFamilies = [
+            "AF_INET"
+            "AF_INET6"
+            "AF_UNIX"
+          ];
+          # Loopback (the router, the app's local tests) and the tailnet
+          # (PolyStrata on Minty), nothing else.
+          IPAddressAllow = [
+            "localhost"
+            "100.64.0.0/10"
+            "fd7a:115c:a1e0::/48"
+          ];
+          IPAddressDeny = "any";
+        }
+        // hardening;
+      };
+
+      # The public file for passkeys. Loopback only; Tailscale Funnel is what
+      # makes it public (modules/network/tailscale.nix, tailscale-funnel).
+      systemd.services.cassini-assetlinks = lib.mkIf passkeysOn {
+        description = "Cassini's passkey file (assetlinks.json) on 127.0.0.1:${toString assetlinksPort}";
+        wantedBy = [ "multi-user.target" ];
+        serviceConfig = {
+          ExecStart = lib.escapeShellArgs (
+            [
+              "${pkgs.python3}/bin/python3"
+              "-I"
+              "${src}/assetlinks.py"
+              "--port"
+              (toString assetlinksPort)
+              "--package"
+              cfg.passkey.appId
+            ]
+            ++ lib.concatMap (c: [
+              "--cert"
+              c
+            ]) cfg.passkey.appCertSha256
+          );
+          DynamicUser = true;
+          Restart = "always";
+          RestartSec = 2;
+          MemoryMax = "64M";
+          RestrictAddressFamilies = [
+            "AF_INET"
+            "AF_INET6"
+          ];
+          IPAddressAllow = "localhost";
+          IPAddressDeny = "any";
+        }
+        // hardening;
+      };
+    })
+  ];
 }

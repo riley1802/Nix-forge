@@ -37,6 +37,9 @@ pkgs.testers.runNixOSTest {
           ../modules/monitoring/status-pages.nix
           ../modules/system/settings.nix
           ../modules/system/podman.nix
+          # Hubs whose options the modules above add to (both stay off here).
+          ../modules/network/tailscale.nix
+          ../modules/monitoring/homepage.nix
           ./whats-running-ntfy.nix
         ];
         my = {

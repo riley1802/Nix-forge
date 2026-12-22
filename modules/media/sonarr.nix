@@ -2,11 +2,22 @@
 { config, lib, ... }:
 let
   cfg = config.my.media.sonarr;
+  hp = config.my.monitoring.homepage.link;
 in
 {
   options.my.media.sonarr.enable = lib.mkEnableOption "Sonarr";
 
   config = lib.mkIf cfg.enable {
+    # Homepage card (monitoring/homepage); the number keeps its place on the page.
+    my.monitoring.homepage.cards.Media = lib.mkOrder 540 [
+      (hp.card "Sonarr" {
+        icon = hp.icon "television-classic";
+        href = hp.plain hp.desktopIp 8989;
+        description = "TV shows";
+        siteMonitor = hp.local 8989 "/ping";
+      })
+    ];
+
     # Phone alert when this stops answering (monitoring/whats-running).
     my.monitoring.whats-running.checks.Sonarr = {
       url = "http://127.0.0.1:8989/ping";

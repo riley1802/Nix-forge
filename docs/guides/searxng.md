@@ -100,7 +100,7 @@ my.agents.searxng.enable = true; # SearXNG: private search for agents, HTTPS on 
 4. Within about 60 s Comin switches. Check: `systemctl is-active searx.service`.
 
 ## Change its settings
-- **Port:** `my.agents.searxng.port` (default 8888). The Tailscale route in `modules/network/tailscale.nix` and the Homepage card use 8888 directly, so change them too.
+- **Port:** `my.agents.searxng.port` (default 8888). Its Tailscale route and Homepage card (both in `searxng.nix`) use 8888 directly, so change them too.
 - **Any SearXNG setting:** add it under `services.searx.settings` in `modules/agents/searxng.nix`. It's merged over SearXNG's defaults. The list of settings is in SearXNG's docs (https://docs.searxng.org/admin/settings/index.html).
 - **Engines:** `settings.engines` takes a list of `{ name = "..."; disabled = true; }` entries to turn engines on or off.
 - **New secret key:** delete the file and restart; a new key is made. Nothing else uses the key, so nothing breaks.
@@ -122,7 +122,7 @@ my.agents.searxng.enable = true; # SearXNG: private search for agents, HTTPS on 
 | Page won't load from the phone or Minty | Device off the tailnet, or the Serve route missing | `tailscale serve status` on the desktop | Turn Tailscale on; restart `tailscale-serve.service` |
 
 ## Remove it
-1. Set `my.agents.searxng.enable = false` and deploy. The server and its Tailscale route go. In the same change, remove the SearXNG card from `modules/monitoring/homepage.nix` (Homepage rule); otherwise it stays with a red dot.
+1. Set `my.agents.searxng.enable = false` and deploy. The server goes, and so do its Tailscale route and its Homepage card (both are in `searxng.nix`). In the same change, remove its row from the services table in `docs/guides/homepage.md`.
 2. What stays: `/var/lib/searxng-secret` (one small file). Nothing else is kept.
 3. To get it back: set it to `true`.
 4. To wipe for good: `pkexec rm -r /var/lib/searxng-secret`.

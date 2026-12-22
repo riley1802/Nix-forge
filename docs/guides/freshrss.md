@@ -116,7 +116,7 @@ my.apps.freshrss.enable = true; # FreshRSS: feed reader, HTTPS on :8095 through 
 The first deploy that adds the `freshrss` database and role restarts Postgres, Immich and the Cassini hub for a few seconds.
 
 ## Change its settings
-- **Port:** `my.apps.freshrss.port` (default 8095). The Tailscale route in `modules/network/tailscale.nix` uses 8095 directly, so change it there too.
+- **Port:** `my.apps.freshrss.port` (default 8095). Its Tailscale route (in `freshrss.nix`) uses 8095 directly, so change it there too.
 - **Starting feeds:** the `feeds` list near the top of `modules/apps/freshrss.nix`. A changed list imports again on the next deploy.
 - **Turning sign-in on:** `authType` in the module (FreshRSS's NixOS module supports other types; which one to use is a decision, not set today).
 - Everyday settings (themes, refresh per feed, filters) live in the web page and its data folder, not in the repo.

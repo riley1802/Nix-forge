@@ -241,20 +241,22 @@ options.my.tailnetHost = lib.mkOption { type = lib.types.str; description = "Thi
 # modules/network/tailscale.nix (hub)
 options.my.network.tailscale = {
   enable = lib.mkEnableOption "Tailscale";
-  serve = lib.mkOption {
-    type = lib.types.attrsOf lib.types.port;
-    default = { };
-    description = "HTTPS routes on the tailnet: name = local port. Each module adds its own.";
+  routes = lib.mkOption {
+    type = lib.types.listOf (lib.types.submodule { options = { port = ...; target = ...; on = ...; }; });
+    default = [ ];
+    description = "HTTPS routes on the tailnet. Each module adds its own.";
   };
 };
 config = lib.mkIf cfg.enable {
-  # ...one script line per route:
-  # lib.concatMapStringsSep "\n" (p: ''"$ts" serve --bg --yes --https=${toString p} http://127.0.0.1:${toString p}'') (lib.attrValues cfg.serve)
-  networking.firewall.interfaces.tailscale0.allowedTCPPorts = lib.attrValues cfg.serve;
+  # one "serve" line per route that is on, one "serve off" line per route that is off
 };
 
-# modules/apps/n8n.nix (feature): one line, no edit to the hub
-my.network.tailscale.serve.n8n = 5678;
+# modules/apps/n8n.nix (feature): its own route, no edit to the hub. Outside the
+# mkIf, so a turned-off module still turns its route off; lib.mkOrder keeps the order.
+config = lib.mkMerge [
+  { my.network.tailscale.routes = lib.mkOrder 520 [ { port = 5678; on = cfg.enable; } ]; }
+  (lib.mkIf cfg.enable { ... })
+];
 ```
 
 **Repeated blocks become one generator:**

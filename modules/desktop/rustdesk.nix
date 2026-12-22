@@ -7,6 +7,7 @@
 }:
 let
   cfg = config.my.desktop.rustdesk;
+  hp = config.my.monitoring.homepage.link;
 
   rustdeskExe = lib.getExe pkgs.rustdesk-flutter;
 
@@ -87,6 +88,14 @@ in
   options.my.desktop.rustdesk.enable = lib.mkEnableOption "RustDesk remote desktop on the tailnet";
 
   config = lib.mkIf cfg.enable {
+    # Homepage card (monitoring/homepage); the number keeps its place on the page.
+    my.monitoring.homepage.cards.Infra = lib.mkOrder 580 [
+      (hp.card "RustDesk" {
+        icon = hp.icon "remote-desktop";
+        description = "Desktop remote control, ${hp.desktopIp} port 21118 in the RustDesk app";
+      })
+    ];
+
     assertions = [
       {
         assertion = config.my.network.tailscale.enable;

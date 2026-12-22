@@ -8,97 +8,15 @@
 let
   cfg = config.my.network.tailscale;
   # One list, so the serve lines, the serve-off lines, and the status
-  # check cannot drift. A route with `on = false` is one this machine
-  # used to publish. tailscaled keeps it until `serve off`. `target` is the
-  # local port when it differs from the tailnet port.
+  # check cannot drift. Each module adds its own route (routes option) with
+  # lib.mkOrder, so the order stays put. A route with `on = false` is one this
+  # machine used to publish: tailscaled keeps it until `serve off`. `target`
+  # is the local port when it differs from the tailnet port.
   # Retired serve ports: 19999 Netdata, 7575 homarr, 8081–8082 llama.cpp,
   # 8084–8085 breeze-tts, 8087 kokoro, 8088 open-webui, 8083 Spark, 4310 Nod,
   # 8100–8101 OpenHands, 3001 Uptime Kuma, 3000 Grafana, 9443 Portainer,
   # 9090 Prometheus, 3100 Loki — modules removed.
-  routes = [
-    {
-      port = 2283;
-      on = config.my.apps.immich.enable;
-    }
-    {
-      port = 5678;
-      on = config.my.apps.n8n.enable;
-    }
-    {
-      port = 2586;
-      on = config.my.apps.ntfy.enable;
-    }
-    {
-      port = 11011;
-      on = config.my.media.cleanuparr.enable;
-    }
-    # Vaultwarden: tailnet only (apps/vaultwarden.nix).
-    {
-      port = 8222;
-      on = config.my.apps.vaultwarden.enable;
-    }
-    # FreshRSS: tailnet only, no sign-in (apps/freshrss.nix).
-    {
-      port = 8095;
-      on = config.my.apps.freshrss.enable;
-    }
-    # Cassini hub: tailnet only, sign-in required (jarvis-hub.nix).
-    {
-      port = 8443;
-      target = 8093;
-      on = config.my.cassini.jarvis-hub.enable;
-    }
-    # Homepage: tailnet only, no sign-in (monitoring/homepage.nix).
-    {
-      port = 3010;
-      on = config.my.monitoring.homepage.enable;
-    }
-    # SearXNG: tailnet only, no sign-in (agents/searxng.nix).
-    {
-      port = 8888;
-      on = config.my.agents.searxng.enable;
-    }
-    # Cassini knowledge: Harrier embeddings and Qwen3 reranker, CPU only
-    # (cassini/cassini-knowledge.nix).
-    {
-      port = 8086;
-      on = config.my.cassini.cassini-knowledge.enable;
-    }
-    {
-      port = 8110;
-      on = config.my.cassini.cassini-knowledge.enable;
-    }
-    # Crawl4AI: tailnet only, token sign-in (agents/crawl4ai.nix).
-    {
-      port = 11235;
-      on = config.my.agents.crawl4ai.enable;
-    }
-    # Desktop node exporter and journal gateway: tailnet only, no sign-in,
-    # read-only (monitoring/status-pages.nix); Homepage cards, like Minty's.
-    {
-      port = 9100;
-      on = config.my.monitoring.status-pages.enable;
-    }
-    {
-      port = 19531;
-      on = config.my.monitoring.status-pages.enable;
-    }
-    # What's running: tailnet only, no sign-in, read-only
-    # (monitoring/whats-running).
-    {
-      port = 8098;
-      on = config.my.monitoring.whats-running.enable;
-    }
-    # MiniCPM-OCR recognition (llama-server) and parse API (cassini/minicpm-ocr).
-    {
-      port = config.my.cassini.minicpm-ocr.port;
-      on = config.my.cassini.minicpm-ocr.enable;
-    }
-    {
-      port = config.my.cassini.minicpm-ocr.parsePort;
-      on = config.my.cassini.minicpm-ocr.enable;
-    }
-  ];
+  inherit (cfg) routes;
   # The one public route: Funnel on 443 serves only Cassini's passkey file
   # (assetlinks.py on 127.0.0.1, port hub.passkey.filePort), and only once
   # the app's signing key is set. Before going public, tailscale-funnel checks
@@ -133,7 +51,7 @@ let
     retiredPortsExplicit ++ map (route: route.port) (builtins.filter (route: !route.on) routes);
   serveOn = lib.concatMapStrings (route: ''
     "$ts" serve --bg --yes --https=${toString route.port} http://127.0.0.1:${
-      toString (route.target or route.port)
+      toString (if route.target != null then route.target else route.port)
     }
   '') active;
   serveOff = lib.concatMapStrings (port: ''
@@ -144,7 +62,36 @@ let
   activePorts = lib.concatMapStringsSep " " (route: toString route.port) active;
 in
 {
-  options.my.network.tailscale.enable = lib.mkEnableOption "Tailscale";
+  options.my.network.tailscale = {
+    enable = lib.mkEnableOption "Tailscale";
+    routes = lib.mkOption {
+      type = lib.types.listOf (
+        lib.types.submodule {
+          options = {
+            port = lib.mkOption {
+              type = lib.types.port;
+              description = "HTTPS port on the tailnet.";
+            };
+            target = lib.mkOption {
+              type = lib.types.nullOr lib.types.port;
+              default = null;
+              description = "Local port on 127.0.0.1, when it differs from the tailnet port.";
+            };
+            on = lib.mkOption {
+              type = lib.types.bool;
+              description = "Whether the route is published. Off routes are turned off in tailscaled.";
+            };
+          };
+        }
+      );
+      default = [ ];
+      description = ''
+        Tailnet HTTPS routes (Tailscale Serve). Each module adds its own, outside
+        its mkIf, with on = cfg.enable and lib.mkOrder N:
+        my.network.tailscale.routes = lib.mkOrder 610 [ { port = 11235; on = cfg.enable; } ];
+      '';
+    };
+  };
 
   config = lib.mkIf cfg.enable {
     services.tailscale = {

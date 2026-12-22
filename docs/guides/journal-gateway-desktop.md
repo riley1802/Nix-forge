@@ -78,7 +78,7 @@ Commit and push `staging` ([GitOps and deploys](gitops-and-deploys.md)). To drop
 
 ## Change its settings
 - **Port:** `port = 19531;` and the `"127.0.0.1:19531"` line in `modules/monitoring/status-pages.nix` must change together. Update the n8n workflows that call it.
-- Keep the socket on loopback; the tailnet gets it only through Serve. To take it off the tailnet, remove the 19531 entry from `routes` in `modules/network/tailscale.nix` (the next boot runs `serve off` for it) and its Homepage card.
+- Keep the socket on loopback; the tailnet gets it only through Serve. To take it off the tailnet, remove the 19531 entry from the routes in `modules/monitoring/status-pages.nix` and add 19531 to `retiredPortsExplicit` in `modules/network/tailscale.nix` (so `serve off` runs for it), and remove its Homepage card from the same module.
 
 ## Troubleshooting
 | Symptom | Cause | Check | Fix |

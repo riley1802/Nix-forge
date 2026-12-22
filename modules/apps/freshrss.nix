@@ -28,6 +28,7 @@
 }:
 let
   cfg = config.my.apps.freshrss;
+  hp = config.my.monitoring.homepage.link;
   frss = config.services.freshrss;
 
   # Original 20 checked from the desktop Dec 4 2026. Cards feeds checked
@@ -516,86 +517,108 @@ in
     };
   };
 
-  config = lib.mkIf cfg.enable {
-    # Phone alert when this stops answering (monitoring/whats-running).
-    my.monitoring.whats-running.checks.FreshRSS = {
-      url = "http://127.0.0.1:8095/";
-      unit = "phpfpm-freshrss.service";
-    };
-
-    services = {
-      freshrss = {
-        enable = true;
-        baseUrl = "https://${config.my.tailnetHost}:${toString cfg.port}";
-        authType = "none";
-        api.enable = true;
-        database = {
-          type = "pgsql";
-          # A socket folder and no port: FreshRSS then connects over the socket.
-          host = "/run/postgresql";
-          port = null;
-          user = "freshrss";
-          name = "freshrss";
-        };
-      };
-
-      nginx.virtualHosts.${frss.virtualHost}.listen = [
+  config = lib.mkMerge [
+    {
+      # FreshRSS: tailnet only, no sign-in. Declared even when off, so network/tailscale turns the
+      # route off (tailscaled keeps a route until it is turned off).
+      my.network.tailscale.routes = lib.mkOrder 560 [
         {
-          addr = "127.0.0.1";
-          inherit (cfg) port;
+          port = 8095;
+          on = cfg.enable;
         }
       ];
+    }
+    (lib.mkIf cfg.enable {
+      # Homepage card (monitoring/homepage); the number keeps its place on the page.
+      my.monitoring.homepage.cards.Infra = lib.mkOrder 550 [
+        (hp.card "FreshRSS" {
+          icon = hp.icon "rss";
+          href = hp.serve 8095;
+          description = "Feeds";
+          siteMonitor = hp.local 8095 "";
+        })
+      ];
 
-      # Same server as Immich and the Cassini hub; only a database and a role
-      # are added.
-      postgresql = {
-        enable = true;
-        ensureDatabases = [ "freshrss" ];
-        ensureUsers = [
-          {
+      # Phone alert when this stops answering (monitoring/whats-running).
+      my.monitoring.whats-running.checks.FreshRSS = {
+        url = "http://127.0.0.1:8095/";
+        unit = "phpfpm-freshrss.service";
+      };
+
+      services = {
+        freshrss = {
+          enable = true;
+          baseUrl = "https://${config.my.tailnetHost}:${toString cfg.port}";
+          authType = "none";
+          api.enable = true;
+          database = {
+            type = "pgsql";
+            # A socket folder and no port: FreshRSS then connects over the socket.
+            host = "/run/postgresql";
+            port = null;
+            user = "freshrss";
             name = "freshrss";
-            ensureDBOwnership = true;
+          };
+        };
+
+        nginx.virtualHosts.${frss.virtualHost}.listen = [
+          {
+            addr = "127.0.0.1";
+            inherit (cfg) port;
           }
         ];
-      };
-    };
 
-    systemd.services = {
-      # The upstream unit doesn't wait for Postgres.
-      freshrss-config = {
-        after = pgUnits;
-        requires = pgUnits;
-      };
-      freshrss-updater = {
-        after = pgUnits;
-        requires = pgUnits;
-      };
-
-      freshrss-feeds = {
-        description = "Import FreshRSS's starting feeds once";
-        after = [ "freshrss-config.service" ];
-        requires = [ "freshrss-config.service" ];
-        wantedBy = [ "multi-user.target" ];
-        inherit (config.systemd.services.freshrss-config) environment;
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-          User = frss.user;
-          Group = config.users.users.${frss.user}.group;
-          WorkingDirectory = frss.package;
-          ReadWritePaths = frss.dataDir;
-          ProtectSystem = "strict";
-          ProtectHome = true;
-          PrivateTmp = true;
-          NoNewPrivileges = true;
+        # Same server as Immich and the Cassini hub; only a database and a role
+        # are added.
+        postgresql = {
+          enable = true;
+          ensureDatabases = [ "freshrss" ];
+          ensureUsers = [
+            {
+              name = "freshrss";
+              ensureDBOwnership = true;
+            }
+          ];
         };
-        script = ''
-          if [ ! -e ${stamp} ]; then
-            ./cli/import-for-user.php --user ${frss.defaultUser} --filename ${opml}
-            touch ${stamp}
-          fi
-        '';
       };
-    };
-  };
+
+      systemd.services = {
+        # The upstream unit doesn't wait for Postgres.
+        freshrss-config = {
+          after = pgUnits;
+          requires = pgUnits;
+        };
+        freshrss-updater = {
+          after = pgUnits;
+          requires = pgUnits;
+        };
+
+        freshrss-feeds = {
+          description = "Import FreshRSS's starting feeds once";
+          after = [ "freshrss-config.service" ];
+          requires = [ "freshrss-config.service" ];
+          wantedBy = [ "multi-user.target" ];
+          inherit (config.systemd.services.freshrss-config) environment;
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            User = frss.user;
+            Group = config.users.users.${frss.user}.group;
+            WorkingDirectory = frss.package;
+            ReadWritePaths = frss.dataDir;
+            ProtectSystem = "strict";
+            ProtectHome = true;
+            PrivateTmp = true;
+            NoNewPrivileges = true;
+          };
+          script = ''
+            if [ ! -e ${stamp} ]; then
+              ./cli/import-for-user.php --user ${frss.defaultUser} --filename ${opml}
+              touch ${stamp}
+            fi
+          '';
+        };
+      };
+    })
+  ];
 }

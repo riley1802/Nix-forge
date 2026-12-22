@@ -62,6 +62,7 @@
 }:
 let
   cfg = config.my.gaming.rust-server;
+  hp = config.my.monitoring.homepage.link;
   user = "rust-server";
   dir = "/var/lib/rust-server";
   game = "${dir}/server";
@@ -484,6 +485,15 @@ in
     lib.mkEnableOption "Rust dedicated server with Carbon, 10000x, tailnet only";
 
   config = lib.mkIf cfg.enable {
+    # Homepage card (monitoring/homepage); the number keeps its place on the page.
+    my.monitoring.homepage.cards.Infra = lib.mkOrder 590 [
+      # Not a web page: friends join from Rust's F1 console.
+      (hp.card "Rust server" {
+        icon = hp.icon "gamepad-variant";
+        description = "Rust 10000x: F1, client.connect ${hp.desktopIp}:28015";
+      })
+    ];
+
     assertions = [
       {
         assertion = config.my.network.tailscale.enable;

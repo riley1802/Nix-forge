@@ -7,6 +7,7 @@
 }:
 let
   cfg = config.my.media.jellyfin;
+  hp = config.my.monitoring.homepage.link;
 
   # KDE uses the NVIDIA card. Transcode must use the Intel iGPU by PCI path
   # so Jellyfin does not pick an NVIDIA render node (there are three).
@@ -82,6 +83,23 @@ in
   options.my.media.jellyfin.enable = lib.mkEnableOption "Jellyfin";
 
   config = lib.mkIf cfg.enable {
+    # Homepage card (monitoring/homepage); the number keeps its place on the page.
+    my.monitoring.homepage.cards.Media = lib.mkOrder 510 [
+      (hp.card "Jellyfin" {
+        icon = hp.icon "play-box-multiple";
+        href = hp.plain hp.desktopIp 8096;
+        description = "Movies, shows and music";
+        siteMonitor = hp.local 8096 "/health";
+        widget = {
+          type = "jellyfin";
+          url = hp.local 8096 "";
+          key = "{{HOMEPAGE_VAR_JELLYFIN_KEY}}";
+          enableBlocks = true;
+          enableNowPlaying = true;
+        };
+      })
+    ];
+
     # Phone alert when this stops answering (monitoring/whats-running).
     my.monitoring.whats-running.checks.Jellyfin = {
       url = "http://127.0.0.1:8096/health";
