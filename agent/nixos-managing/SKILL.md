@@ -274,7 +274,7 @@ systemd.services = lib.genAttrs [ "qbittorrent" "sonarr" "radarr" "lidarr" "jell
 
 ```nix
 # packages/llama-cpp.nix is a normal callPackage file. A directory with
-# package.nix inside works too (packages/uptime-kuma/package.nix + its patch).
+# package.nix inside works too (packages/NAME/package.nix + its patch).
 nixpkgs.overlays = [
   (final: prev: lib.packagesFromDirectoryRecursive { inherit (prev) callPackage; directory = ../../packages; })
 ];
