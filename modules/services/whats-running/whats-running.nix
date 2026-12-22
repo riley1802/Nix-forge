@@ -1,8 +1,9 @@
 # What's running: a read-only page of every service, container and listening
 # program, who started it, and which file it comes from. Port 8098, loopback
 # only; Tailscale Serve is the way in. It shows no command lines or secrets.
-# Two units: a root collector writes a JSON file, and a server with no rights
-# hands that file and the page to the browser.
+# Three units: a root collector writes a JSON file, a server with no rights
+# hands that file and the page to the browser, and an alerter with no rights
+# tells the phone (ntfy topic "uptime") when something is down.
 # Guide: docs/guides/whats-running.md
 {
   config,
@@ -124,12 +125,26 @@ let
         expected
         ;
       inherit (cfg) others;
+      alerts = if cfg.alerts.enable then "/run/whats-running-alert/checks.json" else null;
       nixos = fromNixos;
       compose = { };
       spawned = [ ];
     }
   );
   run = "${pkgs.python3}/bin/python3 ${./whats_running.py}";
+
+  # Addresses the alerter asks once a minute. Each module adds its own.
+  checks = pkgs.writeText "whats-running-checks.json" (
+    builtins.toJSON (
+      lib.mapAttrsToList (name: c: {
+        inherit name;
+        inherit (c) unit url;
+      }) cfg.checks
+    )
+  );
+  # The alerter may only talk to this computer and to the addresses it checks.
+  hostOf = url: lib.head (builtins.match "http://([0-9.]+)([:/].*)?" url);
+  reachable = lib.unique (lib.mapAttrsToList (_: c: hostOf c.url) cfg.checks);
 in
 {
   options.my.services.whats-running = {
@@ -144,9 +159,68 @@ in
       ];
       description = "Status pages on other computers, linked at the top of this one.";
     };
+    checks = lib.mkOption {
+      type = lib.types.attrsOf (
+        lib.types.submodule {
+          options = {
+            url = lib.mkOption {
+              type = lib.types.strMatching "http://[0-9.]+([:/].*)?";
+              description = "Plain HTTP address, by IP, that answers without an error while the service works.";
+            };
+            unit = lib.mkOption {
+              type = lib.types.str;
+              default = "";
+              description = "The systemd unit behind the address, so one outage is told once. Empty for things on other computers.";
+            };
+          };
+        }
+      );
+      default = { };
+      description = "Addresses the phone alerts watch, by the name the phone shows. Each module adds its own.";
+    };
+    alerts = {
+      enable = lib.mkEnableOption "phone alerts through ntfy when something is down";
+      topic = lib.mkOption {
+        type = lib.types.str;
+        default = "uptime";
+        description = "The ntfy topic. The apps user must be allowed to publish to it.";
+      };
+      tokenFile = lib.mkOption {
+        type = lib.types.str;
+        default = "/run/agenix/ntfy-passwords";
+        description = "File with the apps user's line `apps_token = ...` (services/ntfy).";
+      };
+      interval = lib.mkOption {
+        type = lib.types.ints.positive;
+        default = 60;
+        description = "Seconds between looks.";
+      };
+      after = lib.mkOption {
+        type = lib.types.ints.positive;
+        default = 3;
+        description = "Looks in a row that must fail before the phone is told, so a deploy or a restart stays quiet.";
+      };
+      bootGrace = lib.mkOption {
+        type = lib.types.ints.unsigned;
+        default = 300;
+        description = "Seconds after a boot in which nothing counts as down.";
+      };
+      ignore = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+        description = "Units whose crash is not told here, because they tell the phone themselves.";
+      };
+    };
   };
 
   config = lib.mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = cfg.alerts.enable -> config.services.ntfy-sh.enable;
+        message = "services/whats-running sends its phone alerts through ntfy; enable services/ntfy too";
+      }
+    ];
+
     # In /etc, not in ExecStart: the list reads every unit's settings,
     # including this one's, and would otherwise depend on itself.
     environment.etc."whats-running.json".source = meta;
@@ -199,6 +273,57 @@ in
         ];
         IPAddressAllow = "localhost";
         IPAddressDeny = "any";
+      };
+    };
+
+    systemd.services.whats-running-alert = lib.mkIf cfg.alerts.enable {
+      description = "What's running: tells the phone when something is down";
+      wantedBy = [ "multi-user.target" ];
+      after = [
+        "whats-running-collect.service"
+        "ntfy-sh.service"
+      ];
+      wants = [ "whats-running-collect.service" ];
+      serviceConfig = {
+        ExecStart = lib.concatStringsSep " " (
+          [
+            "${run} alert"
+            "--state /run/whats-running/state.json"
+            "--checks ${checks}"
+            "--out /run/whats-running-alert/checks.json"
+            "--memory /var/lib/whats-running-alert/told.json"
+            "--ntfy http://127.0.0.1:2586"
+            "--topic ${cfg.alerts.topic}"
+            "--token-file %d/ntfy"
+            "--click https://${config.my.tailnetHost}:${toString port}/"
+            "--interval ${toString cfg.alerts.interval}"
+            "--after ${toString cfg.alerts.after}"
+            "--boot-grace ${toString cfg.alerts.bootGrace}"
+          ]
+          ++ map (unit: "--ignore ${unit}") cfg.alerts.ignore
+        );
+        # systemd reads the token as root and hands over a private copy.
+        LoadCredential = "ntfy:${cfg.alerts.tokenFile}";
+        Restart = "always";
+        RestartSec = "10s";
+        DynamicUser = true;
+        # What was already told, so a restart or a reboot doesn't repeat it.
+        StateDirectory = "whats-running-alert";
+        RuntimeDirectory = "whats-running-alert";
+        RuntimeDirectoryMode = "0755";
+        CapabilityBoundingSet = "";
+        NoNewPrivileges = true;
+        ProtectSystem = "strict";
+        ProtectHome = true;
+        ProtectProc = "invisible";
+        PrivateDevices = true;
+        PrivateTmp = true;
+        RestrictAddressFamilies = [
+          "AF_INET"
+          "AF_UNIX"
+        ];
+        IPAddressDeny = "any";
+        IPAddressAllow = reachable ++ [ "localhost" ];
       };
     };
 

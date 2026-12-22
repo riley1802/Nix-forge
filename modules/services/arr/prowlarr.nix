@@ -7,6 +7,12 @@ in
   options.my.services.arr.prowlarr.enable = lib.mkEnableOption "Prowlarr";
 
   config = lib.mkIf cfg.enable {
+    # Phone alert when this stops answering (services/whats-running).
+    my.services.whats-running.checks.Prowlarr = {
+      url = "http://127.0.0.1:9696/ping";
+      unit = "prowlarr.service";
+    };
+
     assertions = [
       {
         assertion = config.my.network.pia.enable;

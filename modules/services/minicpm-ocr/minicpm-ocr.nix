@@ -137,6 +137,12 @@ in
         }
       ];
 
+      # Phone alert when this stops answering (services/whats-running).
+      my.services.whats-running.checks.MiniCPM-OCR = {
+        url = "http://127.0.0.1:${toString cfg.parsePort}/health";
+        unit = "minicpm-ocr-parse.service";
+      };
+
       users.users.${user} = {
         isSystemUser = true;
         group = user;

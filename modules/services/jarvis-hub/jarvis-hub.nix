@@ -221,6 +221,12 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    # Phone alert when this stops answering (services/whats-running).
+    my.services.whats-running.checks."Cassini hub" = {
+      url = "http://127.0.0.1:8093/v1/health";
+      unit = "jarvis-hub.service";
+    };
+
     # The hub's own PolyStrata key (Riley's pick, Dec 15 2026); root-only,
     # handed to the hub as a credential.
     age.secrets.cassini-hub-polystrata = {
