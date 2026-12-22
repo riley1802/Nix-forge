@@ -50,6 +50,7 @@
   my.cassini.cassini-voice.enable = true; # Cassini's voice: Chatterbox Turbo TTS on the GTX 1660 SUPER, OpenAI-style API on 127.0.0.1:8092
   my.agents.agent-access.enable = true; # Agents: password-free start/stop/restart of a fixed list of units, read-only Postgres role on the cassini database; see docs/guides/agent-access.md
   my.system.podman.enable = true; # Podman: container engine, with a Docker-compatible socket
+  my.system.restructure-deletes.enable = true; # One-time: restructure stage 5 deletes; removed once it has run
   my.apps.immich.enable = true; # Immich: self-hosted photo/video backup and gallery
   my.apps.n8n.enable = true; # n8n: workflow automation editor on port 5678
   my.apps.n8n-export.enable = true; # n8n export: nightly 4 AM JSON copy of every workflow, 30 nights kept; a failed run posts to ntfy "backup"
