@@ -35,7 +35,7 @@ Set in Bazarr's Settings pages and saved in its data:
 - **Languages:** create a language profile and set it as the default for series and movies. Why: without it Bazarr searches for nothing.
 - **Providers:** the subtitle sites to search.
 - Bazarr sees the same `/vault/media/library/...` paths as Sonarr and Radarr, so no path mapping is needed.
-- **Uptime Kuma** checks Bazarr every 60 seconds.
+- **What's running** checks Bazarr's address every minute and tells your phone (ntfy `uptime`) if it stops answering ([What's running](whats-running.md)).
 
 Check: Bazarr's Series and Movies pages list your library.
 

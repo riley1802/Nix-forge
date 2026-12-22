@@ -19,7 +19,7 @@ Since Dec 8 2026 the setup skills below each cover one area of Riley's machines 
 | `skills/nix-forge-changes/SKILL.md` | Changing the desktop from any machine: PRs, new-service checklist, lint, deploy check | on demand | ~1,040 |
 | `skills/android-tooling/SKILL.md` | Emulator and Fold: adb, Maestro, mobile tools, the phone gate from Minty | on demand | ~1,020 |
 | `skills/desktop-ai-services/SKILL.md` | Cassini hub, voice, speech, router, SearXNG, Crawl4AI, n8n | on demand | ~900 |
-| `skills/monitoring-alerts/SKILL.md` | Health checks, logs, Prometheus, Loki, Grafana, Uptime Kuma, ntfy | on demand | ~880 |
+| `skills/monitoring-alerts/SKILL.md` | Health checks, logs, What's running and its phone alerts, ntfy | on demand | ~880 |
 | `skills/desktop-core/SKILL.md` | Disks, Postgres, Podman, Tailscale Serve, firewall, DNS, GPUs, runners, Homepage | on demand | ~1,000 |
 | `skills/media-stack/SKILL.md` | Jellyfin, Immich, *arr apps, qBittorrent, PIA VPN | on demand | ~800 |
 | `skills/cassini-and-ledger-rush/SKILL.md` | The two app repos: what to read, how to test, what never to touch | on demand | ~940 |

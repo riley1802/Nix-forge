@@ -21,7 +21,7 @@ KDE Connect links the phone and the desktop: notifications, texts (SMS), clipboa
 Sources: `modules/desktop/kdeconnect.nix`, `modules/network/firewall.nix`, `hosts/nixos/default.nix`, README "System configuration".
 
 - `programs.kdeconnect.enable = true`. The package autostarts `kdeconnectd` with the desktop session.
-- Plasma draws its own KDE Connect tray icon. The extra indicator (`org.kde.kdeconnect.nonplasma.desktop`) is installed only when the Cinnamon module is on, and Cinnamon is off.
+- Plasma draws its own KDE Connect tray icon.
 - Firewall: TCP and UDP 1714–1764 open on `my.lanInterface` = `enp132s0` (the home network cable) only. Not on `tailscale0` or the VPN, so the phone must be on the home Wi-Fi.
 - `modules/network/firewall.nix` keeps the global port ranges empty, so this range never opens on every interface.
 

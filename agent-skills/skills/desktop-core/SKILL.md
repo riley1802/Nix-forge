@@ -1,6 +1,6 @@
 ---
 name: "desktop-core"
-description: "Use when a task touches the base of Riley's NixOS desktop rather than one app: disks and mounts (/vault, /data, /mnt/game-drive), PostgreSQL, Podman and Portainer, Tailscale Serve, firewall, DNS, NVIDIA GPUs, Vaultwarden, FreshRSS, backups, GitHub runners and release signing, Homepage, Claude Remote Control, RustDesk or the Rust game server."
+description: "Use when a task touches the base of Riley's NixOS desktop rather than one app: disks and mounts (/vault, /data, /mnt/game-drive), PostgreSQL, Podman, Tailscale Serve, firewall, DNS, NVIDIA GPUs, Vaultwarden, FreshRSS, backups, GitHub runners and release signing, Homepage, Claude Remote Control, RustDesk or the Rust game server."
 ---
 
 # The desktop's base
@@ -13,7 +13,7 @@ description: "Use when a task touches the base of Riley's NixOS desktop rather t
 | --- | --- | --- | --- |
 | Disks | `/vault` (SSD), `/data` (NVMe), `/mnt/game-drive` (4 TB USB, NTFS) | `findmnt /mnt/game-drive`; unit `mnt-game\x2ddrive.mount` | Media view on top: skill `media-stack` |
 | PostgreSQL (one server) | `postgresql` | `systemctl status postgresql --no-pager` | DBs for Immich, FreshRSS, Cassini hub. Peer auth: no passwords. Don't add a second database server |
-| Podman + Portainer | `podman.socket`, `podman-portainer` | Portainer `https://nixos.taile9f484.ts.net:9443` | Containers publish `127.0.0.1:HOST:CONTAINER` only; native NixOS modules before containers |
+| Podman | `podman.socket`, `podman-NAME` per container | none (`podman --remote --url unix:///run/podman/podman.sock ps`) | Containers publish `127.0.0.1:HOST:CONTAINER` only; native NixOS modules before containers |
 | Tailscale | `tailscaled`, `tailscale-serve`, `tailscale-funnel` | `tailscale status`; `tailscale serve status` | One Serve unit holds every HTTPS route. Funnel only for Cassini's passkey file |
 | Firewall | `firewall` | `systemctl status firewall` | Service ports open on `tailscale0` only |
 | DNS | `dnsproxy` | `systemctl status dnsproxy` | DNS over TLS to Cloudflare; `*.ts.net` via MagicDNS (100.100.100.100) |

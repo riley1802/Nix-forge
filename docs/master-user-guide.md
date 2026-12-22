@@ -76,7 +76,7 @@ Tailscale is the private network (the "tailnet", `taile9f484.ts.net`) that joins
 ## Desktop
 
 ### Android app testing
-A full Android testing kit on the desktop: one Android SDK, a test emulator (`cassini-test`), Android Studio, Maestro, mobile-mcp and scrcpy, for Claude Code, Cursor, agy and Qwen Code.
+A full Android testing kit on the desktop: one Android SDK, a test emulator (`cassini-test`), Android Studio, Maestro, mobile-mcp and scrcpy, for Claude Code, Cursor and agy.
 
 - **Where:** NixOS desktop (`nixos`)
 - **Unit:** none (commands you run: `android-emu`, `android-agents-setup`)
@@ -156,16 +156,6 @@ The NixOS firewall decides which network ports other devices may reach on the de
 - **Key file:** none
 - **Full guide:** [guides/firewall.md](guides/firewall.md)
 
-### Fluent Bit
-Fluent Bit reads the systemd journal (every service's log, Podman containers included) and sends each line to [Loki](guides/loki.md), so you can search logs in [Grafana](guides/grafana.md).
-
-- **Where:** NixOS desktop (`nixos`)
-- **Unit:** `fluent-bit.service`
-- **Restart:** `sudo systemctl restart fluent-bit.service`
-- **Health:** `systemctl status fluent-bit.service --no-pager`
-- **Key file:** none
-- **Full guide:** [guides/fluent-bit.md](guides/fluent-bit.md)
-
 ### FreshRSS
 FreshRSS is one feed reader for news, blogs, YouTube channels and subreddits, read in the browser or in a phone app that speaks the Google Reader API.
 
@@ -195,26 +185,6 @@ This is how a change to the config reaches the desktop: you push to the `staging
 - **Health:** `systemctl status comin.service --no-pager`
 - **Key file:** `secrets/github-deploy-status.age` (decrypted to `/run/agenix/github-deploy-status`, root-only); `/run/agenix/ntfy-passwords` for the failure push
 - **Full guide:** [guides/gitops-and-deploys.md](guides/gitops-and-deploys.md)
-
-### Grafana
-Grafana is the web page that draws graphs of the desktop's stats (from [Prometheus](guides/prometheus.md)) and lets you search its logs (from [Loki](guides/loki.md)).
-
-- **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:3000 (tailnet only)
-- **Unit:** `grafana.service`
-- **Restart:** `sudo systemctl restart grafana.service`
-- **Health:** `systemctl status grafana.service --no-pager`
-- **Key file:** `secrets/grafana-secret-key.age`, decrypted to the agenix path for `grafana-secret-key` (owner `grafana`, mode `0400`)
-- **Full guide:** [guides/grafana.md](guides/grafana.md)
-
-### homelab-ask-bot (Discord DM helper)
-A small Discord bot that lets you DM questions to your homelab.
-
-- **Where:** NixOS desktop (`nixos`)
-- **Unit:** `homelab-ask-bot.service`
-- **Restart:** `sudo systemctl restart homelab-ask-bot.service`
-- **Health:** `systemctl status homelab-ask-bot.service --no-pager`
-- **Key file:** `~/.config/homelab-ask-bot/discord-token`, `~/.config/homelab-ask-bot/allowed-user-id`, `~/.config/homelab-ask-bot/ask-key` (not in git, mode 600)
-- **Full guide:** [guides/homelab-ask-bot.md](guides/homelab-ask-bot.md)
 
 ### Homepage
 Homepage is your start page: every service on the tailnet in one place, with a status dot on each card (hover it for the response time), storage and CPU temperature on top, and live Jellyfin, Immich and qBittorrent numbers.
@@ -344,16 +314,6 @@ Lidarr runs the music library: add an artist, and it finds albums through Prowla
 - **Key file:** none in the repo; Lidarr's API key is in its `config.xml`; the Drive sign-in is in `rclone.conf`
 - **Full guide:** [guides/lidarr.md](guides/lidarr.md)
 
-### Loki
-Loki stores every log line the desktop writes, for one year, so you can search them in [Grafana](guides/grafana.md).
-
-- **Where:** NixOS desktop (`nixos`); API at https://nixos.taile9f484.ts.net:3100 (tailnet only, no sign-in, no web page; read logs in Grafana)
-- **Unit:** `loki.service`
-- **Restart:** `pkexec systemctl restart loki.service`
-- **Health:** `curl -s http://127.0.0.1:3100/ready`
-- **Key file:** none
-- **Full guide:** [guides/loki.md](guides/loki.md)
-
 ### Media layout
 This is the shared storage under the whole media stack: where downloads and the library live, how the USB game drive is shared with the apps, and how a request travels from Seerr to Jellyfin.
 
@@ -414,16 +374,6 @@ NetworkManager brings up the desktop's wired (and any Wi-Fi) connection and keep
 - **Key file:** none in the repo (Wi-Fi passwords, if any, live in NetworkManager's own store)
 - **Full guide:** [guides/networkmanager.md](guides/networkmanager.md)
 
-### nixctl-bridge
-A small local command gate for the Discord operator.
-
-- **Where:** NixOS desktop (`nixos`)
-- **Unit:** `nixctl-bridge.service`
-- **Restart:** `sudo systemctl restart nixctl-bridge.service`
-- **Health:** `systemctl status nixctl-bridge.service --no-pager`
-- **Key file:** `/var/lib/nixctl-bridge/token` (made on first start, mode 0600)
-- **Full guide:** [guides/nixctl-bridge.md](guides/nixctl-bridge.md)
-
 ### nixctl
 `nixctl` is the one command for looking at and changing this computer's NixOS config safely.
 
@@ -443,6 +393,16 @@ ntfy is the push-notification server for the phone.
 - **Health:** `systemctl status ntfy-sh.service --no-pager`
 - **Key file:** `secrets/ntfy-auth.age` → `/run/agenix/ntfy-auth` (users, tokens, topic access); `secrets/ntfy-passwords.age` → `/run/agenix/ntfy-passwords` (the phone password and the `apps_token`). Both root only
 - **Full guide:** [guides/ntfy.md](guides/ntfy.md)
+
+### Node exporter (desktop)
+The node exporter publishes the desktop's live machine figures (CPU, memory, disks, network, failed services) for n8n and Homepage. Nothing stores them over time since the Dec 2026 cleanup.
+
+- **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:9100/metrics (tailnet only, no sign-in)
+- **Unit:** `prometheus-node-exporter.service`
+- **Restart:** `pkexec systemctl restart prometheus-node-exporter.service`
+- **Health:** `curl -s http://127.0.0.1:9100/metrics | head -3`
+- **Key file:** none
+- **Full guide:** [guides/journal-gateway-desktop.md](guides/journal-gateway-desktop.md) (the node exporter and the journal gateway are one module, `services/status-pages`)
 
 ### NVIDIA driver and GPUs
 The desktop has two NVIDIA cards (6 GB each) plus Intel's built-in graphics.
@@ -474,15 +434,15 @@ A Private Internet Access WireGuard tunnel used only by the torrent side of the 
 - **Key file:** `secrets/pia-credentials.age`, decrypted to `/run/agenix/pia-credentials` (line 1 username, line 2 password)
 - **Full guide:** [guides/pia-vpn.md](guides/pia-vpn.md)
 
-### Portainer and Podman
-Podman is the container engine on the desktop (Riley's call, Dec 2: "Podman only", no Docker).
+### Podman
+Podman is the container engine on the desktop (Riley's call, Dec 2: "Podman only", no Docker). Crawl4AI runs on it.
 
-- **Where:** NixOS desktop (`nixos`); Portainer: https://nixos.taile9f484.ts.net:9443 (tailnet only). Podman: none (background engine)
-- **Unit:** `podman.socket` and `podman.service` (engine API), `podman-portainer.service` (the Portainer container), `portainer-setup-code.service`, `portainer-setup-retry.timer`
-- **Restart:** `sudo systemctl restart podman-portainer.service`
-- **Health:** `systemctl status podman-portainer.service --no-pager`
-- **Key file:** none of their own. The setup step reads `apps_token` from `/run/agenix/ntfy-passwords`
-- **Full guide:** [guides/portainer-and-podman.md](guides/portainer-and-podman.md)
+- **Where:** NixOS desktop (`nixos`); no web page (background engine)
+- **Unit:** `podman.socket` and `podman.service` (engine API), one `podman-NAME.service` per container
+- **Restart:** `pkexec systemctl restart podman.service`
+- **Health:** `systemctl status podman.socket --no-pager`
+- **Key file:** none
+- **Full guide:** [guides/podman.md](guides/podman.md)
 
 ### PostgreSQL (the shared database server)
 One PostgreSQL server holds the databases of Immich, FreshRSS and the Cassini hub.
@@ -493,16 +453,6 @@ One PostgreSQL server holds the databases of Immich, FreshRSS and the Cassini hu
 - **Health:** `systemctl status postgresql.service --no-pager`
 - **Key file:** none. Every app signs in with peer auth (its Linux user name is its database role), so there are no database passwords
 - **Full guide:** [guides/postgresql.md](guides/postgresql.md)
-
-### Prometheus and the node exporter
-Prometheus stores the desktop's machine stats (CPU, memory, disks, network, failed services) for one year.
-
-- **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:9090 and node exporter https://nixos.taile9f484.ts.net:9100/metrics (tailnet only, no sign-in)
-- **Unit:** `prometheus.service`, `prometheus-node-exporter.service`
-- **Restart:** `pkexec systemctl restart prometheus.service`
-- **Health:** `curl -s http://127.0.0.1:9090/-/ready`
-- **Key file:** none
-- **Full guide:** [guides/prometheus.md](guides/prometheus.md)
 
 ### Prowlarr
 Prowlarr keeps the list of torrent indexers (search sites) in one place and hands them to Sonarr, Radarr and Lidarr.
@@ -523,16 +473,6 @@ qBittorrent is the torrent client.
 - **Health:** `systemctl status qbittorrent.service --no-pager`
 - **Key file:** WebUI user and password hash saved in `/var/lib/qBittorrent/qBittorrent/config/webui-username-line` and `webui-password-line` (never in Git)
 - **Full guide:** [guides/qbittorrent.md](guides/qbittorrent.md)
-
-### Qwen Code
-Qwen's terminal coding agent, using Qwen3.6 on Minty through PolyStrata. It has the same Android test tools as Claude Code, so Qwen3.6 can test apps on the emulator and the Fold.
-
-- **Where:** NixOS desktop (`nixos`); the model runs on Minty
-- **Unit:** none (commands you run: `qwen`, `qwen-code-setup`)
-- **Restart:** quit and run `qwen` again
-- **Health:** `qwen mcp list` (phone tools) and `qwen-code-setup` (key and PolyStrata reachable)
-- **Key file:** `~/.config/polystrata/api-key` on the desktop, a copy of Minty's
-- **Full guide:** [guides/qwen-code.md](guides/qwen-code.md)
 
 ### Radarr
 Radarr runs the movie library: it tracks the movies Riley wants, asks Prowlarr for torrents, sends them to qBittorrent, and moves finished movies into the movie library for Jellyfin.
@@ -585,16 +525,6 @@ A Rust dedicated server with Carbon: everything 10000x, 500,000,000 stacks for a
 - **Health:** `systemctl status rust-server --no-pager` and `journalctl -u rust-server -n 50 --no-pager`; `pkexec journalctl -u rust-server-apply -n 80 --no-pager` ends with a table showing Gather and Stack Manager `True`. Gather at 1x means BetterLoot's gather overrides are back on (guide, "Why gather was 1x")
 - **Key file:** `/var/lib/rust-server/rcon-password` (made on first start, never in the repo)
 - **Full guide:** [guides/rust-server.md](guides/rust-server.md)
-
-### Uptime Kuma
-Uptime Kuma checks that services answer (web pages, ports, pings) and shows the history on a dashboard and on status pages.
-
-- **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:3001 (tailnet only)
-- **Unit:** `uptime-kuma.service`
-- **Restart:** `sudo systemctl restart uptime-kuma.service`
-- **Health:** `systemctl status uptime-kuma.service --no-pager`
-- **Key file:** none in this repo. Your Kuma login and the ntfy token you paste in are stored in Kuma's database
-- **Full guide:** [guides/uptime-kuma.md](guides/uptime-kuma.md)
 
 ### Vaultwarden
 Vaultwarden is a Bitwarden-compatible password server.
@@ -681,7 +611,7 @@ MX Bikes runs through Steam with Proton on Minty.
 - **Full guide:** [guides/mx-bikes-mods.md](guides/mx-bikes-mods.md)
 
 ### Node exporter on Minty
-Publishes Minty's CPU, memory, disk and systemd figures for Prometheus.
+Publishes Minty's CPU, memory, disk and systemd figures for n8n and Homepage.
 
 - **Where:** Minty; http://100.117.150.108:9100/metrics (listens on every address, no password)
 - **Unit:** `prometheus-node-exporter.service` (system), args in `/etc/default/prometheus-node-exporter` (`--collector.systemd`)

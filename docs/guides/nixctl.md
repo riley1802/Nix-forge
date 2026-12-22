@@ -22,7 +22,7 @@ Source files: `tools/nixctl.sh`, `modules/core/nixctl.nix`, `README.md`, `docs/a
 - A sudo rule lets `rileyt` run `nixctl` as root **without a password**. So `apply`, `rollback` and `clean` never ask for one. Anything that can run commands as you can change the whole system through it.
 - Safety guards before `check`/`apply`: refuses edits to `hardware-configuration.nix`, anything in `secrets/`, a hand-edited `flake.lock`, any change to `system.stateVersion`, and anything that looks like a password or token written into a `.nix` file.
 - `apply` uses a dead-man switch: it activates the new system as a test, waits for services to settle, and if any service newly broke (or the process dies) it switches back to the old system.
-- With GitOps (see [GitOps and deploys](gitops-and-deploys.md); the Discord route is [nixctl-bridge](nixctl-bridge.md)), `apply` is for quick local tries. It commits locally and does not push; the next `main` commit Comin deploys replaces whatever `apply` did.
+- With GitOps (see [GitOps and deploys](gitops-and-deploys.md)), `apply` is for quick local tries. It commits locally and does not push; the next `main` commit Comin deploys replaces whatever `apply` did.
 
 ## Hook it up
 Nothing to connect. Run it from any folder in a terminal (Konsole). If it says `config repo /etc/nixos not found`, set `NIXCTL_REPO` to the repo folder.
@@ -75,7 +75,7 @@ Check: the module is listed, state `off`.
 ```sh
 git -C /etc/nixos switch staging
 ```
-3. **Turn it on.** Put the module's name from the map in place of `GROUP/NAME` (for example `infra/grafana`).
+3. **Turn it on.** Put the module's name from the map in place of `GROUP/NAME` (for example `services/searxng`).
 ```sh
 nixctl enable GROUP/NAME
 ```

@@ -39,7 +39,7 @@ These are set inside Sonarr and stored in its database, not in the repo.
 - **Bazarr** reads Sonarr's library for subtitles. See [Bazarr](bazarr.md).
 - **Cleanuparr** reads Sonarr's queue. See [Cleanuparr](cleanuparr.md).
 - **Phone notifications:** an ntfy connection under Settings > Connect posts to topic `shows` as user `apps` when an episode is imported. Grabs and upgrades do not notify (`README.md`, "ntfy").
-- **Uptime Kuma** checks Sonarr every 60 seconds.
+- **What's running** checks Sonarr's address every minute and tells your phone (ntfy `uptime`) if it stops answering ([What's running](whats-running.md)).
 
 ## Use it
 

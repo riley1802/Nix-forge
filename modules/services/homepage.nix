@@ -68,9 +68,6 @@ let
     "text-box-search-outline"
     "broom"
     "image-multiple"
-    "chart-line"
-    "heart-pulse"
-    "docker"
     "bell-ring"
     "shield-key"
     "rss"
@@ -87,7 +84,6 @@ let
     "laptop"
     "raspberry-pi"
     "download"
-    "fire"
     "text-search"
     "gamepad-variant"
     "magnify"
@@ -288,24 +284,6 @@ in
         }
         {
           Infra = [
-            (card "Grafana" {
-              icon = icon "chart-line";
-              href = serve 3000;
-              description = "Machine stats and logs";
-              siteMonitor = local 3000 "/api/health";
-            })
-            (card "Prometheus" {
-              icon = icon "fire";
-              href = serve 9090;
-              description = "Stats store behind Grafana";
-              siteMonitor = local 9090 "/-/ready";
-            })
-            (card "Loki" {
-              icon = icon "text-search";
-              href = "${serve 3100}/services";
-              description = "Log store behind Grafana (status list only)";
-              siteMonitor = local 3100 "/ready";
-            })
             (card "What's running" {
               icon = icon "format-list-checks";
               href = serve 8098;
@@ -317,18 +295,6 @@ in
               href = "https://${mintyHost}:8098";
               description = "The same page for the laptop";
               siteMonitor = "https://${mintyHost}:8098/state.json";
-            })
-            (card "Uptime Kuma" {
-              icon = icon "heart-pulse";
-              href = serve 3001;
-              description = "Uptime checks";
-              siteMonitor = local 3001 "";
-            })
-            (card "Portainer" {
-              icon = icon "docker";
-              href = serve 9443;
-              description = "Containers";
-              siteMonitor = local 9000 "";
             })
             (card "ntfy" {
               icon = icon "bell-ring";

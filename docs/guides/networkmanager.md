@@ -94,7 +94,7 @@ journalctl -u NetworkManager -b --no-pager -n 50
 ```sh
 nixctl logs NetworkManager
 ```
-In Grafana: Explore, Loki, `{unit="NetworkManager.service"}`.
+From another tailnet device: the [journal gateway](journal-gateway-desktop.md).
 
 ## Turn it on or off for good
 

@@ -100,8 +100,8 @@ Stage 1, done (Dec 21, 2026). Split in two on Riley's pick, so the alerts are pr
 - The VM test runs `whats-running-alert` in its real sandbox, with a stand-in Pi and a real ntfy, and no longer uses Uptime Kuma. The full system builds.
 - All 22 addresses answered without an error on the desktop, checked with the alerter's own probe; every redirect stays on the same host.
 - Kuma's live monitors and the n8n workflows were read with a one-time unit (#151, fixed in #152; Riley's pick, report private to Riley). Every Kuma monitor is covered by an alert check. The workflows that use the cut ports are all inactive; they are on Riley's leftovers list. Kuma checked page content in places; the new checks only check that the page answers. By design not covered: the whole desktop off, ntfy down, Minty, a hang with no address.
-- 1a: the alerts, their docs, and the one-time read unit removed. 1b: the cuts with the guides, README, skills and `nix-agent.md`.
-- Riley said yes to the drill (stop `cassini-reranker` about four minutes) after 1a deploys, before 1b.
+- 1a (#153): the alerts, their docs, and the one-time read unit removed. #154: container checks let through the address filter, after a false "Crawl4AI is down" on the first deploy. 1b: the cuts with the guides, README, skills and `nix-agent.md`.
+- Drill (Riley's yes), Dec 21 2026 after #154: `cassini-reranker` stopped without a password; "down" was sent after three looks, "back" (quiet) a minute after the start. Then 1b.
 
 ## Stage 2: ten folders by purpose
 

@@ -1,6 +1,6 @@
 ---
 name: "desktop-ai-services"
-description: "Use when a task involves the AI and automation services on Riley's NixOS desktop: the Cassini hub (jarvis-hub), Chatterbox voice, the message router, SearXNG search, Crawl4AI, n8n, nixctl-bridge, homelab-ask-bot, or the desktop's GPUs running out of memory."
+description: "Use when a task involves the AI and automation services on Riley's NixOS desktop: the Cassini hub (jarvis-hub), Chatterbox voice, the message router, SearXNG search, Crawl4AI, n8n, or the desktop's GPUs running out of memory."
 ---
 
 # AI and automation services on the desktop
@@ -15,11 +15,8 @@ All run on `nixos`, listen on `127.0.0.1`, and are reachable from the tailnet at
 | SearXNG search | `searx` | 8888 HTTPS | `curl -s http://127.0.0.1:8888/healthz`; JSON on, no sign-in: `/search?q=WORDS&format=json`. |
 | Crawl4AI (page to Markdown) | `podman-crawl4ai` | 11235 HTTPS | `curl -s http://127.0.0.1:11235/health`. Every other call needs the token in `/var/lib/crawl4ai/env` (root-only; never print it). |
 | n8n | `n8n` | 5678 HTTPS | Editor at the loopback URL. Workflows exported nightly at 04:00 (`n8n-export`), kept 30 nights. |
-| nixctl-bridge | `nixctl-bridge` | 8094 loopback only | Discord operator for `nixctl`. Never publish it off loopback. |
-| homelab-ask-bot | `homelab-ask-bot` | none | Discord DM bridge to n8n. |
-| Qwen Code (desktop) | none | | `qwen` on the desktop talks to Qwen3.6 on Minty and has the phone tools. |
 
-Removed on purpose (Dec 21, 2026): Nod, OpenHands, Nemotron and Fluid speech-to-text, Spark (llama.cpp, 8083), the Pi coding agent. Speech-to-text runs on the phone. Don't bring them back or start any other llama.cpp server on the desktop: the GPUs are small (6 GB each, and the RTX 3050 drives the screen). The local models live on Minty (skill `local-models`).
+Removed on purpose (Dec 21, 2026): Nod, OpenHands, Nemotron and Fluid speech-to-text, Spark (llama.cpp, 8083), the Pi coding agent; and in the Dec 2026 cleanup nixctl-bridge, homelab-ask-bot and the desktop's Qwen Code (Minty's Qwen Code stays). Speech-to-text runs on the phone. Don't bring them back or start any other llama.cpp server on the desktop: the GPUs are small (6 GB each, and the RTX 3050 drives the screen). The local models live on Minty (skill `local-models`).
 
 ## Who uses what
 
