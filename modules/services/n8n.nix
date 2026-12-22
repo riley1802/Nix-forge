@@ -51,6 +51,12 @@ in
   options.my.services.n8n.enable = lib.mkEnableOption "n8n";
 
   config = lib.mkIf cfg.enable {
+    # Phone alert when this stops answering (services/whats-running).
+    my.services.whats-running.checks.n8n = {
+      url = "http://127.0.0.1:5678/healthz";
+      unit = "n8n.service";
+    };
+
     assertions = [
       {
         assertion = config.my.network.tailscale.enable;

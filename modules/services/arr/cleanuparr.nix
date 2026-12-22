@@ -53,6 +53,12 @@ in
   options.my.services.arr.cleanuparr.enable = lib.mkEnableOption "Cleanuparr";
 
   config = lib.mkIf cfg.enable {
+    # Phone alert when this stops answering (services/whats-running).
+    my.services.whats-running.checks.Cleanuparr = {
+      url = "http://127.0.0.1:11011/";
+      unit = "cleanuparr.service";
+    };
+
     assertions = [
       {
         assertion = config.my.services.arr.media.enable;

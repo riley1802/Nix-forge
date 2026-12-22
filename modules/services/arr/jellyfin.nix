@@ -82,6 +82,12 @@ in
   options.my.services.arr.jellyfin.enable = lib.mkEnableOption "Jellyfin";
 
   config = lib.mkIf cfg.enable {
+    # Phone alert when this stops answering (services/whats-running).
+    my.services.whats-running.checks.Jellyfin = {
+      url = "http://127.0.0.1:8096/health";
+      unit = "jellyfin.service";
+    };
+
     assertions = [
       {
         assertion = config.my.services.arr.media.enable;

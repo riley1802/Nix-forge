@@ -85,6 +85,18 @@ in
     lib.mkEnableOption "Cassini Harrier embeddings and Qwen3 reranker (CPU llama.cpp)";
 
   config = lib.mkIf cfg.enable {
+    # Phone alert when one of these stops answering (services/whats-running).
+    my.services.whats-running.checks = {
+      "Harrier embeddings" = {
+        url = "http://127.0.0.1:8086/health";
+        unit = "cassini-harrier.service";
+      };
+      "Qwen3 reranker" = {
+        url = "http://127.0.0.1:8110/health";
+        unit = "cassini-reranker.service";
+      };
+    };
+
     users.users.cassini-knowledge = {
       isSystemUser = true;
       group = "cassini-knowledge";

@@ -7,6 +7,12 @@ in
   options.my.services.arr.lidarr.enable = lib.mkEnableOption "Lidarr";
 
   config = lib.mkIf cfg.enable {
+    # Phone alert when this stops answering (services/whats-running).
+    my.services.whats-running.checks.Lidarr = {
+      url = "http://127.0.0.1:8686/ping";
+      unit = "lidarr.service";
+    };
+
     assertions = [
       {
         assertion = config.my.services.arr.media.enable;

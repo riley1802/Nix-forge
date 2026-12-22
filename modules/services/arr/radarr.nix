@@ -7,6 +7,12 @@ in
   options.my.services.arr.radarr.enable = lib.mkEnableOption "Radarr";
 
   config = lib.mkIf cfg.enable {
+    # Phone alert when this stops answering (services/whats-running).
+    my.services.whats-running.checks.Radarr = {
+      url = "http://127.0.0.1:7878/ping";
+      unit = "radarr.service";
+    };
+
     assertions = [
       {
         assertion = config.my.services.arr.media.enable;
