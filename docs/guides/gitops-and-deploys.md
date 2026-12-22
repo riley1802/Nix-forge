@@ -229,7 +229,7 @@ Comin, the deploy report and the runner have no on/off switch; they are always o
 | No ntfy push for a failed deploy | ntfy down or no `apps_token` line | `journalctl -u 'deploy-report@*' -n 40 --no-pager` | Look for "ntfy publish failed" or "no apps_token" |
 | A revert didn't deploy | Patch missing after a Comin upgrade | `git -C /etc/nixos log -3 --oneline -- modules/system/comin.nix` | Keep `comin-skip-revert.patch` until upstream has commit 9f2ada8 |
 
-**nixctl apply and GitOps:** `nixctl apply` switches the desktop and commits locally, but does not push. The desktop then runs something `main` doesn't have, and the next new `main` commit Comin deploys replaces it. Push your change to `staging` so the two agree.
+**nixctl apply and GitOps:** `nixctl apply` switches the desktop and commits locally, but does not push. The desktop then runs something `main` doesn't have, and the next new `main` commit Comin deploys replaces it. Push your change to `staging` so the two agree. `/etc/nixos` gets the deployed commits by itself (`nixctl sync`, see [nixctl](nixctl.md)).
 
 ## Remove it
 Not something to remove: without Comin nothing reaches the desktop from GitHub, and without the report you lose the green/red deploy status. If you ever did, `/var/lib/comin-auth/deploy_key` stays on disk and the deploy key stays registered on GitHub until you delete it there.

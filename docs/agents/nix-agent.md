@@ -34,7 +34,7 @@ Riley's push rule still applies: agents push only when he asks. `nixctl apply` m
 - `nixctl apply` is the rebuild. The one-time exception is the bootstrap, before nixctl exists: `pkexec nixos-rebuild switch --flake /etc/nixos`. A relative flake path (`.#nixos`) fails because pkexec starts in the wrong directory.
 - Bare `nix fmt` with no path has hung this repo for many minutes. Format with `nix fmt .` or an explicit path. `nix fmt` can also break a Nix `''` string that contains another `''`. Check again after formatting.
 - `nixctl apply` builds, tests, and keeps the generation only if no new unit is broken. Read the last lines. `RESULT: FAIL` means stop and follow `NEXT:`.
-- Deploys do not update `/etc/nixos`. `nixctl apply` and `update` refuse a checkout that is behind `origin/main` and print the `git pull` to run.
+- `/etc/nixos` updates itself to `origin/main` (`nixctl-sync.timer`, and first thing in `nixctl apply` and `update`); don't `git pull` it. If `apply` says it could not update, fix what it names: a clash between a local change and a deployed one, another branch, or an unfinished merge.
 - A `switch` that errors while reloading the live NTFS game drive is not a failed generation. ntfs-3g cannot remount a volume that is already mounted.
 - The graphical session can block `reboot` with a logind inhibitor. The menu reboot works. From a shell, `pkexec systemctl reboot -i`.
 - The agent shell often has no `python3` or `jq` on `PATH`. Use `/run/current-system/sw/bin` or a store path.

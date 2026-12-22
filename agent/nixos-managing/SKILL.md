@@ -45,6 +45,7 @@ If the shell says `nixctl: command not found`, stop. Tell the user: "nixctl is n
 | `nixctl disable GROUP/NAME` | Turn a module off |
 | `nixctl check` | Find mistakes fast. Changes nothing |
 | `nixctl apply "message"` | Build, test, keep only if healthy, save in git |
+| `nixctl sync` | Get what is deployed into the config repo (also runs by itself) |
 | `nixctl undo` | Throw away edits that were not applied yet |
 | `nixctl rollback` | Go back to the previous working version |
 | `nixctl update` | Update all software, then apply |
@@ -315,7 +316,7 @@ Run this once per repo. It's large, so confirm the planned module tree with Rile
    SKILL=<this skill's SKILL.md path>
    x() { awk -v b="<!-- BEGIN $1 -->" -v e="<!-- END $1 -->" '$0==b{f=1;next} $0==e{f=0} f' "$SKILL" | sed '1d;$d'; }
    mkdir -p tools && x tools/nixctl.sh > tools/nixctl.sh && x cfgdiff.sh > /tmp/cfgdiff.sh && chmod +x tools/nixctl.sh /tmp/cfgdiff.sh
-   sha256sum tools/nixctl.sh   # must be ea7ecbf481a7f1cc0529fe70412963a9e0247d17aa1a9995d0ffcef9de253d49
+   sha256sum tools/nixctl.sh   # must be 778c9e7a8fa1b8a2a9ae01cb8464ef4b55fd988fcf940f2f570680e26a507ea1
    ```
 
    If you can't read the skill file from disk, copy the R7 blocks exactly and check the hash. A wrong hash means a copy error.
@@ -516,7 +517,12 @@ Replace `HOST` and the `my.*` values with the machine's real ones. Keep the inpu
 
 ```nix
 # nixctl, the one command for changing this computer (script: tools/nixctl.sh).
-{ config, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   nixctl = pkgs.writeShellApplication {
     name = "nixctl";
@@ -530,6 +536,7 @@ let
       gnugrep
       gnused
       jq
+      libnotify
       systemd
       util-linux
     ];
@@ -553,6 +560,28 @@ in
       ];
     }
   ];
+
+  # Comin deploys from its own clone. This keeps the repo that people and
+  # nixctl work in from falling behind it.
+  systemd.services.nixctl-sync = {
+    description = "nixctl: get what is deployed into the config repo";
+    after = [ "network-online.target" ];
+    wants = [ "network-online.target" ];
+    # A deploy must not stop a run half-way through its git work.
+    restartIfChanged = false;
+    environment.NIXCTL_HOST = config.networking.hostName;
+    serviceConfig = {
+      Type = "oneshot";
+      User = config.my.user;
+      ExecStart = "${lib.getExe nixctl} sync";
+      # 75: the repo is in use, or a clash already shown on the desktop.
+      SuccessExitStatus = 75;
+    };
+  };
+  systemd.timers.nixctl-sync = {
+    wantedBy = [ "timers.target" ];
+    timerConfig.OnCalendar = "*:0/5";
+  };
 }
 ```
 
@@ -630,7 +659,7 @@ ok() {
 fail() {
   say "RESULT: FAIL $1"
   if [[ -n ${2:-} ]]; then say "NEXT: $2"; fi
-  exit 1
+  exit "${3:-1}"
 }
 
 # ---------------------------------------------------------------------------
@@ -797,7 +826,7 @@ cd "$REPO" 2>/dev/null || fail "config repo $REPO not found" "set NIXCTL_REPO to
 
 lock() {
   exec 8>"$STATE/lock"
-  flock -n 8 || fail "another nixctl is running" "wait a minute, then try again"
+  flock -n 8 || fail "another nixctl is running" "wait a minute, then try again" "${1:-1}"
 }
 
 as_root() {
@@ -819,31 +848,107 @@ as_root() {
 
 git_q() { git -C "$REPO" "$@"; }
 
+# git that can commit even where no identity is set
+git_as() {
+  if [[ -z $(git_q config user.email || true) ]]; then
+    git_q -c user.name=nixctl -c user.email=nixctl@localhost "$@"
+  else
+    git_q "$@"
+  fi
+}
+
 commit() {
   local msg=$1
   git_q add -A
   if git_q diff --cached --quiet; then return 0; fi
-  if [[ -z $(git_q config user.email || true) ]]; then
-    git_q -c user.name=nixctl -c user.email=nixctl@localhost commit -q -m "nixctl: $msg"
-  else
-    git_q commit -q -m "nixctl: $msg"
-  fi
+  git_as commit -q -m "nixctl: $msg"
   say "== saved in git: nixctl: $msg"
 }
 
 # Comin deploys from its own clone, so this checkout falls behind, and
-# applying it would undo the deploys it is missing.
-require_current() {
-  local behind pull="pull --ff-only"
+# applying it would undo the deploys it is missing. Brings it up to
+# origin/main, keeping local commits and unsaved edits. Where it can't, it
+# leaves everything as it was, says why in STUCK and FIX, and returns 1 if a
+# person has to act or NOT_NOW if the checkout is in use.
+NOT_NOW=75
+STUCK="" FIX=""
+update_checkout() {
+  local behind branch f temp=0 rebased=1
+  local temp_msg="nixctl: unsaved edits (temporary)" log=$STATE/sync.log
   git_q remote get-url origin >/dev/null 2>&1 || return 0
-  if ! GIT_TERMINAL_PROMPT=0 timeout 20 git -C "$REPO" fetch -q origin main 2>"$LOG"; then
+  if ! GIT_TERMINAL_PROMPT=0 timeout 20 git -C "$REPO" fetch -q origin main 2>"$log"; then
     say "WARNING: could not fetch origin/main; only checked against the last copy seen"
   fi
   git_q rev-parse -q --verify refs/remotes/origin/main >/dev/null || return 0
   behind=$(git_q rev-list --count HEAD..origin/main)
   [[ $behind != 0 ]] || return 0
-  [[ $(git_q rev-list --count origin/main..HEAD) == 0 ]] || pull="pull --rebase --autostash"
-  fail "$REPO is $behind commit(s) behind what is deployed (origin/main), so this would undo them" "run: git -C $REPO $pull origin main, then run nixctl again"
+  STUCK="$REPO is $behind commit(s) behind what is deployed (origin/main) and was not updated"
+
+  for f in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD rebase-merge rebase-apply; do
+    if [[ -e $(git_q rev-parse --git-path "$f") || -n $(git_q ls-files -u) ]]; then
+      STUCK+=": a merge or conflict is unfinished"
+      FIX="finish or abort it (git -C $REPO status), then run nixctl again"
+      return "$NOT_NOW"
+    fi
+  done
+  branch=$(git_q symbolic-ref -q --short HEAD || true)
+  if [[ $branch != staging && $branch != main ]]; then
+    STUCK+=": it is on branch ${branch:-(none)}"
+    FIX="run: git -C $REPO switch staging, then nixctl again"
+    return "$NOT_NOW"
+  fi
+
+  # Not --autostash: a clash there leaves conflict markers and still succeeds.
+  if [[ -n $(git_q status --porcelain) ]]; then
+    if ! { git_q add -A && git_as commit -q -m "$temp_msg"; } >>"$log" 2>&1; then
+      STUCK+=": git could not set your unsaved edits aside (see $log)"
+      FIX="ask Claude to look at $log"
+      return 1
+    fi
+    temp=1
+  fi
+  if ! git_as rebase -q origin/main >>"$log" 2>&1; then
+    git_q rebase --abort >>"$log" 2>&1 || true
+    rebased=0
+  fi
+  # The rebase drops the temporary commit if the same edit was deployed.
+  if [[ $temp == 1 && $(git_q log -1 --format=%s) == "$temp_msg" ]]; then
+    git_q reset -q --soft HEAD~1
+  fi
+  if [[ $rebased == 0 ]]; then
+    STUCK+=": your changes clash with what was deployed"
+    FIX="ask Claude to settle it, or drop your own change (nixctl undo drops unsaved edits), then run nixctl again"
+    return 1
+  fi
+  say "== updated $REPO to what is deployed ($behind new commit(s))"
+}
+
+require_current() {
+  update_checkout || fail "$STUCK" "$FIX"
+}
+
+# The timer runs unattended, so a clash is shown on the desktop, once until it
+# is solved.
+tell_desktop() {
+  [[ ! -e $STATE/told ]] || return 0
+  if DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-unix:path=/run/user/$(id -u)/bus} \
+    notify-send --urgency=critical --app-name=nixctl "NixOS config needs you" "$STUCK. $FIX"; then
+    : >"$STATE/told"
+  fi
+}
+
+cmd_sync() {
+  lock "$NOT_NOW"
+  local rc=0
+  update_checkout || rc=$?
+  if [[ $rc == 1 ]]; then
+    tell_desktop || true
+    # Already told, so the unit doesn't fail as well.
+    rc=$NOT_NOW
+  fi
+  [[ $rc == 0 ]] || fail "$STUCK" "$FIX" "$rc"
+  rm -f "$STATE/told"
+  ok "$REPO is up to date with what is deployed"
 }
 
 # Turns a Nix error log into: the error line, the code around it, the repo
@@ -1421,6 +1526,7 @@ Apply:
   nixctl rollback                 go back to the previous system version
 Upkeep:
   nixctl update [INPUT]           update nixpkgs and other inputs, then apply
+  nixctl sync                     get what is deployed into the config repo (also runs every 5 minutes)
   nixctl clean [KEEP]             delete old system versions (keeps 5) and unused files
   nixctl audit                    list ways to save disk, speed up, and tidy the config
 EOF
@@ -1442,6 +1548,7 @@ case ${1:-help} in
   undo) cmd_undo ;;
   rollback) cmd_rollback ;;
   update) cmd_update "${2:-}" ;;
+  sync) cmd_sync ;;
   clean) cmd_clean "${2:-5}" ;;
   audit) cmd_audit ;;
   version) ok "nixctl version $NIXCTL_VERSION" ;;

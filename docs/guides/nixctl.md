@@ -9,9 +9,9 @@
 |---|---|
 | Address | none (a terminal command) |
 | Local port | none |
-| Unit | none of its own; `apply` runs `nixctl-switch-to-configuration` and a `nixctl-revert` watcher as short-lived units |
+| Unit | `nixctl-sync.timer` and `nixctl-sync.service` (every 5 minutes); `apply` also runs `nixctl-switch-to-configuration` and a `nixctl-revert` watcher as short-lived units |
 | Config | `tools/nixctl.sh`, `modules/system/nixctl.nix` |
-| Data | `~/.local/state/nixctl/` (`last.log`, lock file), works on the repo at `/etc/nixos` |
+| Data | `~/.local/state/nixctl/` (`last.log`, `sync.log`, lock file), works on the repo at `/etc/nixos` |
 | Secrets | none (it refuses edits under `secrets/`) |
 
 ## How it's set up
@@ -21,7 +21,8 @@ Source files: `tools/nixctl.sh`, `modules/system/nixctl.nix`, `README.md`, `docs
 - Works on the repo at `/etc/nixos` (override with `NIXCTL_REPO`) and the host file `hosts/<hostname>/default.nix`.
 - A sudo rule lets `rileyt` run `nixctl` as root **without a password**. So `apply`, `rollback` and `clean` never ask for one. Anything that can run commands as you can change the whole system through it.
 - Safety guards before `check`/`apply`: refuses edits to `hardware-configuration.nix`, anything in `secrets/`, a hand-edited `flake.lock`, any change to `system.stateVersion`, and anything that looks like a password or token written into a `.nix` file.
-- `apply` and `update` also refuse a checkout that is behind `origin/main`, the branch the desktop deploys from. Deploys use Comin's own clone and never update `/etc/nixos`, so without this an apply there would undo them. The `NEXT:` line gives the `git pull` to run; nixctl never pulls by itself. If GitHub can't be reached, it prints a `WARNING:` and compares with the last copy of `origin/main` it saw. `check`, `undo` and `rollback` aren't affected.
+- `/etc/nixos` keeps itself up to date with `origin/main`, the branch the desktop deploys from (deploys use Comin's own clone). `nixctl-sync.timer` runs `nixctl sync` every 5 minutes, and `apply` and `update` do the same just before they run. Local commits and unsaved edits are kept (unsaved edits end up staged). If GitHub can't be reached, it prints a `WARNING:` and uses the last copy of `origin/main` it saw.
+- It only updates the `staging` or `main` branch, and leaves a merge or rebase you are in the middle of alone. If your own change clashes with a deployed one, everything is put back as it was and the desktop shows a notification, once. While the checkout can't be updated, `apply` and `update` refuse, so they can't undo a deploy.
 - `apply` uses a dead-man switch: it activates the new system as a test, waits for services to settle, and if any service newly broke (or the process dies) it switches back to the old system.
 - With GitOps (see [GitOps and deploys](gitops-and-deploys.md)), `apply` is for quick local tries. It commits locally and does not push; the next `main` commit Comin deploys replaces whatever `apply` did.
 
@@ -63,6 +64,7 @@ Every subcommand, from `nixctl help`:
 | Command | What it does | When to use it |
 |---|---|---|
 | `nixctl update [INPUT]` | `nix flake update` (all inputs, or just one such as `nixpkgs`), then `apply` | Update software |
+| `nixctl sync` | Gets what is deployed into `/etc/nixos`, keeping your changes | Runs by itself; by hand if you can't wait 5 minutes |
 | `nixctl clean [KEEP]` | Deletes old system versions (keeps the newest 5 by default, minimum 2), garbage-collects the store, rewrites the boot menu | Disk getting full |
 | `nixctl audit` | Lists ways to save disk, speed up, and tidy the config, each with a FIX line | Now and then |
 
@@ -72,10 +74,10 @@ Every subcommand, from `nixctl help`:
 nixctl map
 ```
 Check: the module is listed, state `off`.
-2. **Switch to staging and update it.** Why: only staging deploys, and deploys don't update `/etc/nixos`.
+2. **Switch to staging.** Why: only staging deploys. `nixctl sync` brings it up to date.
 ```sh
 git -C /etc/nixos switch staging
-git -C /etc/nixos pull --ff-only
+nixctl sync
 ```
 3. **Turn it on.** Put the module's name from the map in place of `GROUP/NAME` (for example `agents/searxng`).
 ```sh
@@ -90,7 +92,11 @@ Check: `RESULT: OK`. On FAIL, read `ERROR:`, `WHERE:` and `NEXT:`.
 5. **Commit and push** as in [GitOps and deploys](gitops-and-deploys.md).
 
 ## Start, stop, restart
-Not a service. If a run says `another nixctl is running`, wait a minute. An interrupted `apply` is brought back to the old system by the `nixctl-revert` watcher.
+`nixctl` itself is a command. If a run says `another nixctl is running`, wait a minute. An interrupted `apply` is brought back to the old system by the `nixctl-revert` watcher. The sync timer:
+```sh
+systemctl status nixctl-sync.timer
+journalctl -u nixctl-sync.service -n 20
+```
 
 ## Health and logs
 ```sh
@@ -108,14 +114,14 @@ cat ~/.local/state/nixctl/last.log
 Always on (no on/off switch). Not something to turn off.
 
 ## Change its settings
-Edit `tools/nixctl.sh` (the script) or `modules/system/nixctl.nix` (install and sudo rule), commit, push `staging`. The new version is on the system after the deploy. Environment variables it reads: `NIXCTL_REPO`, `NIXCTL_HOST`, `NIXCTL_SIMULATE=1` (dry run of apply/rollback, prints what it would do).
+Edit `tools/nixctl.sh` (the script) or `modules/system/nixctl.nix` (install, sudo rule and sync timer), commit, push `staging`. The new version is on the system after the deploy. Environment variables it reads: `NIXCTL_REPO`, `NIXCTL_HOST`, `NIXCTL_SIMULATE=1` (dry run of apply/rollback, prints what it would do).
 
 ## Troubleshooting
 | Symptom | Cause | Check | Fix |
 |---|---|---|---|
 | `RESULT: FAIL the config has an error` | Typo or wrong option | read `ERROR:` and `WHERE:` | Fix that file and line; `nixctl option NAME` for real option names |
 | `RESULT: FAIL ... rolled back` | A service broke on the new system | read the `BROKEN UNITS:` line | `nixctl logs UNIT`, fix, apply again |
-| `... commit(s) behind what is deployed` | `/etc/nixos` hasn't been updated since a deploy | `git -C /etc/nixos log --oneline HEAD..origin/main` | Run the `git pull` on the `NEXT:` line, then run nixctl again. If a rebase stops on a conflict, `git -C /etc/nixos rebase --abort` puts it back |
+| `... commit(s) behind what is deployed`, or the "NixOS config needs you" notification | `/etc/nixos` couldn't update itself: your change clashes with a deployed one, it is on another branch, or a merge is unfinished | read the reason after the colon; `git -C /etc/nixos status` | Do what the `NEXT:` line says. For a clash, ask Claude to settle it, or `nixctl undo` to drop unsaved edits (a clashing local commit needs Claude) |
 | `files in secrets/ were changed` | Guard | `git -C /etc/nixos status` | Secrets change only by hand with agenix; `nixctl undo` if accidental |
 | `rollback needs a clean tree` | Unsaved edits | `nixctl status` | `nixctl undo` first |
 | `sudo: a password is required` | Old system without the sudo rule | `sudo -l` | Run the bootstrap once: `pkexec nixos-rebuild switch --flake /etc/nixos` |
