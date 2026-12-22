@@ -153,8 +153,17 @@ pkgs.testers.runNixOSTest {
           deny = set(machine.succeed("systemctl show -p IPAddressDeny --value whats-running-alert").split())
           machine.log("IPAddressDeny: " + str(deny))
           assert deny in ({"any"}, {"0.0.0.0/0", "::/0"}), deny
-          # The token file stays root-only; the unit gets a private copy.
+          # The token file stays root-only; the unit gets the token line alone,
+          # never the phone's password.
           machine.fail("su - alice -c 'cat /etc/ntfy-test-token'")
+          copy = "/run/whats-running-alert/ntfy-token"
+          assert machine.succeed("stat -c '%a %u' " + copy).split() == ["400", uid], machine.succeed("stat -c '%a %u' " + copy)
+          held = machine.succeed("cat " + copy)
+          assert held.startswith("apps_token") and "phone" not in held and len(held.splitlines()) == 1, "token copy holds more than the token"
+          machine.fail("su - alice -c 'cat " + copy + "'")
+          # No systemd credential either (systemctl show can't print that property).
+          machine.fail("systemctl cat whats-running-alert | grep -q LoadCredential")
+          machine.fail("test -e /run/credentials/whats-running-alert.service")
           machine.succeed("test -d /var/lib/private/whats-running-alert")
 
       with subtest("all addresses answer, including the other computer through the address filter"):
