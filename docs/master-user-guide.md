@@ -378,9 +378,9 @@ NetworkManager brings up the desktop's wired (and any Wi-Fi) connection and keep
 `nixctl` is the one command for looking at and changing this computer's NixOS config safely.
 
 - **Where:** NixOS desktop (`nixos`)
-- **Unit:** none of its own; `apply` runs `nixctl-switch-to-configuration` and a `nixctl-revert` watcher as short-lived units
+- **Unit:** `nixctl-sync.timer` keeps `/etc/nixos` up to date with what is deployed; `apply` also runs `nixctl-switch-to-configuration` and a `nixctl-revert` watcher as short-lived units
 - **Restart:** nothing to restart (it is a command)
-- **Health:** `nixctl status`
+- **Health:** `nixctl status`, `systemctl status nixctl-sync.timer`
 - **Key file:** none (it refuses edits under `secrets/`)
 - **Full guide:** [guides/nixctl.md](guides/nixctl.md)
 
