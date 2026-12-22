@@ -7,6 +7,12 @@ in
   options.my.services.immich.enable = lib.mkEnableOption "Immich";
 
   config = lib.mkIf cfg.enable {
+    # Phone alert when this stops answering (services/whats-running).
+    my.services.whats-running.checks.Immich = {
+      url = "http://127.0.0.1:2283/api/server/ping";
+      unit = "immich-server.service";
+    };
+
     assertions = [
       {
         assertion = config.my.hardware.disks.enable;

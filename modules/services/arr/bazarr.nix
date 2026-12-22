@@ -7,6 +7,12 @@ in
   options.my.services.arr.bazarr.enable = lib.mkEnableOption "Bazarr";
 
   config = lib.mkIf cfg.enable {
+    # Phone alert when this stops answering (services/whats-running).
+    my.services.whats-running.checks.Bazarr = {
+      url = "http://127.0.0.1:6767/";
+      unit = "bazarr.service";
+    };
+
     assertions = [
       {
         assertion = config.my.services.arr.media.enable;

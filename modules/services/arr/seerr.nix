@@ -7,6 +7,12 @@ in
   options.my.services.arr.seerr.enable = lib.mkEnableOption "Seerr";
 
   config = lib.mkIf cfg.enable {
+    # Phone alert when this stops answering (services/whats-running).
+    my.services.whats-running.checks.Seerr = {
+      url = "http://127.0.0.1:5055/";
+      unit = "seerr.service";
+    };
+
     # Jellyseerr's NixOS module was renamed to Seerr. The old name still works.
     services.seerr = {
       enable = true;

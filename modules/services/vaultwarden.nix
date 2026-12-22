@@ -50,6 +50,12 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    # Phone alert when this stops answering (services/whats-running).
+    my.services.whats-running.checks.Vaultwarden = {
+      url = "http://127.0.0.1:8222/alive";
+      unit = "vaultwarden.service";
+    };
+
     services.vaultwarden = {
       enable = true;
       dbBackend = "sqlite";

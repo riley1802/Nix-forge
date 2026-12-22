@@ -3,6 +3,8 @@
 
   whats_running.py collect --meta META --out STATE   (root; writes JSON every 10 s)
   whats_running.py serve --state STATE --port PORT   (no rights; loopback only)
+  whats_running.py alert --state STATE --checks CHECKS ...
+                         (no rights; looks every minute, tells the phone via ntfy)
 
 It reports names, ports, status, who started it and a file path. Command
 lines, environment variables and file contents are never written out.
@@ -14,6 +16,9 @@ import re
 import socket
 import subprocess
 import time
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 SHELLS = {"sh", "bash", "dash", "zsh", "fish"}
@@ -265,8 +270,172 @@ def build_state(snap, meta):
     state = {g: [i for i in items if i["main"] and i["who"] == g] for g in ("you", "system", "program")}
     state["rest"] = [i for i in items if not i["main"]]
     state["problems"] = problems
+    # Units that failed, for the phone alerts. A service that was stopped on
+    # purpose is red on the page but isn't here.
+    state["crashed"] = sorted(n for n, u in units.items()
+                              if u.get("ActiveState") == "failed" and n.endswith(".service"))
     state["drift"] = drift
     return state
+
+
+# ---- phone alerts ----------------------------------------------------------
+
+def add_checks(state, report, now):
+    """Marks services that run but don't answer, from the alert unit's last look."""
+    alerts = {"age": max(0, round(now - report.get("at", 0))), "checks": report.get("checks", 0)}
+    for c in report.get("failing", []):
+        base = short(c["unit"]) or c["name"]
+        found = [i for g in ("system", "rest") for i in state[g] if i["name"] == base]
+        if any(i["kind"] == "bad" for i in found):
+            continue  # already listed as crashed or not running
+        if found:
+            found[0].update(status="Not answering", kind="bad")
+        else:
+            state["system"].insert(0, make(c["name"], c["reason"], "Not answering", c["url"], "system", True, "bad"))
+        state["problems"].insert(0, c["name"] + " is not answering")
+    state["system"].sort(key=lambda i: i["kind"] != "bad")
+    state["alerts"] = alerts
+
+
+def probe(url, timeout=10):
+    """None when the address answers, else why not."""
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "whats-running"}),
+                                    timeout=timeout) as r:
+            r.read(1)
+        return None
+    except urllib.error.HTTPError as e:
+        return "answered with error %d" % e.code
+    except urllib.error.URLError as e:
+        reason = getattr(e.reason, "strerror", None) or str(e.reason)
+        return "no answer (%s)" % reason.lower()
+    except (OSError, ValueError) as e:
+        return "no answer (%s)" % (str(e) or type(e).__name__).lower()
+
+
+def broken_now(checks, state, now, ignore, look=probe):
+    """unit -> {name, reason, ...} for everything wrong at this moment."""
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        answers = list(pool.map(lambda c: look(c["url"]), checks))
+    failing = [dict(c, reason=reason) for c, reason in zip(checks, answers) if reason]
+    # Things on other computers have no unit here; their name stands in for it.
+    wrong = {c["unit"] or c["name"]: {"name": c["name"], "reason": c["reason"]} for c in failing}
+    names = {c["unit"]: c["name"] for c in checks}
+    age = now - (state or {}).get("at", 0)
+    if age > 120:
+        wrong["whats-running-collect.service"] = {
+            "name": "What's running", "reason": "its page stopped updating, so crashes can't be seen"}
+    else:
+        for unit in state.get("crashed", []):
+            if unit not in ignore:
+                wrong[unit] = {"name": names.get(unit, short(unit)), "reason": "crashed"}
+    return wrong, failing
+
+
+def decide(memory, wrong, now, after):
+    """Updates memory; returns (newly down, back again).
+
+    Something counts as down once it has been wrong `after` looks in a row, so
+    a deploy or a restart stays quiet. Each outage is told once.
+    """
+    for unit, w in wrong.items():
+        m = memory.setdefault(unit, {"since": now, "looks": 0, "told": False})
+        m.update(name=w["name"], reason=w["reason"], looks=m["looks"] + 1)
+    for unit in [u for u, m in memory.items() if u not in wrong and not m["told"]]:
+        del memory[unit]
+    down = [u for u, m in memory.items() if u in wrong and not m["told"] and m["looks"] >= after]
+    back = [u for u, m in memory.items() if u not in wrong]
+    return sorted(down), sorted(back)
+
+
+def lasted(seconds):
+    minutes = max(1, round(seconds / 60))
+    if minutes < 60:
+        return "%d min" % minutes
+    return "%d h %d min" % divmod(minutes, 60)
+
+
+def message(kind, units, memory, now):
+    entries = [memory[u] for u in units]
+    if kind == "down":
+        lines = ["%s: %s" % (m["name"], m["reason"]) for m in entries]
+        title = "%s is down" % entries[0]["name"] if len(entries) == 1 else "%d things are down" % len(entries)
+        return {"title": title, "message": "\n".join(lines), "priority": 4, "tags": ["warning"]}
+    lines = ["%s: was down for %s" % (m["name"], lasted(now - m["since"])) for m in entries]
+    title = "%s is back" % entries[0]["name"] if len(entries) == 1 else "%d things are back" % len(entries)
+    # Priority 2 shows up in the list with no sound and no vibration.
+    return {"title": title, "message": "\n".join(lines), "priority": 2, "tags": ["white_check_mark"]}
+
+
+def ntfy_token(path):
+    m = re.search(r"^apps_token\s*[=:]\s*(\S+)", read(path), re.M)
+    return m.group(1) if m else ""
+
+
+def ntfy(url, token, body=None):
+    """One call to ntfy: publish with a body, or ask who the token belongs to."""
+    req = urllib.request.Request(url if body else url + "/v1/account",
+                                 data=json.dumps(body).encode() if body else None,
+                                 headers={"Authorization": "Bearer " + token})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        return json.loads(r.read())
+
+
+def write_json(path, value):
+    with open(path + ".new", "w") as f:
+        json.dump(value, f)
+    os.chmod(path + ".new", 0o644)
+    os.replace(path + ".new", path)
+
+
+def load_json(path, default):
+    try:
+        return json.loads(read(path))
+    except ValueError:
+        return default
+
+
+def alert(a):
+    checks = load_json(a.checks, [])
+    memory = load_json(a.memory, {})
+    saved = json.dumps(memory)
+    token = ntfy_token(a.token_file)
+    signed_in = False
+    while True:
+        began = time.monotonic()
+        if not signed_in:
+            # Proves the way to the phone works without sending anything.
+            try:
+                print("ntfy sign-in works, as user %r" % ntfy(a.ntfy, token).get("username"), flush=True)
+                signed_in = True
+            except (OSError, ValueError) as e:
+                print("ntfy sign-in FAILED, alerts can't be sent: %s" % e, flush=True)
+        now = time.time()
+        wrong, failing = broken_now(checks, load_json(a.state, {}), now, a.ignore)
+        write_json(a.out, {"at": now, "checks": len(checks), "failing": failing})
+        # Services are still starting right after a boot.
+        if float(read("/proc/uptime").split()[0]) >= a.boot_grace:
+            down, back = decide(memory, wrong, now, a.after)
+            for kind, units in (("down", down), ("back", back)):
+                if not units:
+                    continue
+                note = dict(message(kind, units, memory, now), topic=a.topic, click=a.click)
+                try:
+                    ntfy(a.ntfy, token, note)
+                except (OSError, ValueError) as e:
+                    # Not marked as told, so the next look tries again.
+                    print("could not send %r: %s" % (note["title"], e), flush=True)
+                    continue
+                print("sent %r: %s" % (note["title"], note["message"].replace("\n", "; ")), flush=True)
+                for u in units:
+                    if kind == "down":
+                        memory[u]["told"] = True
+                    else:
+                        del memory[u]
+        if json.dumps(memory) != saved:
+            write_json(a.memory, memory)
+            saved = json.dumps(memory)
+        time.sleep(max(1, a.interval - (time.monotonic() - began)))
 
 
 # ---- reading this computer -------------------------------------------------
@@ -351,12 +520,11 @@ def collect(meta_path, out, interval):
         meta = json.load(f)
     while True:
         state = build_state(gather(), meta)
+        if meta.get("alerts"):
+            add_checks(state, load_json(meta["alerts"], {}), time.time())
         state.update(at=time.time(), host=meta.get("label") or socket.gethostname(),
                      others=meta.get("others", []))
-        with open(out + ".new", "w") as f:
-            json.dump(state, f)
-        os.chmod(out + ".new", 0o644)
-        os.replace(out + ".new", out)
+        write_json(out, state)
         if not interval:
             return
         time.sleep(interval)
@@ -404,9 +572,24 @@ def main():
     s.add_argument("--state", required=True)
     s.add_argument("--page", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "page.html"))
     s.add_argument("--port", type=int, default=8098)
+    n = sub.add_parser("alert")
+    n.add_argument("--state", required=True)
+    n.add_argument("--checks", required=True)
+    n.add_argument("--out", required=True)
+    n.add_argument("--memory", required=True)
+    n.add_argument("--ntfy", required=True)
+    n.add_argument("--topic", required=True)
+    n.add_argument("--token-file", required=True)
+    n.add_argument("--click", required=True)
+    n.add_argument("--interval", type=int, default=60)
+    n.add_argument("--after", type=int, default=3)
+    n.add_argument("--boot-grace", type=int, default=300)
+    n.add_argument("--ignore", action="append", default=[])
     a = ap.parse_args()
     if a.cmd == "collect":
         collect(a.meta, a.out, a.interval)
+    elif a.cmd == "alert":
+        alert(a)
     else:
         ThreadingHTTPServer(("127.0.0.1", a.port), handler(a.state, a.page)).serve_forever()
 

@@ -179,6 +179,9 @@ in
 
     environment.systemPackages = [ copyCmd ];
 
+    # A failed run tells the phone itself, on its own topic.
+    my.services.whats-running.alerts.ignore = [ "n8n-export.service" ];
+
     systemd = {
       services.n8n-export = {
         description = "Export every n8n workflow to JSON";

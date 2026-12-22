@@ -517,6 +517,12 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    # Phone alert when this stops answering (services/whats-running).
+    my.services.whats-running.checks.FreshRSS = {
+      url = "http://127.0.0.1:8095/";
+      unit = "phpfpm-freshrss.service";
+    };
+
     services = {
       freshrss = {
         enable = true;

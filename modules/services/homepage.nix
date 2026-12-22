@@ -121,6 +121,12 @@ in
     lib.mkEnableOption "Homepage, the start page for every tailnet service";
 
   config = lib.mkIf cfg.enable {
+    # Phone alert when this stops answering (services/whats-running).
+    my.services.whats-running.checks.Homepage = {
+      url = "http://127.0.0.1:3010/";
+      unit = "homepage-dashboard.service";
+    };
+
     services.homepage-dashboard = {
       enable = true;
       inherit package;
