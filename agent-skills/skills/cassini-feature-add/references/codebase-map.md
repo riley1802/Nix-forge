@@ -6,7 +6,7 @@ Checked against Cassini `main` at 208e981 (Dec 19 2026, v0.6.0). Paths move; con
 
 | You need | Where | Copy the pattern from |
 |---|---|---|
-| A setting | `Settings.__init__` in `hub/app.py`: `env.get("JARVIS_<NAME>", "<default>")`, which reads `CASSINI_<NAME>` first (the desktop sets the `CASSINI_` names since Dec 2026; a later Cassini PR renames them in the code). A secret is a `JARVIS_<NAME>_FILE` path, read at use time, never logged | `CASSINI_FLINT_KEY_FILE` |
+| A setting | `Settings.__init__` in `hub/app.py`: `env.get("CASSINI_<NAME>", "<default>")`. A secret is a `CASSINI_<NAME>_FILE` path, read at use time, never logged | `CASSINI_FLINT_KEY_FILE` |
 | A table or column | a new step at the END of `db.MIGRATIONS` in `hub/db.py`, plus store methods in the same file's style. Never edit an old step: the hub runs them in order at start and records them in `schema_steps` | the last steps in `MIGRATIONS` |
 | Chat tools | their own module `hub/tools_<feature>.py`; register in `hub/tools.py` with one `register(...)` line each, and one `register_undo("<kind>", fn)` per tool that changes data. The reply shows what changed with an Undo | `tools_work.py`, `tools_health.py` |
 | A timer or background loop | a watcher class with `watch()` (the loop) and `tick(now=...)` (one pass, callable from tests with a fixed time). Local time: `db.HEALTH_TZ` (America/Chicago) | `hub/health_checkins.py` (`CheckinWatcher`) |
@@ -50,7 +50,7 @@ Package id `dev.riley.cassini`; the code still says `dev.riley.jarvis` (leave it
 ## Nix-forge side (desktop)
 
 - The hub's code is pinned in `modules/cassini/cassini-hub/cassini-hub.nix` (`cassini = pkgs.fetchFromGitHub { ... rev = ...; hash = ...; }`). A hub change only goes live through a Nix-forge PR that moves that pin. See `ship-and-release.md`.
-- Hub env vars for a new feature are set in the same module. Secrets: agenix file in `secrets/`, `LoadCredential`, then a `CASSINI_..._FILE` env var in the Nix module (the hub code reads it as `JARVIS_..._FILE` until a later Cassini PR renames it). Copy how `cassini-hub-polystrata` is wired.
+- Hub env vars for a new feature are set in the same module. Secrets: agenix file in `secrets/`, `LoadCredential`, then a `CASSINI_..._FILE` env var in the Nix module. Copy how `cassini-hub-polystrata` is wired.
 - Hub guide: `docs/guides/cassini-hub.md` (add a bullet for what the new pin adds). New service: its own guide plus a section in `docs/master-user-guide.md`.
 - Cassini's data on the desktop lives on `/data` (Riley, Dec 17: "Cassini owns that data drive"): anything that isn't a core hub table (files, caches, indexes, mail, documents) goes there. Core tables stay in the shared Postgres.
 

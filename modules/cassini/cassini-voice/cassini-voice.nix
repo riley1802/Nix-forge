@@ -32,7 +32,7 @@
 # could not load ("failed to map segment from shared object"). The state
 # directory is therefore a fresh one, made by the fixed user: it was
 # /var/lib/jarvis-voice-tts and became /var/lib/cassini-voice in the Dec 2026
-# restructure (cassini/cassini-move moved it once, venv and weights included;
+# restructure (a one-time unit moved it once, venv and weights included;
 # the venv only points at the Nix store, so it needs no rebuild). The old one (about 6 GB of venv) is unused; removing it
 # needs sudo. Each start still logs the mount flags and a test map of one
 # torch library. There is no start limit: a unit locked out by it needs sudo

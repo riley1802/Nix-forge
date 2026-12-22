@@ -157,7 +157,7 @@ Full rename on the desktop: files, switches, units, guides, the Postgres databas
 
 Write the way back in the pull request: the commands that restore the copy under the old names, and the commit to revert to.
 
-Stage 4, in progress (Dec 21, 2026). Riley's picks: units `cassini-hub` and `cassini-voice`, users `cassini` (uid 970, as jarvis) and `cassini-voice` (uid 972, as jarvis-voice), database and role `cassini`, folder `/var/lib/cassini-voice`, settings `CASSINI_*`; the router's training examples keep "jarvis"; `/var/lib/jarvis-voice` and `/var/lib/jarvis-voice-samples` join stage 5. Order: Cassini #60 (both names, merged) -> this Nix-forge PR (pin #60, rename, one-time `cassini/cassini-move`) -> a Cassini PR dropping the JARVIS_ names -> a Nix-forge PR pinning that and removing `cassini-move`.
+Stage 4, done (Dec 21-22, 2026); the move worked on the first try. Riley's picks: units `cassini-hub` and `cassini-voice`, users `cassini` (uid 970, as jarvis) and `cassini-voice` (uid 972, as jarvis-voice), database and role `cassini`, folder `/var/lib/cassini-voice`, settings `CASSINI_*`; the router's training examples keep "jarvis"; `/var/lib/jarvis-voice` and `/var/lib/jarvis-voice-samples` join stage 5. Order: Cassini #60 (both names, merged) -> this Nix-forge PR (pin #60, rename, one-time `cassini/cassini-move`) -> Cassini #61 dropping the JARVIS_ names (merged) -> a Nix-forge PR pinning that and removing `cassini-move` (the copy stays).
 
 ## Stage 5: deletes, last
 
