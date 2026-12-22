@@ -56,7 +56,6 @@
   my.infra.loki.enable = true; # Loki: one year of logs, 127.0.0.1:3100, searched in Grafana
   my.infra.fluent-bit.enable = true; # Fluent Bit: sends the journal to Loki
   my.infra.portainer.enable = true; # Portainer: container dashboard, HTTPS on :9443 through Tailscale Serve
-  my.infra.restructure-read.enable = true; # One-time read of Kuma monitors and n8n port users for the restructure; report in ~/restructure-live-read.txt (temporary)
   my.infra.agent-access.enable = true; # Agents: password-free start/stop/restart of a fixed list of units, read-only Postgres role on the jarvis database; see docs/guides/agent-access.md
   my.services.podman.enable = true; # Podman: container engine, with a Docker-compatible socket
   my.services.immich.enable = true; # Immich: self-hosted photo/video backup and gallery
@@ -95,6 +94,11 @@
   my.services.vaultwarden.enable = true; # Vaultwarden: password server, HTTPS on :8222 through Tailscale Serve
   my.services.uptime-kuma.enable = true; # Uptime Kuma: uptime monitoring and status pages
   my.services.whats-running.enable = true; # What's running: read-only page of services and programs on :8098
+  my.services.whats-running.alerts.enable = true; # Phone alerts through ntfy ("uptime") when a service crashes or stops answering
+  # The Pi's Pi-hole, at home and over Tailscale. The second one fails alone
+  # when Tailscale can't reach the Pi.
+  my.services.whats-running.checks."Pi-hole (home network)".url = "http://192.168.50.112/admin/";
+  my.services.whats-running.checks."Pi-hole (Tailscale)".url = "http://100.96.188.54/admin/";
   my.services.homepage.enable = true; # Homepage: start page for every tailnet service, HTTPS on :3010 through Tailscale Serve
   my.services.searxng.enable = true; # SearXNG: private search for agents, HTTPS on :8888 through Tailscale Serve, JSON on
   my.services.crawl4ai.enable = true; # Crawl4AI: web pages to Markdown for agents, Podman, HTTPS on :11235 through Tailscale Serve, token sign-in

@@ -24,7 +24,9 @@ in
     #   movies  Radarr, after a movie is imported
     #   shows   Sonarr, after an episode is imported
     #   music   Lidarr, after a release is imported
-    #   uptime  Uptime Kuma, when a monitor changes state
+    #   uptime  Uptime Kuma, when a monitor changes state (until the Dec 2026
+    #           cleanup removes it), and What's running (services/whats-running)
+    #           when a service crashes or stops answering, and when it is back
     #   deploy  the desktop's deploy report, only when a deploy fails
     #   backup  the nightly n8n workflow export, only when a run fails
     #   overnight  the overnight agent (off; its desktop half was removed)

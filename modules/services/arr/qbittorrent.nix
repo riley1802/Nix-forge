@@ -81,6 +81,12 @@ in
   options.my.services.arr.qbittorrent.enable = lib.mkEnableOption "qBittorrent";
 
   config = lib.mkIf cfg.enable {
+    # Phone alert when this stops answering (services/whats-running).
+    my.services.whats-running.checks.qBittorrent = {
+      url = "http://127.0.0.1:8080/api/v2/app/version";
+      unit = "qbittorrent.service";
+    };
+
     assertions = [
       {
         assertion = config.my.services.arr.media.enable;

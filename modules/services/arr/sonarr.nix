@@ -7,6 +7,12 @@ in
   options.my.services.arr.sonarr.enable = lib.mkEnableOption "Sonarr";
 
   config = lib.mkIf cfg.enable {
+    # Phone alert when this stops answering (services/whats-running).
+    my.services.whats-running.checks.Sonarr = {
+      url = "http://127.0.0.1:8989/ping";
+      unit = "sonarr.service";
+    };
+
     assertions = [
       {
         assertion = config.my.services.arr.media.enable;

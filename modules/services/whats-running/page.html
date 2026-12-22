@@ -42,6 +42,7 @@ summary{cursor:pointer;color:var(--dim);padding:6px 12px;border:1px solid #444b5
 </header>
 <p class="meta" id="age">loading</p>
 <p class="meta" id="note"></p>
+<p class="meta" id="bell"></p>
 <div id="list"></div>
 <details><summary id="sum">Everything else</summary><div id="rest"></div></details>
 </main>
@@ -62,6 +63,7 @@ try{const r=await fetch("state.json",{cache:"no-store"});if(!r.ok)throw 0;const 
 const old=s.age>30;$("age").className="meta"+(old?" stale":"");
 $("age").textContent=s.host+" · Tailscale only · "+(old?"NOT UPDATING: data is "+s.age+" s old":"updated "+s.age+" s ago");
 $("note").textContent=s.drift?"Drift check: on. Anything not in your config is marked.":"Drift check: off here. Only crashes are flagged.";
+const al=s.alerts;if(al){const dead=al.age>300;const b=$("bell");b.className="meta"+(dead?" stale":"");b.textContent=dead?"PHONE ALERTS NOT RUNNING":"Phone alerts: on. "+al.checks+" addresses checked "+al.age+" s ago."}
 $("nav").innerHTML='<a class="host here">'+esc(s.host)+"</a> "+s.others.map(o=>'<a class="host" href="'+esc(o.url)+'">'+esc(o.name)+"</a>").join(" ");
 $("list").innerHTML=[["you","you"],["system","the system"],["program","another program"]].map(([k,w])=>"<h2>Started by "+w+" ("+s[k].length+")</h2>"+s[k].map(card).join("")).join("");
 $("sum").textContent="Everything else ("+s.rest.length+")";$("rest").innerHTML=s.rest.map(card).join("");

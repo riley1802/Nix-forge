@@ -33,7 +33,7 @@ Sources: `modules/services/ntfy.nix`, `modules/network/tailscale.nix`, `README.m
 | `movies` | Radarr | a movie is imported |
 | `shows` | Sonarr | an episode is imported |
 | `music` | Lidarr | a release is imported |
-| `uptime` | Uptime Kuma | a monitor changes state |
+| `uptime` | Uptime Kuma (until it is removed in the Dec 2026 cleanup), and [What's running](whats-running.md) | Kuma: a monitor changes state. What's running: a service crashes or stops answering (priority 4), and when it is back (priority 2, no sound) |
 | `deploy` | the deploy report (`modules/core/deploy-report.nix`), and [Portainer](portainer-and-podman.md)'s first-admin setup code | only when a deploy fails; the Portainer code only while no admin exists |
 | `backup` | the nightly n8n workflow export | only when a run fails |
 | `overnight` | the [overnight agent](overnight-agent.md), which is off | nothing posts here now |

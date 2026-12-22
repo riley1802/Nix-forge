@@ -46,6 +46,12 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    # Phone alert when this stops answering (services/whats-running).
+    my.services.whats-running.checks.Crawl4AI = {
+      url = "http://127.0.0.1:11235/health";
+      unit = "podman-crawl4ai.service";
+    };
+
     assertions = [
       {
         assertion = config.my.services.podman.enable;
