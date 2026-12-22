@@ -33,8 +33,8 @@
 # directory is therefore a fresh one, made by the fixed user: it was
 # /var/lib/jarvis-voice-tts and became /var/lib/cassini-voice in the Dec 2026
 # restructure (a one-time unit moved it once, venv and weights included;
-# the venv only points at the Nix store, so it needs no rebuild). The old one (about 6 GB of venv) is unused; removing it
-# needs sudo. Each start still logs the mount flags and a test map of one
+# the venv only points at the Nix store, so it needs no rebuild). The old one
+# is gone. Each start still logs the mount flags and a test map of one
 # torch library. There is no start limit: a unit locked out by it needs sudo
 # to start again, and a deploy does not start a failed unit, so it retries
 # every minute until it is up (exit 75 from the guard still stops it).

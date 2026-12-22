@@ -171,6 +171,8 @@ Exactly three things, for good:
 - **Stop rule:** if the research database or `information` holds any real data, stop. Show the owner what is there and wait for an answer. Gather that without deleting anything, before the delete is merged, and keep it out of public logs.
 - The Videos folder stays. Delete nothing else.
 
+Stage 5 (Dec 22, 2026): listed and checked first. `information` held no rows but its schema version. The old research database held rows, so the stop rule applied; the owner was shown and said to delete it. The one-time unit `system/restructure-deletes` checks again and deletes; a later pull request removes it. `/var/lib/jarvis-voice` was already gone.
+
 ## At the end
 
 Check the running desktop against every pick above, remove the one-time units and this file.

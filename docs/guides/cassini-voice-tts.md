@@ -138,7 +138,7 @@ There are no options besides `enable`. Everything is in the module's `let` block
 
 ## Remove it
 1. Turn it off (above). The GTX 1660 SUPER is then free.
-2. What stays: `/var/lib/cassini-voice` (venv and weights, several GB). Two old folders, `/var/lib/jarvis-voice` (about 6 GB, the first deploy's venv, owned by nobody) and `/var/lib/jarvis-voice-samples` (a few MB), are unused; the restructure's stage 5 deletes them.
+2. What stays: `/var/lib/cassini-voice` (venv and weights, several GB). The older folders from before the rename are deleted by the restructure's stage 5.
 3. To delete for good (asks for your password):
 ```sh
 pkexec rm -rf /var/lib/cassini-voice
