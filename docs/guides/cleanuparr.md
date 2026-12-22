@@ -1,6 +1,6 @@
 # Cleanuparr
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/arr/cleanuparr.nix` · **Last checked:** 2026-12-06
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/media/cleanuparr.nix` · **Last checked:** 2026-12-06
 
 Cleanuparr watches the download queues of Sonarr, Radarr, Lidarr and qBittorrent and removes downloads that are stalled, failed or blocked, so a replacement can be grabbed. Its cleaners stay off until Riley turns them on.
 
@@ -16,7 +16,7 @@ Cleanuparr watches the download queues of Sonarr, Radarr, Lidarr and qBittorrent
 
 ## How it's set up
 
-Source files: `modules/services/arr/cleanuparr.nix`, `modules/network/tailscale.nix`, `modules/services/arr/media.nix`, `README.md` ("Media stack"), `docs/agents/lessons.md` (Nov 12).
+Source files: `modules/media/cleanuparr.nix`, `modules/network/tailscale.nix`, `modules/media/media.nix`, `README.md` ("Media stack"), `docs/agents/lessons.md` (Nov 12).
 
 - nixpkgs has no Cleanuparr, so the module downloads the official 2.10.12 Linux build from GitHub (pinned by hash) and runs it in a small compatibility wrapper (an "FHS env", which gives it the usual Linux file layout it expects).
 - Its own system user `cleanuparr`, also in the `media` group, so it sees `/vault/media/downloads` exactly as qBittorrent does. That is why the download-directory mapping in its client settings stays empty.
@@ -94,7 +94,7 @@ systemctl is-active tailscale-serve.service
 
 ## Turn it on or off for good
 
-The line is `my.services.arr.cleanuparr.enable = true;` in `hosts/nixos/default.nix`. Turning it off also makes `tailscale-serve` remove the 11011 route on the next switch.
+The line is `my.media.cleanuparr.enable = true;` in `hosts/nixos/default.nix`. Turning it off also makes `tailscale-serve` remove the 11011 route on the next switch.
 
 1. Go to the repo on staging. Check: `git status` says `On branch staging`.
 
@@ -113,7 +113,7 @@ git pull
 2. Flip it. Check: `git diff` shows one line.
 
 ```sh
-nixctl disable services/arr/cleanuparr
+nixctl disable media/cleanuparr
 ```
 
 3. Commit and push; Comin switches within about 60 seconds of `main` moving.

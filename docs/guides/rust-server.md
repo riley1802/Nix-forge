@@ -261,7 +261,7 @@ pkexec systemctl start rust-server-wipe-restart
 
 ## Remove
 
-1. Set `my.gaming.rust-server.enable = false;` in `hosts/nixos/default.nix` and merge. Units, firewall rules and the Homepage card need removing from `modules/services/homepage.nix` too.
+1. Set `my.gaming.rust-server.enable = false;` in `hosts/nixos/default.nix` and merge. Units, firewall rules and the Homepage card need removing from `modules/monitoring/homepage.nix` too.
 2. The files stay in `/var/lib/rust-server`. Deleting them deletes the world and the RCON password; ask first.
 
 ## Tested

@@ -1,6 +1,6 @@
 # Disks and mounts
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/hardware/disks.nix` · **Last checked:** 2026-12-06
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/system/disks.nix` · **Last checked:** 2026-12-06
 
 This module mounts the desktop's three extra disks: the vault SSD at `/vault`, the Samsung NVMe at `/data`, and the 4 TB USB game drive at `/mnt/game-drive`. The media apps and Immich live on these.
 
@@ -10,12 +10,12 @@ This module mounts the desktop's three extra disks: the vault SSD at `/vault`, t
 | Address | none (filesystems) |
 | Local port | none |
 | Unit | `vault.mount`, `data.mount`, `mnt-game\x2ddrive.mount`; media view `vault-media.service`, `media-directories.service`, retry timer `media-stack-boot.timer` |
-| Config | `modules/hardware/disks.nix`; root, `/boot` and swap in `hosts/nixos/hardware-configuration.nix`; the media view in `modules/services/arr/media.nix` |
+| Config | `modules/system/disks.nix`; root, `/boot` and swap in `hosts/nixos/hardware-configuration.nix`; the media view in `modules/media/media.nix` |
 | Data | `/vault`, `/data`, `/mnt/game-drive`, `/vault/media` |
 | Secrets | none |
 
 ## How it's set up
-Source files: `modules/hardware/disks.nix`, `hosts/nixos/hardware-configuration.nix`, `modules/services/arr/media.nix`, `modules/core/users.nix`, `README.md`, `docs/agents/nix-agent.md`, `docs/agents/lessons.md`.
+Source files: `modules/system/disks.nix`, `hosts/nixos/hardware-configuration.nix`, `modules/media/media.nix`, `modules/system/users.nix`, `README.md`, `docs/agents/nix-agent.md`, `docs/agents/lessons.md`.
 
 Every disk:
 
@@ -29,7 +29,7 @@ Every disk:
 | `/mnt/game-drive` | 4 TB Seagate USB hard disk | NTFS (ntfs-3g) | UUID `1882D08A82D06DAE` | the media files (`media/`) and the private "old stuff" folder |
 
 Details:
-- **Game drive mount options:** `nosuid`, `nodev`, owner `uid=1000` (rileyt, pinned in `modules/core/users.nix`), group `users`, `dmask=077`, `fmask=177`, so the whole volume looks rileyt-only and "old stuff" stays private. `silent` ignores chmod (NTFS has one mode for every file). `nofail` lets the desktop boot with the cable unplugged. `x-systemd.device-timeout=2min` and `x-systemd.mount-timeout=3min` give the USB disk time to spin up (15 s was too short).
+- **Game drive mount options:** `nosuid`, `nodev`, owner `uid=1000` (rileyt, pinned in `modules/system/users.nix`), group `users`, `dmask=077`, `fmask=177`, so the whole volume looks rileyt-only and "old stuff" stays private. `silent` ignores chmod (NTFS has one mode for every file). `nofail` lets the desktop boot with the cable unplugged. `x-systemd.device-timeout=2min` and `x-systemd.mount-timeout=3min` give the USB disk time to spin up (15 s was too short).
 - **No autosuspend:** a udev rule keeps the Seagate enclosure (USB id `0bc2:ab08`) powered, because a sleeping disk missed the boot mount and stalled shutdown.
 - **`/vault/media`** is not a disk (more in [Media layout](media-layout.md)). It is a bindfs view (`vault-media.service`) of `/mnt/game-drive/media`, shown as group `media`, mode `0770`, so Sonarr, Radarr, Lidarr and the other media apps can read and write it. The apps keep their old `/vault/media/...` paths.
 - **Retry:** if the game drive shows up late, `media-stack-boot.timer` (from 30 s after boot, every 30 s, at most 6 tries) mounts it and starts the view and the media apps.
@@ -108,10 +108,10 @@ sudo tune2fs -l /dev/disk/by-uuid/f279aaed-ae58-47e8-9629-d6654c68a0e9 | grep -i
 ```
 
 ## Turn it on or off for good
-`my.hardware.disks.enable = true;` in `hosts/nixos/default.nix`. `services/arr/media` refuses to build without it, and the media stack and Immich need the mounts. Turning it off is not practical.
+`my.system.disks.enable = true;` in `hosts/nixos/default.nix`. `media/media` refuses to build without it, and the media stack and Immich need the mounts. Turning it off is not practical.
 
 ## Change its settings
-In `modules/hardware/disks.nix`, commit, push `staging` ([GitOps and deploys](gitops-and-deploys.md)):
+In `modules/system/disks.nix`, commit, push `staging` ([GitOps and deploys](gitops-and-deploys.md)):
 - **Add a disk:** find its UUID with `lsblk -f`, add a `fileSystems."/mountpoint"` block with `device = "/dev/disk/by-uuid/..."` and `fsType`. Add `nofail` for anything removable.
 - **USB wait time:** `x-systemd.device-timeout` / `x-systemd.mount-timeout`.
 - **A replaced disk:** new UUID in its `device` line. Root, `/boot` and swap UUIDs are in `hardware-configuration.nix`, which is regenerated with `nixos-generate-config`, not hand-edited.

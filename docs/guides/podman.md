@@ -1,6 +1,6 @@
 # Podman
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/podman.nix` · **Last checked:** 2026-12-21
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/system/podman.nix` · **Last checked:** 2026-12-21
 
 Podman is the container engine on the desktop (Riley's call, Dec 2: "Podman only", no Docker). Today one thing runs in it: [Crawl4AI](crawl4ai.md) (since Dec 8, 2026). Portainer, the web dashboard that used to sit on top of it, was removed in the Dec 2026 cleanup; the terminal commands below do the same job.
 
@@ -10,14 +10,14 @@ Podman is the container engine on the desktop (Riley's call, Dec 2: "Podman only
 | Address | none (background engine) |
 | Local port | none. API: socket `/run/podman/podman.sock`, also at `/run/docker.sock` |
 | Unit | `podman.socket` and `podman.service` (engine API), one `podman-NAME.service` per container (today `podman-crawl4ai.service`) |
-| Config | `modules/services/podman.nix` |
+| Config | `modules/system/podman.nix` |
 | Data | its own image and volume storage (location not set in this repo) |
 | Secrets | none |
 
 ## How it's set up
-Sources: `modules/services/podman.nix`, `modules/core/users.nix`, `modules/services/crawl4ai.nix`.
+Sources: `modules/system/podman.nix`, `modules/system/users.nix`, `modules/agents/crawl4ai.nix`.
 
-- `virtualisation.podman.enable` with `dockerSocket.enable`: Podman serves a Docker-compatible API on `/run/docker.sock`, so tools that expect Docker (docker-compose) work. Only members of the `podman` group can use it. `rileyt` is in that group (`modules/core/users.nix`). That group is effectively root on this PC.
+- `virtualisation.podman.enable` with `dockerSocket.enable`: Podman serves a Docker-compatible API on `/run/docker.sock`, so tools that expect Docker (docker-compose) work. Only members of the `podman` group can use it. `rileyt` is in that group (`modules/system/users.nix`). That group is effectively root on this PC.
 - `virtualisation.oci-containers.backend = "podman"`: containers declared in Nix run as systemd units named `podman-<name>.service`.
 - Safety rule: Podman's port rules skip the NixOS firewall, so a container port with no address would be open on the home network. The module refuses to build if any declared container publishes a port that doesn't start with `127.0.0.1:`. Tailscale Serve publishes what the tailnet needs.
 
@@ -77,7 +77,7 @@ The full deploy flow (staging, check, promote, Comin) is in [GitOps and deploys]
 
 Line in `hosts/nixos/default.nix`:
 ```
-my.services.podman.enable = true; # Podman: container engine, with a Docker-compatible socket
+my.system.podman.enable = true; # Podman: container engine, with a Docker-compatible socket
 ```
 Crawl4AI requires Podman: turn it off first, or the build fails.
 
@@ -93,7 +93,7 @@ Crawl4AI requires Podman: turn it off first, or the build fails.
 | A container's unit keeps restarting | The image or its settings | `journalctl -u podman-NAME.service -b -n 50 --no-pager` | Read the first error; see that service's guide |
 
 ## Remove it
-1. Turn off every container module first (today Crawl4AI), then set `my.services.podman.enable = false` and deploy. What stays: Podman's stored images and volumes. Turning it back on finds them again.
+1. Turn off every container module first (today Crawl4AI), then set `my.system.podman.enable = false` and deploy. What stays: Podman's stored images and volumes. Turning it back on finds them again.
 2. To wipe for good (root, cannot be undone): `pkexec podman volume rm NAME` and `pkexec podman image rm NAME`.
 
 ## Tested

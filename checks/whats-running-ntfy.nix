@@ -28,7 +28,7 @@ in
       visitor-request-limit-exempt-hosts = "127.0.0.1";
     };
   };
-  # As on the desktop (services/ntfy). It also makes the page expect ntfy to run.
+  # As on the desktop (apps/ntfy). It also makes the page expect ntfy to run.
   systemd.services.ntfy-sh.serviceConfig.Restart = "on-failure";
   # The same shape as the desktop's ntfy-passwords secret.
   environment.etc."ntfy-test-token" = {

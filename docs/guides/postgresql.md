@@ -1,6 +1,6 @@
 # PostgreSQL (the shared database server)
 
-**Device:** NixOS desktop (`nixos`) · **Modules:** `modules/services/freshrss.nix`, `modules/services/jarvis-hub/jarvis-hub.nix` (and the NixOS Immich module through `modules/services/immich.nix`) · **Last checked:** 2026-12-06
+**Device:** NixOS desktop (`nixos`) · **Modules:** `modules/apps/freshrss.nix`, `modules/cassini/jarvis-hub/jarvis-hub.nix` (and the NixOS Immich module through `modules/apps/immich.nix`) · **Last checked:** 2026-12-06
 
 One PostgreSQL server holds the databases of Immich, FreshRSS and the Cassini hub. There is no separate Postgres module: each of those modules turns the same server on and adds its own database and role.
 
@@ -10,19 +10,19 @@ One PostgreSQL server holds the databases of Immich, FreshRSS and the Cassini hu
 | Address | none (local only, no tailnet route) |
 | Local port | socket folder `/run/postgresql` (what every app here uses); TCP 5432 on loopback is the NixOS default, not set in this repo |
 | Unit | `postgresql.service`, `postgresql-setup.service` (makes databases and roles), both part of `postgresql.target` |
-| Config | `services.postgresql` blocks in `modules/services/freshrss.nix` and `modules/services/jarvis-hub/jarvis-hub.nix`; Immich's comes from the NixOS Immich module |
+| Config | `services.postgresql` blocks in `modules/apps/freshrss.nix` and `modules/cassini/jarvis-hub/jarvis-hub.nix`; Immich's comes from the NixOS Immich module |
 | Data | the NixOS module's default data folder under `/var/lib/postgresql` on the root disk (version folder not set in this repo) |
 | Secrets | none. Every app signs in with peer auth (its Linux user name is its database role), so there are no database passwords |
 
 ## How it's set up
-Sources: `modules/services/freshrss.nix`, `modules/services/jarvis-hub/jarvis-hub.nix`, `modules/services/immich.nix`, `README.md` (Immich section).
+Sources: `modules/apps/freshrss.nix`, `modules/cassini/jarvis-hub/jarvis-hub.nix`, `modules/apps/immich.nix`, `README.md` (Immich section).
 
 Databases in it:
 
 | Database | Role (owner) | Used by | Where it's declared |
 |---|---|---|---|
-| `freshrss` | `freshrss` | [FreshRSS](freshrss.md) | `modules/services/freshrss.nix` (`ensureDatabases`, `ensureUsers` with `ensureDBOwnership`) |
-| `jarvis` | `jarvis` | [Cassini hub](jarvis-hub.md) (`jarvis-hub.service`, DSN `postgresql:///jarvis?host=/run/postgresql`) | `modules/services/jarvis-hub/jarvis-hub.nix` |
+| `freshrss` | `freshrss` | [FreshRSS](freshrss.md) | `modules/apps/freshrss.nix` (`ensureDatabases`, `ensureUsers` with `ensureDBOwnership`) |
+| `jarvis` | `jarvis` | [Cassini hub](jarvis-hub.md) (`jarvis-hub.service`, DSN `postgresql:///jarvis?host=/run/postgresql`) | `modules/cassini/jarvis-hub/jarvis-hub.nix` |
 | Immich's database | Immich's role | [Immich](immich.md) | the NixOS Immich module's own defaults; its name is not written in this repo (the list command below shows it) |
 
 - Connections: apps connect over the socket folder `/run/postgresql` as their own system user (`freshrss`, `jarvis`, Immich's user). Postgres's peer auth lets a Linux user in as the database role with the same name. No passwords.
@@ -170,7 +170,7 @@ ss -ltn 'sport = :5432'
 ## Turn it on or off for good
 The full deploy flow (staging, check, promote, Comin) is in [GitOps and deploys](gitops-and-deploys.md); `nixctl` is in [nixctl](nixctl.md).
 
-There is no switch of its own. Postgres runs while any of Immich, FreshRSS or the Cassini hub is on (`my.services.immich.enable`, `my.services.freshrss.enable`, `my.services.jarvis-hub.enable` in `hosts/nixos/default.nix`). Turning all three off stops it. Flow, as for any module:
+There is no switch of its own. Postgres runs while any of Immich, FreshRSS or the Cassini hub is on (`my.apps.immich.enable`, `my.apps.freshrss.enable`, `my.cassini.jarvis-hub.enable` in `hosts/nixos/default.nix`). Turning all three off stops it. Flow, as for any module:
 1. ```sh
    cd /etc/nixos && git switch staging && git pull
    ```

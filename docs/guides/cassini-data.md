@@ -1,6 +1,6 @@
 # Cassini's /data layout
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/cassini-data.nix` · **Last checked:** 2026-12-17
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/cassini/cassini-data.nix` · **Last checked:** 2026-12-17
 
 **Status:** ON once this change deploys. Built and evaluated, but not run on the desktop yet.
 
@@ -11,7 +11,7 @@
 |---|---|
 | Address | none (folders and a database setting, no service) |
 | Units | `cassini-index-tablespace.service` (one-shot, stays "active" after it runs) |
-| Config | `modules/services/cassini-data.nix`, `hosts/nixos/default.nix` |
+| Config | `modules/cassini/cassini-data.nix`, `hosts/nixos/default.nix` |
 | Data | `/data/knowledge`, `/data/postgres-index`, `/data/cache` |
 | Secrets | none |
 
@@ -23,7 +23,7 @@
 | `/data/cache` | caches that can be rebuilt | `rileyt:cassini-data`, `2770` |
 
 - **Core records stay on `/`.** The hub's chat, history, schedule and health data live in the shared Postgres in its default tablespace on the root disk. Only a table created `TABLESPACE cassini_index` lands on `/data`.
-- Group `cassini-data` has these members: `rileyt`, plus `jarvis` and `cassini-knowledge` while those modules are on. Add a member in `modules/services/cassini-data.nix` if another service needs the folders.
+- Group `cassini-data` has these members: `rileyt`, plus `jarvis` and `cassini-knowledge` while those modules are on. Add a member in `modules/cassini/cassini-data.nix` if another service needs the folders.
 - `/data` itself stays `rileyt:users`, mode `755` (as it was), so Postgres and the services can walk down into it.
 
 ## The search-index tablespace
@@ -49,10 +49,10 @@ pkexec --user postgres psql -c '\db+'
 (the last one asks for your password and lists tablespaces with their folders.)
 
 ## Turn it on or off for good
-`my.services.cassini-data.enable` in `hosts/nixos/default.nix`. Turning it off leaves the folders and the tablespace in place; remove them by hand (drop the tables, then `DROP TABLESPACE cassini_index`) only after nothing uses them. The full deploy flow is in [GitOps and deploys](gitops-and-deploys.md).
+`my.cassini.cassini-data.enable` in `hosts/nixos/default.nix`. Turning it off leaves the folders and the tablespace in place; remove them by hand (drop the tables, then `DROP TABLESPACE cassini_index`) only after nothing uses them. The full deploy flow is in [GitOps and deploys](gitops-and-deploys.md).
 
 ## Change its settings
-`indexRoles` (who may create index tables), the group members list and the folder modes, in `modules/services/cassini-data.nix`.
+`indexRoles` (who may create index tables), the group members list and the folder modes, in `modules/cassini/cassini-data.nix`.
 
 ## Not tested here
 Checked by building the desktop's system and the formatters and linters. The folders, the tablespace service and a real `CREATE TABLESPACE` have not run on the desktop.

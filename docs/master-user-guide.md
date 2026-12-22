@@ -402,7 +402,7 @@ The node exporter publishes the desktop's live machine figures (CPU, memory, dis
 - **Restart:** `pkexec systemctl restart prometheus-node-exporter.service`
 - **Health:** `curl -s http://127.0.0.1:9100/metrics | head -3`
 - **Key file:** none
-- **Full guide:** [guides/journal-gateway-desktop.md](guides/journal-gateway-desktop.md) (the node exporter and the journal gateway are one module, `services/status-pages`)
+- **Full guide:** [guides/journal-gateway-desktop.md](guides/journal-gateway-desktop.md) (the node exporter and the journal gateway are one module, `monitoring/status-pages`)
 
 ### NVIDIA driver and GPUs
 The desktop has two NVIDIA cards (6 GB each) plus Intel's built-in graphics.

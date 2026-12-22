@@ -15,15 +15,15 @@ in
   "pia-credentials.age".publicKeys = recipients;
   "ntfy-auth.age".publicKeys = recipients;
   "ntfy-passwords.age".publicKeys = recipients;
-  # The Cassini hub's own PolyStrata key (modules/services/jarvis-hub), Dec 15 2026.
+  # The Cassini hub's own PolyStrata key (modules/cassini/jarvis-hub), Dec 15 2026.
   "cassini-hub-polystrata.age".publicKeys = recipients;
-  # FreshRSS API password for Cassini Cards (modules/services/jarvis-hub). Riley creates it.
+  # FreshRSS API password for Cassini Cards (modules/cassini/jarvis-hub). Riley creates it.
   "freshrss-api-password.age".publicKeys = recipients;
-  # Cassini's app signing key and its password (modules/services/cassini-signing-key).
+  # Cassini's app signing key and its password (modules/cassini/cassini-signing-key).
   # Losing both copies means the installed app can't be updated.
   "cassini-keystore.age".publicKeys = recipients;
   "cassini-keystore-password.age".publicKeys = recipients;
-  # Ledger Rush's app signing key and its password (modules/services/ledger-rush-signing-key).
+  # Ledger Rush's app signing key and its password (modules/dev/ledger-rush-signing-key).
   # Losing both copies means the installed game can't be updated.
   "ledger-rush-keystore.age".publicKeys = recipients;
   "ledger-rush-keystore-password.age".publicKeys = recipients;

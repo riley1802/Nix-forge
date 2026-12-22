@@ -1,4 +1,4 @@
-# Checks Jarvis's voice (modules/services/jarvis-voice) on the desktop: it
+# Checks Jarvis's voice (modules/cassini/jarvis-voice) on the desktop: it
 # speaks the same script as the voice samples, times it, and prints the clip
 # as base64 (artifact downloads are not reachable from where Claude reads the
 # result).

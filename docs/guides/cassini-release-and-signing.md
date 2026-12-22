@@ -1,6 +1,6 @@
 # Cassini release and signing
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/cassini-release/cassini-release.nix`, `modules/services/cassini-signing-key/cassini-signing-key.nix` · **Last checked:** 2026-12-06
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/cassini/cassini-release/cassini-release.nix`, `modules/cassini/cassini-signing-key/cassini-signing-key.nix` · **Last checked:** 2026-12-06
 
 Two modules that keep the Cassini app's signing key on this desktop and sign its releases here. GitHub builds the app unsigned; a GitHub runner on this desktop signs the APK with the Cassini key, checks it, and publishes the GitHub Release, so the key never leaves this machine.
 
@@ -10,7 +10,7 @@ Two modules that keep the Cassini app's signing key on this desktop and sign its
 | Address | none (background jobs) |
 | Local port | none |
 | Unit | `cassini-signing-key-check.service` (key check), `github-runner-cassini.service` (the runner), `github-runner-cassini-token.path` (starts the runner when the token appears) |
-| Config | `modules/services/cassini-signing-key/cassini-signing-key.nix`, `modules/services/cassini-signing-key/cert.pem` (public certificate), `modules/services/cassini-release/cassini-release.nix`, `hosts/nixos/default.nix` |
+| Config | `modules/cassini/cassini-signing-key/cassini-signing-key.nix`, `modules/cassini/cassini-signing-key/cert.pem` (public certificate), `modules/cassini/cassini-release/cassini-release.nix`, `hosts/nixos/default.nix` |
 | Data | none of its own; the runner's work folders come from the NixOS `github-runners` module (paths not set in this repo) |
 | Secrets | `secrets/cassini-keystore.age` -> `/run/agenix/cassini-keystore`; `secrets/cassini-keystore-password.age` -> `/run/agenix/cassini-keystore-password`; runner token `/var/lib/github-runner-auth/cassini-token` |
 
@@ -55,7 +55,7 @@ systemctl is-active github-runner-cassini.service
 ```sh
 journalctl -u cassini-signing-key-check.service -b --no-pager
 ```
-- **See the fingerprint:** `grep -n certSha256 /etc/nixos/modules/services/cassini-signing-key/cassini-signing-key.nix`.
+- **See the fingerprint:** `grep -n certSha256 /etc/nixos/modules/cassini/cassini-signing-key/cassini-signing-key.nix`.
 
 ## Start, stop, restart
 These ask for your password.
@@ -100,8 +100,8 @@ ls -l /run/agenix/cassini-keystore /run/agenix/cassini-keystore-password
 The full deploy flow is in [GitOps and deploys](gitops-and-deploys.md).
 
 Two lines in `hosts/nixos/default.nix`:
-- `my.services.cassini-signing-key.enable = true;`
-- `my.services.cassini-release.enable = true;`
+- `my.cassini.cassini-signing-key.enable = true;`
+- `my.cassini.cassini-release.enable = true;`
 
 The runner needs the key: the build refuses `cassini-release` on with `cassini-signing-key` off. Turn the runner off first if you turn both off. The hub's passkey line reads `certSha256`, which exists either way.
 
@@ -125,7 +125,7 @@ systemctl is-active github-runner-cassini.service
 ```
 
 ## Change its settings
-- `my.services.cassini-signing-key.readerGroup`: set by `cassini-release` to `cassini-runner`; null keeps the key root-only.
+- `my.cassini.cassini-signing-key.readerGroup`: set by `cassini-release` to `cassini-runner`; null keeps the key root-only.
 - `certSha256` is read-only on purpose. Never change the key or `cert.pem`.
 - Runner name, label, repo URL and tools are in `cassini-release.nix`. A token, name, label or URL change makes it register again.
 - New token (old one expired or revoked): repeat "Hook it up" steps 1 to 3 (the command overwrites the file), then `sudo systemctl restart github-runner-cassini.service`.

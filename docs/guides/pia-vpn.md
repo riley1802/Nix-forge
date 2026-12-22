@@ -16,7 +16,7 @@ A Private Internet Access WireGuard tunnel used only by the torrent side of the 
 
 ## How it's set up
 
-Source files: `modules/network/pia.nix`, `modules/services/arr/qbittorrent.nix`, `modules/services/arr/prowlarr.nix`, `secrets/secrets.nix`, `README.md` ("VPN", "Media stack"), `docs/agents/lessons.md` ("Media stack and PIA").
+Source files: `modules/network/pia.nix`, `modules/media/qbittorrent.nix`, `modules/media/prowlarr.nix`, `secrets/secrets.nix`, `README.md` ("VPN", "Media stack"), `docs/agents/lessons.md` ("Media stack and PIA").
 
 **What goes through the tunnel**
 

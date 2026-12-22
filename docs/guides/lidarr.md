@@ -1,6 +1,6 @@
 # Lidarr
 
-**Device:** NixOS desktop (`nixos`) · **Modules:** `modules/services/arr/lidarr.nix`, `modules/services/arr/lidarr-drive.nix` · **Last checked:** 2026-12-06
+**Device:** NixOS desktop (`nixos`) · **Modules:** `modules/media/lidarr.nix`, `modules/media/lidarr-drive.nix` · **Last checked:** 2026-12-06
 
 Lidarr runs the music library: add an artist, and it finds albums through Prowlarr, downloads them with qBittorrent and files them in the music library. Every night at 3:00 AM a separate job (`lidarr-drive`) copies new music to Google Drive.
 
@@ -16,14 +16,14 @@ Lidarr runs the music library: add an artist, and it finds albums through Prowla
 
 ## How it's set up
 
-Source files: `modules/services/arr/lidarr.nix`, `modules/services/arr/lidarr-drive.nix`, `packages/lidarr.nix`, `modules/services/arr/media.nix`, `modules/network/pia.nix`, `README.md` ("Media stack", "lidarr-drive", "ntfy"), `docs/agents/lessons.md`, `docs/agents/nix-agent.md`.
+Source files: `modules/media/lidarr.nix`, `modules/media/lidarr-drive.nix`, `packages/lidarr.nix`, `modules/media/media.nix`, `modules/network/pia.nix`, `README.md` ("Media stack", "lidarr-drive", "ntfy"), `docs/agents/lessons.md`, `docs/agents/nix-agent.md`.
 
 **Lidarr**
 
 - Stock NixOS `services.lidarr` module, group `media`, but the package is the official Lidarr 3.1.6.5079 Linux tarball built in `packages/lidarr.nix` (nixpkgs did not have the current release).
 - `LIDARR__UPDATE__MECHANISM=external`: in-app updates are turned off, because they cannot replace the Nix store copy.
 - `bindaddress = "*"`; the firewall opens 8686 only on `tailscale0`. `UMask=0002`.
-- Needs `services/arr/media` and stops if the game drive goes away ([Media layout](media-layout.md)).
+- Needs `media/media` and stops if the game drive goes away ([Media layout](media-layout.md)).
 - Not on the VPN; searches go through [Prowlarr](prowlarr.md) and downloads through [qBittorrent](qbittorrent.md). `pia-health` can stop and start Lidarr after a VPN recovery and triggers an RSS sync on its `/api/v1` API.
 - In qBittorrent, music torrents (category `lidarr`) are kept behind movies and shows by a once-a-minute helper.
 
@@ -136,8 +136,8 @@ That lists the top folders on Drive (it reads Google Drive over the internet, ch
 
 Two separate lines in `hosts/nixos/default.nix`:
 
-- `my.services.arr.lidarr.enable = true;` (Lidarr itself)
-- `my.services.arr.lidarr-drive.enable = true;` (the nightly copy; it does not need Lidarr running, only the music folder)
+- `my.media.lidarr.enable = true;` (Lidarr itself)
+- `my.media.lidarr-drive.enable = true;` (the nightly copy; it does not need Lidarr running, only the music folder)
 
 1. Go to the repo on staging. Check: `git status` says `On branch staging`.
 
@@ -156,11 +156,11 @@ git pull
 2. Flip the one you want. Check: `git diff` shows one line.
 
 ```sh
-nixctl disable services/arr/lidarr-drive
+nixctl disable media/lidarr-drive
 ```
 
 ```sh
-nixctl disable services/arr/lidarr
+nixctl disable media/lidarr
 ```
 
 3. Commit and push; Comin switches within about 60 seconds of `main` moving.
@@ -186,8 +186,8 @@ Then `systemctl is-active lidarr.service` or `systemctl list-timers lidarr-drive
 - **In Lidarr:** profiles, root folder, download client, connections; saved in its database.
 - **Lidarr version:** change `version` (and the hash) in `packages/lidarr.nix`. Never use the in-app update.
 - **Drive copy:** `lidarr-drive.nix` has two options you can set in `hosts/nixos/default.nix`:
-  - `my.services.arr.lidarr-drive.source` (default `/vault/media/library/music`)
-  - `my.services.arr.lidarr-drive.destination` (default `gdrive:Lidarr`; must be a folder, not the remote root)
+  - `my.media.lidarr-drive.source` (default `/vault/media/library/music`)
+  - `my.media.lidarr-drive.destination` (default `gdrive:Lidarr`; must be a folder, not the remote root)
 - **Drive time:** `OnCalendar` in `lidarr-drive.nix`.
 - **Drive sign-in:** rclone's own `rclone config` edits `~/.config/rclone/rclone.conf`; it is not managed by Nix.
 

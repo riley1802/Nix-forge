@@ -1,6 +1,6 @@
 # Voice (tap to talk)
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/jarvis-hub/jarvis-hub.nix` · **App:** Cassini 0.4.0
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/cassini/jarvis-hub/jarvis-hub.nix` · **App:** Cassini 0.4.0
 
 Tap the orb in the Cassini app. The phone turns what you say into text itself (Moonshine), the hub answers as a normal chat message, and the reply is spoken back on the phone that tapped.
 
@@ -28,7 +28,7 @@ Tap the orb in the Cassini app. The phone turns what you say into text itself (M
 
 ## Env vars
 
-Set on `jarvis-hub.service` in `modules/services/jarvis-hub/jarvis-hub.nix`:
+Set on `jarvis-hub.service` in `modules/cassini/jarvis-hub/jarvis-hub.nix`:
 
 | Variable | Value | What it is |
 |---|---|---|

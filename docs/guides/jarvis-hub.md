@@ -1,6 +1,6 @@
 # Cassini hub (jarvis-hub)
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/jarvis-hub/jarvis-hub.nix` · **Last checked:** 2026-12-06
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/cassini/jarvis-hub/jarvis-hub.nix` · **Last checked:** 2026-12-06
 
 The Cassini hub is the one service the Cassini app on your phone talks to. It takes your typed chats, asks the [message router](message-router.md) whether the phone model or Flint should answer, keeps every chat in a `jarvis` database, and handles sign-in (PIN or passkey).
 
@@ -11,12 +11,12 @@ The Cassini hub is the one service the Cassini app on your phone talks to. It ta
 | Public address | `https://nixos.taile9f484.ts.net/.well-known/assetlinks.json` only (Tailscale Funnel on 443). Nothing else of the hub is public |
 | Local port | `127.0.0.1:8093` (hub), `127.0.0.1:8097` (passkey file) |
 | Unit | `jarvis-hub.service`, `cassini-assetlinks.service`; helpers `tailscale-serve.service`, `tailscale-funnel.service` |
-| Config | `modules/services/jarvis-hub/jarvis-hub.nix`, `hosts/nixos/default.nix` (on/off and passkey lines), `modules/network/tailscale.nix` (Serve and Funnel). The hub's code and `PROTOCOL.md` (every message the app and hub send) are in the [Cassini repo](https://github.com/riley1802/Cassini/tree/main/backend/hub) |
+| Config | `modules/cassini/jarvis-hub/jarvis-hub.nix`, `hosts/nixos/default.nix` (on/off and passkey lines), `modules/network/tailscale.nix` (Serve and Funnel). The hub's code and `PROTOCOL.md` (every message the app and hub send) are in the [Cassini repo](https://github.com/riley1802/Cassini/tree/main/backend/hub) |
 | Data | Postgres database `jarvis` on the desktop's existing [Postgres](postgresql.md) (the same server [Immich](immich.md) uses), reached over the socket in `/run/postgresql` |
 | Secrets | `secrets/cassini-hub-polystrata.age`: the hub's own PolyStrata key (agenix, root-only, handed to the hub as a credential) |
 
 ## How it's set up
-Sources: `modules/services/jarvis-hub/jarvis-hub.nix`, Cassini's `backend/hub/` (`PROTOCOL.md`, `hub/*.py`, `assetlinks.py`, `chat.py`), `modules/network/tailscale.nix`, `hosts/nixos/default.nix`.
+Sources: `modules/cassini/jarvis-hub/jarvis-hub.nix`, Cassini's `backend/hub/` (`PROTOCOL.md`, `hub/*.py`, `assetlinks.py`, `chat.py`), `modules/network/tailscale.nix`, `hosts/nixos/default.nix`.
 
 - **The code lives in the Cassini repo** (`backend/hub`), and only there (your pick, Dec 15 2026; Cassini is public, so fetching it needs no token). The module fetches it at one pinned commit (`rev` in `jarvis-hub.nix`); `nix flake check` runs Cassini's hub tests at that same commit. A hub change is a Cassini PR, then a Nix-forge PR that moves the pin.
 - The hub is a Python FastAPI program (`main.py` and the `hub/` folder) run by `jarvis-hub.service` as the system user `jarvis`. It listens on `127.0.0.1:8093` only.
@@ -146,9 +146,9 @@ nixctl logs jarvis-hub.service
 ## Turn it on or off for good
 The full deploy flow is in [GitOps and deploys](gitops-and-deploys.md).
 
-The line is in `hosts/nixos/default.nix`: `my.services.jarvis-hub.enable = true;`.
+The line is in `hosts/nixos/default.nix`: `my.cassini.jarvis-hub.enable = true;`.
 
-`nixctl enable` and `nixctl disable` do not work for this module. nixctl builds the option name from the file path, and for a module in its own folder (`modules/services/jarvis-hub/jarvis-hub.nix`) that gives `my.services.jarvis-hub.jarvis-hub`, which does not exist. For the same reason `nixctl map` lists `services/jarvis-hub/jarvis-hub` as `off` even while it runs. Edit the line by hand:
+`nixctl enable` and `nixctl disable` do not work for this module. nixctl builds the option name from the file path, and for a module in its own folder (`modules/cassini/jarvis-hub/jarvis-hub.nix`) that gives `my.cassini.jarvis-hub.jarvis-hub`, which does not exist. For the same reason `nixctl map` lists `cassini/jarvis-hub/jarvis-hub` as `off` even while it runs. Edit the line by hand:
 
 1. Task: go to the repo clone on branch `staging`. Why: changes deploy from `staging` through the check. Check: `git status` says "On branch staging".
 ```sh
@@ -175,13 +175,13 @@ Set these in `hosts/nixos/default.nix` (same GitOps steps as above):
 
 | Option | Now | What it does |
 |---|---|---|
-| `my.services.jarvis-hub.modeModels` | Auto and Fast Qwen3.6, Smart Qwen4, Flint Flint | The PolyStrata model for each chat mode, e.g. `{ smart = "qwen4-35b-a3b-ista-iq3xxs-q8t-128k"; }` with the others. A mode left out goes back to the phone (Fast, Smart) or the router (Auto) |
-| `my.services.jarvis-hub.polystrataUrl` | `https://rileys-minty.taile9f484.ts.net:8090` | PolyStrata on Minty |
-| `my.services.jarvis-hub.polystrataKeyFile` | the agenix secret | The hub's own PolyStrata key. To replace it: from `/etc/nixos`, `AGENIX_RULES=secrets/secrets.nix agenix -e cassini-hub-polystrata.age` |
-| `my.services.jarvis-hub.autoPhoneModel` | `"fast"` | Phone model used when Auto picks the phone: `"fast"` or `"smart"` |
-| `my.services.jarvis-hub.passkey.rpId` | `"nixos.taile9f484.ts.net"` | Do not change: every passkey made under the old name breaks |
-| `my.services.jarvis-hub.passkey.appId` | `"dev.riley.cassini"` | Do not change: a new id is a new app and breaks its passkeys |
-| `my.services.jarvis-hub.passkey.appCertSha256` | Cassini key fingerprint | Empty list turns passkeys, the public file and Funnel off; only the PIN works |
+| `my.cassini.jarvis-hub.modeModels` | Auto and Fast Qwen3.6, Smart Qwen4, Flint Flint | The PolyStrata model for each chat mode, e.g. `{ smart = "qwen4-35b-a3b-ista-iq3xxs-q8t-128k"; }` with the others. A mode left out goes back to the phone (Fast, Smart) or the router (Auto) |
+| `my.cassini.jarvis-hub.polystrataUrl` | `https://rileys-minty.taile9f484.ts.net:8090` | PolyStrata on Minty |
+| `my.cassini.jarvis-hub.polystrataKeyFile` | the agenix secret | The hub's own PolyStrata key. To replace it: from `/etc/nixos`, `AGENIX_RULES=secrets/secrets.nix agenix -e cassini-hub-polystrata.age` |
+| `my.cassini.jarvis-hub.autoPhoneModel` | `"fast"` | Phone model used when Auto picks the phone: `"fast"` or `"smart"` |
+| `my.cassini.jarvis-hub.passkey.rpId` | `"nixos.taile9f484.ts.net"` | Do not change: every passkey made under the old name breaks |
+| `my.cassini.jarvis-hub.passkey.appId` | `"dev.riley.cassini"` | Do not change: a new id is a new app and breaks its passkeys |
+| `my.cassini.jarvis-hub.passkey.appCertSha256` | Cassini key fingerprint | Empty list turns passkeys, the public file and Funnel off; only the PIN works |
 
 The hub port 8093 and the file port 8097 are fixed in the module (8097 is read-only).
 
@@ -207,7 +207,7 @@ The hub port 8093 and the file port 8097 are fixed in the module (8097 is read-o
 ```sh
 sudo -u postgres psql -c "DROP DATABASE jarvis;"
 ```
-4. To get it back: set the line to `true` again. With the database kept, your chats, PIN and passkeys come back as they were. The code itself stays in `modules/services/jarvis-hub/`; deleting that folder removes the service from the repo.
+4. To get it back: set the line to `true` again. With the database kept, your chats, PIN and passkeys come back as they were. The code itself stays in `modules/cassini/jarvis-hub/`; deleting that folder removes the service from the repo.
 
 ## Tested
 Not test-run. Riley asked on Dec 6, 2026 to skip running each command, so the commands above come from the config and haven't been run on the desktop yet. The read-only ones (status, logs, health checks) are safe to try first.

@@ -1,6 +1,6 @@
 # Agent access (password-free service control and a read-only database role)
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/infra/agent-access.nix` · **Last checked:** 2026-12-18
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/agents/agent-access.nix` · **Last checked:** 2026-12-18
 
 **Status:** ON once this change deploys. The rule logic and the database grants were tried on a stand-in (a polkit rule run in Node, and a throwaway Postgres 17); polkit itself and the real Postgres have not run it yet.
 
@@ -10,7 +10,7 @@ Agents that work on this desktop as `rileyt` kept stopping at a password prompt 
 | | |
 |---|---|
 | Units | `cassini-db-readonly.service` and `.timer` (the database grants) |
-| Config | `modules/infra/agent-access.nix`, `hosts/nixos/default.nix` |
+| Config | `modules/agents/agent-access.nix`, `hosts/nixos/default.nix` |
 | Secrets | none |
 
 ## What is allowed without a password
@@ -56,7 +56,7 @@ psql -d jarvis -c 'select count(*) from messages'
 - The role cannot write: it has no write rights, and its sessions default to read-only. It is not a general `psql` as `postgres`.
 
 ## Change it
-In `hosts/nixos/default.nix`: `my.infra.agent-access.enable`, and optionally `units` (the list above is the default), `database` and `hiddenTables`. Adding a unit to `units` should be a deliberate PR: each one is something an agent can stop or start without a prompt.
+In `hosts/nixos/default.nix`: `my.agents.agent-access.enable`, and optionally `units` (the list above is the default), `database` and `hiddenTables`. Adding a unit to `units` should be a deliberate PR: each one is something an agent can stop or start without a prompt.
 
 ## Check it
 ```sh
@@ -68,7 +68,7 @@ psql -d jarvis -c '\dt'
 A listed unit should restart without a prompt; `systemctl restart postgresql.service` should still ask for a password.
 
 ## Turn it off
-Set `my.infra.agent-access.enable = false` and deploy: the polkit rule goes away. The `rileyt` role stays in Postgres (a `DROP OWNED BY rileyt; DROP ROLE rileyt` as the postgres user removes it).
+Set `my.agents.agent-access.enable = false` and deploy: the polkit rule goes away. The `rileyt` role stays in Postgres (a `DROP OWNED BY rileyt; DROP ROLE rileyt` as the postgres user removes it).
 
 ## Not tested here
 Built and evaluated, and the two pieces were tried on stand-ins as described at the top. The real polkit prompt behaviour and the real `psql -d jarvis` have not been tried; do the two checks above after the deploy.

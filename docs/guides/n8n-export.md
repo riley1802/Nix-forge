@@ -1,6 +1,6 @@
 # n8n workflow export
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/n8n-export.nix` · **Last checked:** 2026-12-08
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/apps/n8n-export.nix` · **Last checked:** 2026-12-08
 
 Every night at 4 AM this saves a JSON copy of every n8n workflow, one file per workflow, and keeps 30 nights. It is the safety net for edits: if you (or an agent) break a workflow and nobody notices for a few days, the version from before is still here.
 
@@ -19,7 +19,7 @@ Why it is needed: n8n keeps old versions of each workflow, but without a paid li
 | Not in it | saved credentials (passwords, API keys, sign-ins). Workflows only point to them; they stay in n8n's own database |
 
 ## How it's set up
-Sources: `modules/services/n8n-export.nix`, `modules/services/n8n.nix`, n8n's CLI docs (https://docs.n8n.io/hosting/cli-commands/#export-workflows-and-credentials).
+Sources: `modules/apps/n8n-export.nix`, `modules/apps/n8n.nix`, n8n's CLI docs (https://docs.n8n.io/hosting/cli-commands/#export-workflows-and-credentials).
 
 - Riley's pick (Dec 8, 2026): this nightly export as the safety net, kept 30 nights. The 4 AM time was my choice; change it any time (see Change its settings).
 - n8n runs as a systemd "dynamic user" called `n8n`, with its data in `/var/lib/private/n8n`. The export unit uses the same user name, the same data folder and n8n's own settings, so the export command opens n8n's own database. n8n keeps running while the export runs.
@@ -28,7 +28,7 @@ Sources: `modules/services/n8n-export.nix`, `modules/services/n8n.nix`, n8n's CL
 - If n8n has no workflows yet, the run saves nothing and still counts as fine.
 - The export folder is root only (that is how systemd dynamic users work). `n8n-export-copy` asks for your password through pkexec, copies one night into your home and makes you the owner.
 - These copies are on the same disk as n8n itself. Nothing sends them anywhere else.
-- Needs `services/n8n` on. Turning this on adds the line to `hosts/nixos/default.nix` below.
+- Needs `apps/n8n` on. Turning this on adds the line to `hosts/nixos/default.nix` below.
 
 ## Hook it up
 Nothing to do. It starts on its own at the deploy that adds it.
@@ -102,16 +102,16 @@ The full deploy flow is in [GitOps and deploys](gitops-and-deploys.md); `nixctl`
 
 Line in `hosts/nixos/default.nix`:
 ```
-my.services.n8n.export.enable = true; # n8n export: nightly 4 AM JSON copy of every workflow, 30 nights kept; a failed run posts to ntfy "backup"
+my.apps.n8n-export.enable = true; # n8n export: nightly 4 AM JSON copy of every workflow, 30 nights kept; a failed run posts to ntfy "backup"
 ```
 Set it to `false` to stop the nightly runs. Turning it off doesn't delete the saved nights.
 
 ## Change its settings
 Options, set under the line above in `hosts/nixos/default.nix`:
 ```
-my.services.n8n.export.time = "04:00";        # daily run time, 24-hour, local time
-my.services.n8n.export.keepDays = 30;         # nights kept
-my.services.n8n.export.alertTopic = "backup"; # ntfy topic for a failed run
+my.apps.n8n-export.time = "04:00";        # daily run time, 24-hour, local time
+my.apps.n8n-export.keepDays = 30;         # nights kept
+my.apps.n8n-export.alertTopic = "backup"; # ntfy topic for a failed run
 ```
 Each night is small (plain text, a few KB to a few hundred KB per workflow), so keeping more nights costs little disk.
 
@@ -126,7 +126,7 @@ Each night is small (plain text, a few KB to a few hundred KB per workflow), so 
 | No ntfy alert on a failure | The `apps_token` line is missing or ntfy is down | `journalctl -u n8n-export-alert.service -n 20 --no-pager` | See [ntfy](ntfy.md) |
 
 ## Remove it
-1. Set `my.services.n8n.export.enable = false` (or delete the line) and deploy. The timer and both units go; `n8n-export-copy` goes.
+1. Set `my.apps.n8n-export.enable = false` (or delete the line) and deploy. The timer and both units go; `n8n-export-copy` goes.
 2. What stays: `/var/lib/private/n8n-export` with every saved night. Nothing deletes it.
 3. To wipe it (root, cannot be undone):
    ```sh

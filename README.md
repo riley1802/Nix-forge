@@ -20,26 +20,23 @@ hosts/nixos/default.nix           hostname, shared settings, which modules are o
 hosts/nixos/packages.nix          programs installed by name
 hosts/nixos/home.nix              Home Manager config for the login user
 hosts/nixos/hardware-configuration.nix
-modules/core/                     nix, boot, system, settings, users, nixctl, overlays
-modules/core/comin.nix            Git pull of main and switch (Comin)
-modules/core/github-runner.nix    self-hosted GitHub Actions runner (nix-forge)
-modules/services/ledger-rush-release/  second runner (Ledger-rush): signs and publishes release APKs
-modules/core/home.nix             Home Manager NixOS module (useGlobalPkgs, backups)
-modules/dev/shell.nix             interactive `nix dev` command
-modules/dev/android-testing.nix   Android SDK, emulator, Studio, Maestro + mobile-mcp for the coding agents
-modules/dev/claude-remote.nix     always-on Claude Code Remote Control, so Claude chats can work here
-modules/infra/                    agent-access (more infra services move here)
-modules/hardware/                 NVIDIA driver, vault disk, data disk, game drive
-modules/desktop/                  Plasma, KDE Connect, Chrome DNS policy
-modules/network/                  Tailscale, DNS, SSH, NetworkManager, PIA, firewall
-modules/services/arr/             Sonarr, Radarr, Lidarr, Bazarr, Prowlarr, Seerr,
+modules/system/                   the base: nix, boot, system, settings, users, nixctl,
+                                  overlays (always on), plus comin, deploy-report, home,
+                                  disks, nvidia, podman
+modules/media/                    Sonarr, Radarr, Lidarr, Bazarr, Prowlarr, Seerr,
                                   qBittorrent, Cleanuparr, Jellyfin, lidarr-drive,
                                   and the shared media directories
-modules/services/                 Immich, n8n, ntfy, Podman, status-pages,
-                                  whats-running, minicpm-ocr, message-router,
-                                  jarvis-voice
-modules/services/status-pages.nix
-modules/apps/                     openlogi.nix, rustdesk.nix
+modules/cassini/                  the Cassini hub (jarvis-hub), Jarvis's voice, knowledge
+                                  models, data, signing key, release runner, message
+                                  router, MiniCPM-OCR
+modules/monitoring/               Homepage, What's running, status-pages
+modules/apps/                     Immich, FreshRSS, Vaultwarden, n8n, n8n-export, ntfy
+modules/agents/                   Claude Remote Control, Crawl4AI, SearXNG, agent-access
+modules/dev/                      Android testing, the `nix dev` shell, the GitHub runner,
+                                  Ledger Rush's signing key and release runner
+modules/desktop/                  Plasma, Chrome DNS policy, KDE Connect, RustDesk, OpenLogi
+modules/network/                  Tailscale, DNS, SSH, NetworkManager, PIA, firewall
+modules/gaming/                   the Rust server
 agent-skills/                     skills for Riley's local agents, linked in on Minty
 packages/                         Lidarr build, agy, setfit,
                                   gpu-vram-guard, llama-cpp-cpu, llama-cpp-upstream,
@@ -68,16 +65,16 @@ by `nixos-generate-config` and should not be edited by hand.
   Immich, and `rustdesk-flutter` come from `nixpkgs-unstable`. Cursor, Radarr,
   and Sonarr are there because 26.05 lags behind. Immich is 3.3.5 on that pin
   because 26.05 has 2.7.5, which is marked insecure, and phone apps need 3.x.
-  The overlays live in `modules/core/overlays.nix`.
+  The overlays live in `modules/system/overlays.nix`.
 - `packages/lidarr.nix` is the official Lidarr 3.1.6.5079 release, because
   nixpkgs does not have it yet.
-- `modules/services/arr/cleanuparr.nix` builds the official Cleanuparr
+- `modules/media/cleanuparr.nix` builds the official Cleanuparr
   2.10.12 linux-amd64 release and runs it. nixpkgs does not have it.
-- `modules/services/ntfy.nix` runs ntfy 2.26.0 from the nixos-26.05 module
+- `modules/apps/ntfy.nix` runs ntfy 2.26.0 from the nixos-26.05 module
   and publishes it with Tailscale Serve. The phone password and the
   publisher token are age secrets. `secrets/ntfy-auth.age` is what the
   server reads. `secrets/ntfy-passwords.age` is the copy for the phone app.
-- `modules/services/immich.nix` runs Immich 3.3.5 from nixpkgs-unstable
+- `modules/apps/immich.nix` runs Immich 3.3.5 from nixpkgs-unstable
   because 26.05 has 2.7.5. The nixos-26.05 `services.immich` module still
   provides PostgreSQL, Redis, pgvector, and VectorChord. Photos are stored
   in `/vault/immich`.
@@ -91,7 +88,7 @@ by `nixos-generate-config` and should not be edited by hand.
   and 3100 (Loki). The active Serve ports are listed in
   `docs/guides/tailscale.md`.
 - Jellyfin, lidarr-drive, and the other arr apps live in
-  `modules/services/arr/`. With `lidarr-drive` enabled, the nightly copy
+  `modules/media/`. With `lidarr-drive` enabled, the nightly copy
   timer is installed and uses the desktop user's rclone config at
   `~/.config/rclone/rclone.conf` (destination `gdrive:Lidarr`), not an
   agenix secret.
@@ -106,14 +103,14 @@ by `nixos-generate-config` and should not be edited by hand.
   are the Cassini app's signing key and its password, decrypted root-only
   (`0400`) to `/run/agenix/`. Every release of the app must be signed with
   this key. `cassini-signing-key-check` checks at boot that it opens and
-  matches `modules/services/cassini-signing-key/cert.pem`.
+  matches `modules/cassini/cassini-signing-key/cert.pem`.
 - `secrets/ledger-rush-keystore.age` and
   `secrets/ledger-rush-keystore-password.age` are the Ledger Rush game's
   signing key and its password, decrypted to `/run/agenix/` (`0440`, readable
   only by root and the `ledger-rush-runner` group). Every release of the game
   must be signed with this key.
   `ledger-rush-signing-key-check` checks at boot that it opens and matches
-  `modules/services/ledger-rush-signing-key/cert.pem`.
+  `modules/dev/ledger-rush-signing-key/cert.pem`.
 - `pia/ca.rsa.4096.crt` and `pia/pia-servers.json` are public PIA material
   used to reach a server by IP when the VPN hostnames are filtered.
 
@@ -155,10 +152,10 @@ and should only be granted to trusted users.
 
 Cursor (`code-cursor`), Discord, GitHub CLI (`gh`), Git, Google Chrome,
 htop, Spotify, uv, `agy` (Google Antigravity CLI, pinned in `packages/agy.nix`), and `nodejs` are
-installed system-wide from `hosts/nixos/packages.nix`. OpenLogi comes from `modules/apps/openlogi.nix`
+installed system-wide from `hosts/nixos/packages.nix`. OpenLogi comes from `modules/desktop/openlogi.nix`
 and is the local manager for the MX Master 4; its agent starts with the
 graphical session. RustDesk is `rustdesk-flutter` from the unstable overlay,
-installed by `modules/apps/rustdesk.nix`, because nixos-26.05 `rustdesk` is
+installed by `modules/desktop/rustdesk.nix`, because nixos-26.05 `rustdesk` is
 the old Sciter client. The `uinput` kernel module is loaded at boot so
 OpenLogi's device node receives a seat ACL. The menu also has a Chrome app
 entry for Cleanuparr that opens `http://127.0.0.1:11011`.
@@ -267,7 +264,7 @@ tailnet address. The second check fails when Tailscale cannot reach the Pi
 even if the home-network check is still up. When one stops answering three
 looks in a row, or its service crashes, it tells this computer's ntfy topic
 `uptime` once, and quietly again when it is back. Each module adds its own
-address (`my.services.whats-running.checks`).
+address (`my.monitoring.whats-running.checks`).
 
 ## ntfy
 
@@ -376,7 +373,7 @@ Spotify OAuth must be started from a browser on this PC. The editor base
 URL stays on loopback HTTP because Spotify only allows that for
 `127.0.0.1`.
 
-## Document OCR (services/minicpm-ocr)
+## Document OCR (cassini/minicpm-ocr)
 
 MiniCPM-OCR 1.0 for Cassini: llama.cpp recognition on the GTX 1660 SUPER
 (`packages/llama-cpp-upstream.nix`, unit `minicpm-ocr`, default
@@ -387,7 +384,7 @@ minutes), set in `hosts/nixos/default.nix`.
 Tailnet Serve uses ports 8112 and 8113 when it is on. Full guide:
 `docs/guides/minicpm-ocr.md`.
 
-## Message router (services/message-router)
+## Message router (cassini/message-router)
 
 Decides, for each message to the voice assistant, whether the phone's own
 model answers (`phone`) or Flint on Minty is woken (`flint`). It is a SetFit
@@ -402,7 +399,7 @@ curl http://127.0.0.1:8091/feedback -d '{"text": "...", "route": "flint"}'  # a 
 curl http://127.0.0.1:8091/health
 ```
 
-All example messages live in `modules/services/message-router/examples.toml`:
+All example messages live in `modules/cassini/message-router/examples.toml`:
 `[train]` to learn from and a held-out `[test]` to score with. Corrections
 sent to `/feedback` (for the future thumbs-up/down toast) land in
 `/var/lib/message-router/corrections.jsonl` and are trained on, never tested
@@ -410,10 +407,10 @@ on. `message-router-train` runs nightly at 04:30 and after each deploy that
 changes the examples or code; it skips if nothing is new, and swaps a new
 model in only if it scores at least as well on `[test]` as the running one.
 `message-router-compare` scored three base models once, for picking
-`my.services.message-router.baseModel`. The `router-report` workflow prints
+`my.cassini.message-router.baseModel`. The `router-report` workflow prints
 all of it from the desktop.
 
-## Agent access (infra/agent-access)
+## Agent access (agents/agent-access)
 
 A narrow polkit rule lets `rileyt` start, stop, restart and reset-failed a
 fixed list of units (the Cassini and Jarvis services) with no
@@ -422,7 +419,7 @@ No passwordless sudo; `pkexec` and every other action still ask. Run
 `systemctl ...` directly (not through pkexec) for the listed units.
 Guide: [docs/guides/agent-access.md](docs/guides/agent-access.md).
 
-## Cassini /data layout (services/cassini-data)
+## Cassini /data layout (cassini/cassini-data)
 
 `/data` is Cassini's home for non-default data: `/data/knowledge` (the
 knowledge-base folder), `/data/postgres-index` (the Postgres tablespace
@@ -430,7 +427,7 @@ knowledge-base folder), `/data/postgres-index` (the Postgres tablespace
 Core records stay in the shared Postgres on `/`. Nothing backs `/data` up.
 Guide: [docs/guides/cassini-data.md](docs/guides/cassini-data.md).
 
-## Cassini knowledge models (services/cassini-knowledge)
+## Cassini knowledge models (cassini/cassini-knowledge)
 
 Harrier OSS embeddings and Qwen3-Reranker-0.6B on the CPU via llama.cpp
 (`packages/llama-cpp-cpu.nix`). Loopback `127.0.0.1:8086` and `:8110`, tailnet
@@ -444,7 +441,7 @@ curl -s http://127.0.0.1:8110/health
 
 Guide: [docs/guides/cassini-knowledge.md](docs/guides/cassini-knowledge.md).
 
-## Jarvis's voice (services/jarvis-voice)
+## Jarvis's voice (cassini/jarvis-voice)
 
 Chatterbox Turbo text-to-speech on the GTX 1660 SUPER, picked by Riley by
 ear on Dec 1, 2026 over Qwen3-TTS and Kokoro. Unit `jarvis-voice`, an
@@ -461,7 +458,7 @@ Formats: mp3 (default), wav, flac, opus, aac, pcm (raw 24 kHz 16-bit mono).
 model is loaded. Input up to 4,096 characters is spoken in pieces of whole
 sentences of up to 350 characters, one request at a time.
 
-The voice is `modules/services/jarvis-voice/voice.flac`: a 6.6 s clip that
+The voice is `modules/cassini/jarvis-voice/voice.flac`: a 6.6 s clip that
 Qwen3-TTS VoiceDesign made from a text description ("Male voice, low and
 steady, a touch of warmth, unhurried, crisp consonants, no robotic effect",
 seed 7103, no real person's voice), picked by Riley by ear on Dec 17, 2026.
@@ -492,7 +489,7 @@ access is TCP port 21118 on `tailscale0` only. The client is
 
 ## status-pages
 
-`modules/services/status-pages.nix` exposes read-only loopback endpoints for
+`modules/monitoring/status-pages.nix` exposes read-only loopback endpoints for
 n8n homelab workflows: node exporter metrics at
 `http://127.0.0.1:9100/metrics` and the systemd journal gateway at
 `http://127.0.0.1:19531`. Nothing is opened on the LAN. Since Dec 7, 2026
@@ -501,11 +498,11 @@ Tailscale Serve also publishes both on the tailnet, with no sign-in
 
 ## lidarr-drive
 
-`modules/services/arr/lidarr-drive.nix` uses the existing user rclone config
+`modules/media/lidarr-drive.nix` uses the existing user rclone config
 (`gdrive`) to copy only files that are not already on Drive from
 `/vault/media/library/music` to `gdrive:Lidarr`, nightly at 3:00 AM
 `America/Chicago`. The module is enabled in `hosts/nixos/default.nix`. The
-copy needs `services/arr/media` for the library paths.
+copy needs `media/media` for the library paths.
 
 ## VPN
 
@@ -534,7 +531,7 @@ them with `ps`. The connect script checks that PIA's answer is an address, a
 WireGuard key, and a port before writing it into `pia.conf`, whose `PostUp`
 lines `wg-quick` runs as root.
 The forwarded-port keepalive runs every 15 minutes. The listen port in
-`modules/services/arr/qbittorrent.nix` has to match the port PIA assigned.
+`modules/media/qbittorrent.nix` has to match the port PIA assigned.
 
 ## Development shell
 
@@ -592,7 +589,7 @@ logs and crashes, and save the steps as tests that rerun. Riley's picks
 
 Turn it off with `nixctl disable dev/android-testing`.
 
-## Claude Code Remote Control (dev/claude-remote)
+## Claude Code Remote Control (agents/claude-remote)
 
 Keeps `claude remote-control` running all the time in `~/duet-work`, so
 Riley's Claude chats can start sessions on this machine whenever they need
@@ -611,7 +608,7 @@ the same server from its own unit file).
 - Check it: `systemctl --user status claude-remote-control` and
   `journalctl --user -u claude-remote-control`.
 
-Turn it off with `nixctl disable dev/claude-remote`.
+Turn it off with `nixctl disable agents/claude-remote`.
 
 ## Git and deploy
 
@@ -625,7 +622,7 @@ not by pushing straight to `main`.
    `nix-forge`): `lint` (`nixfmt`, `statix`, `deadnix`), `build`
    (`nix flake check --show-trace` and `nix build`), then `promote`.
 3. When the job is green, `promote` fast-forwards `main` to that exact commit.
-4. Comin (`modules/core/comin.nix`) polls `main` every 60 seconds and switches
+4. Comin (`modules/system/comin.nix`) polls `main` every 60 seconds and switches
    this desktop to the new generation.
 
 To undo a bad change: `git revert` on `staging` and push. Never force-push

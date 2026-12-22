@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Installs (or updates) the What's running page on Minty, the same program the
-# desktop runs (modules/services/whats-running). No drift check here: it shows
+# desktop runs (modules/monitoring/whats-running). No drift check here: it shows
 # what is running, who started it, and what has crashed.
 # Run it as yourself, from a Nix-forge clone:
 #   bash minty/whats-running/install.sh
 # It asks for your password once, through pkexec. Safe to run again.
 set -euo pipefail
 
-src="$(cd "$(dirname "$(readlink -f "$0")")/../../modules/services/whats-running" && pwd)"
+src="$(cd "$(dirname "$(readlink -f "$0")")/../../modules/monitoring/whats-running" && pwd)"
 port=8098
 command -v python3 >/dev/null || { echo "RESULT: python3 missing"; exit 1; }
 command -v tailscale >/dev/null || { echo "RESULT: tailscale missing"; exit 1; }

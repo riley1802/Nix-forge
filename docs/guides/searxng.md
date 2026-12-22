@@ -1,6 +1,6 @@
 # SearXNG
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/searxng.nix` · **Last checked:** 2026-12-08
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/agents/searxng.nix` · **Last checked:** 2026-12-08
 
 SearXNG is a private search engine you host yourself. It asks many search engines (Google, Bing, DuckDuckGo, Wikipedia and others) at once and merges the results, with no account and no search history. It's the search half of the local research tools you picked on Dec 8, 2026: agents (such as the Cassini hub's daily research job) search with SearXNG, then read the pages with [Crawl4AI](crawl4ai.md). You can use it in the browser too.
 
@@ -10,12 +10,12 @@ SearXNG is a private search engine you host yourself. It asks many search engine
 | Address | https://nixos.taile9f484.ts.net:8888 (tailnet only, no sign-in) |
 | Local port | 127.0.0.1:8888 |
 | Unit | `searx.service` (the server), `searx-init.service` (writes the settings file at start), `searxng-secret.service` (makes the secret key once) |
-| Config | `modules/services/searxng.nix` |
+| Config | `modules/agents/searxng.nix` |
 | Data | none kept. The settings file is rebuilt in `/run/searx` at every start |
 | Secrets | `/var/lib/searxng-secret/env`: the secret key, made on this desktop, not in git. Nothing for you to paste |
 
 ## How it's set up
-Sources: `modules/services/searxng.nix`, `modules/network/tailscale.nix`, `modules/services/homepage.nix`, `hosts/nixos/default.nix`.
+Sources: `modules/agents/searxng.nix`, `modules/network/tailscale.nix`, `modules/monitoring/homepage.nix`, `hosts/nixos/default.nix`.
 
 - The stock NixOS module (`services.searx`) with the `searxng` package from nixpkgs (version `0-unstable-2026-05-16`). No container.
 - It listens on `127.0.0.1:8888` only. Tailscale Serve gives HTTPS on 8888 of the tailnet name, with no sign-in: the tailnet is the lock, like FreshRSS. That's how Minty reaches it.
@@ -87,12 +87,12 @@ The full deploy flow (staging, check, promote, Comin) is in [GitOps and deploys]
 
 Line in `hosts/nixos/default.nix`:
 ```
-my.services.searxng.enable = true; # SearXNG: private search for agents, HTTPS on :8888 through Tailscale Serve, JSON on
+my.agents.searxng.enable = true; # SearXNG: private search for agents, HTTPS on :8888 through Tailscale Serve, JSON on
 ```
 1. ```sh
    cd /etc/nixos && git switch staging && git pull
    ```
-2. Set `false` (or `true`), or `nixctl disable services/searxng` / `nixctl enable services/searxng`.
+2. Set `false` (or `true`), or `nixctl disable agents/searxng` / `nixctl enable agents/searxng`.
 3. ```sh
    git commit -am "searxng: turn off" && git push
    ```
@@ -100,8 +100,8 @@ my.services.searxng.enable = true; # SearXNG: private search for agents, HTTPS o
 4. Within about 60 s Comin switches. Check: `systemctl is-active searx.service`.
 
 ## Change its settings
-- **Port:** `my.services.searxng.port` (default 8888). The Tailscale route in `modules/network/tailscale.nix` and the Homepage card use 8888 directly, so change them too.
-- **Any SearXNG setting:** add it under `services.searx.settings` in `modules/services/searxng.nix`. It's merged over SearXNG's defaults. The list of settings is in SearXNG's docs (https://docs.searxng.org/admin/settings/index.html).
+- **Port:** `my.agents.searxng.port` (default 8888). The Tailscale route in `modules/network/tailscale.nix` and the Homepage card use 8888 directly, so change them too.
+- **Any SearXNG setting:** add it under `services.searx.settings` in `modules/agents/searxng.nix`. It's merged over SearXNG's defaults. The list of settings is in SearXNG's docs (https://docs.searxng.org/admin/settings/index.html).
 - **Engines:** `settings.engines` takes a list of `{ name = "..."; disabled = true; }` entries to turn engines on or off.
 - **New secret key:** delete the file and restart; a new key is made. Nothing else uses the key, so nothing breaks.
   ```sh
@@ -117,12 +117,12 @@ my.services.searxng.enable = true; # SearXNG: private search for agents, HTTPS o
 |---|---|---|---|
 | Page won't load on this PC | Server down | `systemctl is-active searx.service` and the `journalctl` line above | `pkexec systemctl restart searx.service` |
 | `searx-init` failed | Secret file missing or unreadable | `journalctl -u searxng-secret.service -u searx-init.service -b -n 20 --no-pager` | `pkexec systemctl restart searxng-secret.service searx-init.service searx.service` |
-| `format=json` gives 403 Forbidden | JSON not in `search.formats` | `grep -n json modules/services/searxng.nix` | Put `json` back in `formats` and deploy |
+| `format=json` gives 403 Forbidden | JSON not in `search.formats` | `grep -n json modules/agents/searxng.nix` | Put `json` back in `formats` and deploy |
 | Few or no results | Search engines blocking or timing out | the engine errors shown on the results page, and the `journalctl` line | Wait, or turn the failing engine off in `settings.engines` |
 | Page won't load from the phone or Minty | Device off the tailnet, or the Serve route missing | `tailscale serve status` on the desktop | Turn Tailscale on; restart `tailscale-serve.service` |
 
 ## Remove it
-1. Set `my.services.searxng.enable = false` and deploy. The server and its Tailscale route go. In the same change, remove the SearXNG card from `modules/services/homepage.nix` (Homepage rule); otherwise it stays with a red dot.
+1. Set `my.agents.searxng.enable = false` and deploy. The server and its Tailscale route go. In the same change, remove the SearXNG card from `modules/monitoring/homepage.nix` (Homepage rule); otherwise it stays with a red dot.
 2. What stays: `/var/lib/searxng-secret` (one small file). Nothing else is kept.
 3. To get it back: set it to `true`.
 4. To wipe for good: `pkexec rm -r /var/lib/searxng-secret`.

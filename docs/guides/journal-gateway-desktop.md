@@ -1,6 +1,6 @@
 # Journal gateway (desktop)
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/status-pages.nix` · **Last checked:** 2026-12-06
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/monitoring/status-pages.nix` · **Last checked:** 2026-12-06
 
 `systemd-journal-gatewayd` is a small read-only web page that hands out the desktop's log lines (the systemd journal) over HTTP. n8n workflows use it to read recent log lines per service. It can't change anything.
 
@@ -10,14 +10,14 @@
 | Address | https://nixos.taile9f484.ts.net:19531/browse (tailnet only, through Tailscale Serve, **no sign-in**; since Dec 7, 2026) |
 | Local port | 127.0.0.1:19531 |
 | Unit | `systemd-journal-gatewayd.socket` (starts `systemd-journal-gatewayd.service` on the first request) |
-| Config | `modules/services/status-pages.nix` |
+| Config | `modules/monitoring/status-pages.nix` |
 | Data | none of its own; it reads the systemd journal |
 | Secrets | none |
 
 ## How it's set up
-Source files: `modules/services/status-pages.nix`, `hosts/nixos/default.nix`, `README.md`, `docs/agents/nix-agent.md`.
+Source files: `modules/monitoring/status-pages.nix`, `hosts/nixos/default.nix`, `README.md`, `docs/agents/nix-agent.md`.
 
-- On/off line: `my.services.status-pages.enable = true;` in `hosts/nixos/default.nix`. The same module also runs the node exporter on `127.0.0.1:9100` (live machine figures for n8n and Homepage).
+- On/off line: `my.monitoring.status-pages.enable = true;` in `hosts/nixos/default.nix`. The same module also runs the node exporter on `127.0.0.1:9100` (live machine figures for n8n and Homepage).
 - `services.journald.gateway` on port `19531`.
 - The NixOS module would listen on every address; this config forces the socket to `127.0.0.1:19531`. n8n reads it there. Since Dec 7, 2026 (your pick, for its Homepage card) Tailscale Serve also publishes it at https://nixos.taile9f484.ts.net:19531 (`modules/network/tailscale.nix`). Nothing is opened on the LAN, and the firewall stays closed.
 - Socket-activated: systemd holds the port open and starts the gateway when something connects.
@@ -70,14 +70,14 @@ journalctl -u systemd-journal-gatewayd.service -n 30 --no-pager
 ```
 
 ## Turn it on or off for good
-It shares the switch with the node exporter. Turning `services/status-pages` off also removes the node exporter, which n8n workflows and Homepage read:
+It shares the switch with the node exporter. Turning `monitoring/status-pages` off also removes the node exporter, which n8n workflows and Homepage read:
 ```sh
-nixctl disable services/status-pages
+nixctl disable monitoring/status-pages
 ```
-Commit and push `staging` ([GitOps and deploys](gitops-and-deploys.md)). To drop only the gateway and keep the node exporter, delete the `services.journald.gateway` block and the `systemd.sockets.systemd-journal-gatewayd.listenStreams` lines in `modules/services/status-pages.nix` instead, then push.
+Commit and push `staging` ([GitOps and deploys](gitops-and-deploys.md)). To drop only the gateway and keep the node exporter, delete the `services.journald.gateway` block and the `systemd.sockets.systemd-journal-gatewayd.listenStreams` lines in `modules/monitoring/status-pages.nix` instead, then push.
 
 ## Change its settings
-- **Port:** `port = 19531;` and the `"127.0.0.1:19531"` line in `modules/services/status-pages.nix` must change together. Update the n8n workflows that call it.
+- **Port:** `port = 19531;` and the `"127.0.0.1:19531"` line in `modules/monitoring/status-pages.nix` must change together. Update the n8n workflows that call it.
 - Keep the socket on loopback; the tailnet gets it only through Serve. To take it off the tailnet, remove the 19531 entry from `routes` in `modules/network/tailscale.nix` (the next boot runs `serve off` for it) and its Homepage card.
 
 ## Troubleshooting

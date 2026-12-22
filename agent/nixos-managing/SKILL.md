@@ -70,25 +70,25 @@ If it says the program is not in the list, a module installs it. Run `nixctl map
 
 ### Turn a module on or off
 
-1. `nixctl map` (find the name, for example `services/arr/jellyfin`)
-2. `nixctl enable services/arr/jellyfin` or `nixctl disable services/arr/jellyfin`
+1. `nixctl map` (find the name, for example `media/jellyfin`)
+2. `nixctl enable media/jellyfin` or `nixctl disable media/jellyfin`
 3. `nixctl apply "turn on jellyfin"`
 
 ### Change a setting
 
 1. `nixctl map` (find the module that owns it)
 2. Read that module file.
-3. `nixctl option services.arr.jellyfin` (lists the real option names)
-4. `nixctl option services.arr.jellyfin.openFirewall` (shows its type and current value)
+3. `nixctl option services.jellyfin` (lists the real option names)
+4. `nixctl option services.jellyfin.openFirewall` (shows its type and current value)
 5. Edit or add the line inside `config = lib.mkIf cfg.enable { ... };`
 6. `nixctl apply "jellyfin: open firewall"`
 
 ### Add a new service
 
 1. `nixctl option services.NAME` (NixOS has it if the list contains `enable`)
-2. `nixctl new services/NAME "What it is. Web page on port PORT."`
+2. `nixctl new apps/NAME "What it is. Web page on port PORT."`
 3. Put its settings inside `config = lib.mkIf cfg.enable {` and `};` in the new file. Copy the shape of the example below.
-4. `nixctl enable services/NAME`
+4. `nixctl enable apps/NAME`
 5. `nixctl apply "add NAME"`
 
 ### Something is broken
@@ -114,16 +114,16 @@ If it says the program is not in the list, a module installs it. Run `nixctl map
 
 ## Example module
 
-File `modules/services/arr/jellyfin.nix`:
+File `modules/media/jellyfin.nix`:
 
 ```nix
 # Jellyfin media server. Web page on port 8096.
 { config, lib, pkgs, ... }:
 let
-  cfg = config.my.services.arr.jellyfin;
+  cfg = config.my.media.jellyfin;
 in
 {
-  options.my.services.arr.jellyfin.enable = lib.mkEnableOption "Jellyfin media server";
+  options.my.media.jellyfin.enable = lib.mkEnableOption "Jellyfin media server";
 
   config = lib.mkIf cfg.enable {
     services.jellyfin.enable = true;
@@ -134,7 +134,8 @@ in
 ```
 
 - Line 1 says what the module does.
-- The file path `modules/services/arr/jellyfin.nix` matches the name `my.services.arr.jellyfin`.
+- The file path `modules/media/jellyfin.nix` matches the name `my.media.jellyfin`.
+- A module with files of its own is a folder: `modules/GROUP/NAME/NAME.nix`. Its name is still `GROUP/NAME`.
 - Every setting goes inside `config = lib.mkIf cfg.enable { ... };`.
 - Each line ends with `;`.
 
@@ -190,8 +191,9 @@ The goal is a config where every common change is one line in a predictable file
     hardware-configuration.nix   generated; never hand-edited
   modules/
     default.nix             auto-imports every .nix file below it
-    core/                   always on, no enable option: nix, boot, system, settings, users, nixctl, overlays
-    GROUP/NAME.nix          everything else; off until `my.GROUP.NAME.enable = true`
+    system/                 the base: nix, boot, system, settings, users, nixctl, overlays (no enable option, so always on), plus disks, GPUs, Podman
+    GROUP/NAME.nix          one feature; GROUP/NAME/NAME.nix when it has files of its own
+                            with an enable option: off until `my.GROUP.NAME.enable = true`; without one: always on
   packages/NAME.nix         custom package builds, auto-exposed as pkgs.NAME (R2)
   secrets/                  agenix: secrets.nix + *.age
   tools/nixctl.sh           the nixctl script (R7)
@@ -200,15 +202,15 @@ The goal is a config where every common change is one line in a predictable file
 Rules, and why each one exists:
 
 1. **One feature, one file.** `modules/GROUP/NAME.nix` holds everything that feature needs: service settings, firewall ports, users and groups, systemd overrides, tmpfiles, its `age.secrets` entries, its Tailscale route, its desktop entry. Why: an agent finds everything about a feature in one place, and deleting the file removes the feature completely.
-2. **The path is the name.** `modules/services/arr/jellyfin.nix` declares exactly `options.my.services.arr.jellyfin.enable`. `nixctl map/enable/disable` depend on this.
-3. **Modules talk only through options.** A module never edits another module's file and never hardcodes another module's port, path or user. Shared values are `my.*` options declared in `modules/core/settings.nix` and set in the host file. Cross-feature wiring uses the hub pattern (R2). Why: this is what "fits together with no glue" means in Nix. It's the same way NixOS's own `networking.firewall.allowedTCPPorts` collects ports from every module.
+2. **The path is the name.** `modules/media/jellyfin.nix` declares exactly `options.my.media.jellyfin.enable`; `modules/cassini/jarvis-hub/jarvis-hub.nix` declares `options.my.cassini.jarvis-hub`. `nixctl map/enable/disable` depend on this. A module with no enable option is always on, in whatever group it sits.
+3. **Modules talk only through options.** A module never edits another module's file and never hardcodes another module's port, path or user. Shared values are `my.*` options declared in `modules/system/settings.nix` and set in the host file. Cross-feature wiring uses the hub pattern (R2). Why: this is what "fits together with no glue" means in Nix. It's the same way NixOS's own `networking.firewall.allowedTCPPorts` collects ports from every module.
 4. **Explicit dependencies.** If a feature truly needs another, it asserts it:
-   `assertions = [ { assertion = config.my.network.tailscale.enable; message = "services/n8n needs network/tailscale (nixctl enable network/tailscale)"; } ];`
+   `assertions = [ { assertion = config.my.network.tailscale.enable; message = "apps/n8n needs network/tailscale (nixctl enable network/tailscale)"; } ];`
    Every module must evaluate both on and off.
-5. **A stack is one feature only if its parts are never used apart.** Sonarr, Radarr and the shared media directories can be `services/media.nix`. Jellyfin, which is useful alone, gets its own file.
+5. **A stack is one feature only if its parts are never used apart.** Sonarr, Radarr and the shared media directories can be `media/media.nix`. Jellyfin, which is useful alone, gets its own file.
 6. **The host file is a control panel, not a config.** It holds hostname, `my.*` values, the sorted `# nixctl: modules` block, and `system.stateVersion`. No feature settings.
 7. **`packages.nix` holds plain names only.** Anything with arguments (`makeDesktopItem`, overrides) belongs to a module.
-8. **Groups stay few and obvious:** `core`, `hardware`, `desktop`, `network`, `services`, `apps`, `dev`, `gaming`. A group with one file is fine.
+8. **Groups stay few and obvious, by purpose:** `media`, `cassini`, `monitoring`, `apps`, `agents`, `dev`, `desktop`, `network`, `system`, `gaming`. A group with one file is fine.
 9. **Comments explain why, with a source.** Line 1 is a one-line description (`nixctl map` prints it). Keep Riley's existing style: say why a non-obvious setting exists, plus a URL to the module source or docs. Don't write comments that restate the code. Comments move with the code they explain.
 10. **Style.** No `rec`. Use `with pkgs;` only inside a list. Use `lib.mkIf` for conditions. Every `lib.mkForce` gets a comment saying why. Format with the flake's `formatter` (`nixctl` runs it on changed files).
 
@@ -225,7 +227,7 @@ options.my.services.llama = {
 };
 ```
 
-**Shared values:** declare them once in `modules/core/settings.nix`, set them in the host file, and read them anywhere:
+**Shared values:** declare them once in `modules/system/settings.nix`, set them in the host file, and read them anywhere:
 
 ```nix
 options.my.tailnetHost = lib.mkOption { type = lib.types.str; description = "This computer's MagicDNS name."; };
@@ -251,7 +253,7 @@ config = lib.mkIf cfg.enable {
   networking.firewall.interfaces.tailscale0.allowedTCPPorts = lib.attrValues cfg.serve;
 };
 
-# modules/services/n8n.nix (feature): one line, no edit to the hub
+# modules/apps/n8n.nix (feature): one line, no edit to the hub
 my.network.tailscale.serve.n8n = 5678;
 ```
 
@@ -266,7 +268,7 @@ systemd.services = lib.genAttrs [ "qbittorrent" "sonarr" "radarr" "lidarr" "jell
 });
 ```
 
-**Custom packages:** add one overlay in `modules/core/overlays.nix` and one file per package.
+**Custom packages:** add one overlay in `modules/system/overlays.nix` and one file per package.
 
 ```nix
 # packages/llama-cpp.nix is a normal callPackage file. A directory with
@@ -281,7 +283,7 @@ A file named after an existing attribute (`llama-cpp`, `lidarr`) replaces the ni
 **Packages from unstable:** create one instance, in one place, and reuse it. Every `import nixpkgs-unstable { ... }` evaluates a second nixpkgs.
 
 ```nix
-# modules/core/overlays.nix (needs specialArgs = { inherit inputs; } in flake.nix)
+# modules/system/overlays.nix (needs specialArgs = { inherit inputs; } in flake.nix)
 { inputs, ... }:
 let
   unstable = import inputs.nixpkgs-unstable { system = "x86_64-linux"; config.allowUnfree = true; };
@@ -311,16 +313,16 @@ Run this once per repo. It's large, so confirm the planned module tree with Rile
    SKILL=<this skill's SKILL.md path>
    x() { awk -v b="<!-- BEGIN $1 -->" -v e="<!-- END $1 -->" '$0==b{f=1;next} $0==e{f=0} f' "$SKILL" | sed '1d;$d'; }
    mkdir -p tools && x tools/nixctl.sh > tools/nixctl.sh && x cfgdiff.sh > /tmp/cfgdiff.sh && chmod +x tools/nixctl.sh /tmp/cfgdiff.sh
-   sha256sum tools/nixctl.sh   # must be 946636d7d937a61752faf9c0e589bb3c5c335406822cc0fb3a6febdec95eda86
+   sha256sum tools/nixctl.sh   # must be 79166f1ef2abedd9c4e36c4d8b0eaf5f51e2b31ac54f36ac53d0a857cca67cfb
    ```
 
    If you can't read the skill file from disk, copy the R7 blocks exactly and check the hash. A wrong hash means a copy error.
-3. **Create the skeleton** from R7: `flake.nix` changes, `modules/default.nix`, the `modules/core/*` files, `hosts/HOST/default.nix`, `packages.nix`, `AGENTS.md`, `.gitignore`. Then `git mv hardware-configuration.nix hosts/HOST/`. Keep the existing flake inputs, overlays and `specialArgs`, and move overlay code into `modules/core/overlays.nix`.
+3. **Create the skeleton** from R7: `flake.nix` changes, `modules/default.nix`, the `modules/system/*` files, `hosts/HOST/default.nix`, `packages.nix`, `AGENTS.md`, `.gitignore`. Then `git mv hardware-configuration.nix hosts/HOST/`. Keep the existing flake inputs, overlays and `specialArgs`, and move overlay code into `modules/system/overlays.nix`.
 4. **Move content without changing behavior.** Each feature goes into its own module, wrapped in the enable pattern and enabled in the host file. Move comments together with their code. `git add -A` after each batch, then compare:
    `nix eval --raw .#nixosConfigurations.HOST.config.system.build.toplevel.drvPath > /tmp/after.drv && /tmp/cfgdiff.sh $(cat /tmp/before.drv) $(cat /tmp/after.drv)`
    The target is `IDENTICAL`. Reordering firewall ports and group lists usually still comes out IDENTICAL, because NixOS normalizes them. A `ROOT CAUSE` showing only "same items, different order" is acceptable once you've explained it. Fix anything else before moving on.
 5. **Commit the pure restructure** ("restructure: no behavior change; cfgdiff IDENTICAL").
-6. **Then improvements, one commit each**, each checked with cfgdiff to show only the intended change: add `modules/core/nixctl.nix`, hub patterns (R2), deduplication, and the audit fixes (R4). Delete dead files (check with `grep -r`), for example a `.sops.yaml` when nothing uses sops.
+6. **Then improvements, one commit each**, each checked with cfgdiff to show only the intended change: add `modules/system/nixctl.nix`, hub patterns (R2), deduplication, and the audit fixes (R4). Delete dead files (check with `grep -r`), for example a `.sops.yaml` when nothing uses sops.
 7. **First switch** has to happen without nixctl, since nixctl isn't installed yet. Riley runs his usual command: `pkexec nixos-rebuild switch --flake /etc/nixos`. After that, `nixctl status` should print `RESULT: OK`. From then on, use `nixctl apply`.
 8. **Update the README** so its layout section lists the new tree. Keep the per-service notes, with corrected file paths.
 9. **Install the small-model copy** (R6).
@@ -459,7 +461,7 @@ Replace `HOST` and the `my.*` values with the machine's real ones. Keep the inpu
 }
 ```
 
-`modules/core/settings.nix`:
+`modules/system/settings.nix`:
 
 ```nix
 # Shared values any module can read, such as config.my.user.
@@ -472,7 +474,7 @@ Replace `HOST` and the `my.*` values with the machine's real ones. Keep the inpu
 }
 ```
 
-`modules/core/nix.nix`:
+`modules/system/nix.nix`:
 
 ```nix
 # Nix itself: flakes and unfree packages.
@@ -486,7 +488,7 @@ Replace `HOST` and the `my.*` values with the machine's real ones. Keep the inpu
 }
 ```
 
-`modules/core/boot.nix`:
+`modules/system/boot.nix`:
 
 ```nix
 # Boot loader and kernel.
@@ -497,7 +499,7 @@ Replace `HOST` and the `my.*` values with the machine's real ones. Keep the inpu
 }
 ```
 
-`modules/core/system.nix`:
+`modules/system/system.nix`:
 
 ```nix
 # Basics every computer gets: time zone, language, logs, memory.
@@ -508,7 +510,7 @@ Replace `HOST` and the `my.*` values with the machine's real ones. Keep the inpu
 }
 ```
 
-`modules/core/nixctl.nix`:
+`modules/system/nixctl.nix`:
 
 ```nix
 # nixctl, the one command for changing this computer (script: tools/nixctl.sh).
@@ -609,7 +611,7 @@ Never run nixos-rebuild or sudo yourself.
 ```bash
 #!/usr/bin/env bash
 # nixctl: the one command for changing this NixOS computer.
-# Lives in the config repo as tools/nixctl.sh. modules/core/nixctl.nix
+# Lives in the config repo as tools/nixctl.sh. modules/system/nixctl.nix
 # installs it. Every command ends with a RESULT: line, and usually a
 # NEXT: line that says what to do next.
 set -euo pipefail
@@ -664,34 +666,55 @@ settle() {
 }
 
 disarm() {
-  systemctl stop nixctl-revert.timer >/dev/null 2>&1 || true
-  systemctl reset-failed nixctl-revert.service nixctl-revert.timer >/dev/null 2>&1 || true
+  systemctl stop nixctl-revert.service >/dev/null 2>&1 || true
+  systemctl reset-failed nixctl-revert.service >/dev/null 2>&1 || true
+}
+
+# Try switch-to-configuration test on the old system; disarm only if that succeeds.
+rollback_old_system() {
+  local old=$1
+  if run_stc "$old" test; then
+    disarm
+    say "ROLLED BACK"
+    return 1
+  fi
+  say "== rollback failed; the revert watcher is still armed"
+  return 1
 }
 
 root_apply_system() {
-  local new=$1 old before after newbad u
+  local new=$1 old before after newbad u prev_gen
   store_system_ok "$new" || fail "not a NixOS system path: $new"
   old=$(readlink -f /run/current-system)
-  before=$(bad_units)
+  if ! before=$(systemctl list-units --state=failed,auto-restart --plain --no-legend --no-pager 2>/dev/null |
+      awk '{print $1}' | sort -u); then
+    say "== health check: could not list units"
+    return 1
+  fi
 
-  # Dead-man switch: if this script dies before it finishes, the old
-  # system comes back by itself after 5 minutes.
+  # Dead-man switch: if this root process dies before apply finishes, the
+  # watcher below brings the old system back (see disarm on the success path).
+  local apply_pid=$$
   disarm
-  systemd-run --quiet --unit=nixctl-revert --on-active=300 \
-    --timer-property=AccuracySec=5s "$old/bin/switch-to-configuration" test
+  systemd-run --quiet --unit=nixctl-revert --service-type=simple \
+    /run/current-system/sw/bin/bash -c \
+    "while kill -0 ${apply_pid} 2>/dev/null; do sleep 5; done; exec $(printf '%q' "$old/bin/switch-to-configuration") test"
 
   say "== test: activating the new system (not permanent yet)"
   if ! run_stc "$new" test; then
     say "== activation reported errors, going back to the old system"
-    run_stc "$old" test || true
-    disarm
-    say "ROLLED BACK"
+    rollback_old_system "$old"
     return 1
   fi
 
   say "== health check: waiting for services to settle"
   settle
-  after=$(bad_units)
+  if ! after=$(systemctl list-units --state=failed,auto-restart --plain --no-legend --no-pager 2>/dev/null |
+      awk '{print $1}' | sort -u); then
+    say "== health check: could not list units"
+    rollback_old_system "$old"
+    return 1
+  fi
   newbad=$(comm -13 <(printf '%s\n' "$before") <(printf '%s\n' "$after") | sed '/^$/d')
   if [[ -n $newbad ]]; then
     say "== these services broke after the change:"
@@ -700,23 +723,33 @@ root_apply_system() {
       journalctl -u "$u" -b --no-pager -n 15 -o cat 2>/dev/null || true
     done
     say "== going back to the old system"
-    run_stc "$old" test || true
-    disarm
     say "BROKEN UNITS: $(tr '\n' ' ' <<<"$newbad")"
-    say "ROLLED BACK"
+    rollback_old_system "$old"
     return 1
   fi
 
   say "== healthy, making it permanent"
+  prev_gen=$(readlink /nix/var/nix/profiles/system)
   disarm
   nix-env -p /nix/var/nix/profiles/system --set "$new"
-  run_stc "$new" switch
+  if ! run_stc "$new" switch; then
+    nix-env -p /nix/var/nix/profiles/system --switch-generation \
+      "$(sed -n 's/^system-\([0-9]*\)-link$/\1/p' <<<"$prev_gen")"
+    rollback_old_system "$old"
+    return 1
+  fi
   say "SWITCHED"
 }
 
 root_rollback() {
+  local prev_gen
+  prev_gen=$(readlink /nix/var/nix/profiles/system)
   nix-env -p /nix/var/nix/profiles/system --rollback
-  run_stc "$(readlink -f /nix/var/nix/profiles/system)" switch
+  if ! run_stc "$(readlink -f /nix/var/nix/profiles/system)" switch; then
+    nix-env -p /nix/var/nix/profiles/system --switch-generation \
+      "$(sed -n 's/^system-\([0-9]*\)-link$/\1/p' <<<"$prev_gen")"
+    return 1
+  fi
   say "SWITCHED"
 }
 
@@ -840,10 +873,10 @@ guards() {
     fail "flake.lock was changed by hand" "run: git -C $REPO checkout HEAD -- flake.lock, then use nixctl update"
   fi
   added=$(git_q diff HEAD -U0 -- '*.nix' | grep -E '^\+[^+]' || true)
-  if grep -qE 'stateVersion' <<<"$added"; then
+  if grep -qE 'system\.stateVersion' <<<"$added"; then
     fail "a stateVersion line was changed; it must never change" "put the old stateVersion line back, then run nixctl apply again"
   fi
-  if grep -iE '(password|passwd|secret|token|api_?key)[A-Za-z_]*[[:space:]]*=[[:space:]]*"[^"]+"' <<<"$added" |
+  if grep -iE "(password|passwd|secret|token|api_?key)[A-Za-z_]*[[:space:]]*=[[:space:]]*(\"[^\"]+\"|''[^'']+'')" <<<"$added" |
     grep -viE '(file|path|dir)[[:space:]]*=' | grep -q .; then
     fail "a password, token or key looks like it was written into a .nix file" "remove it; secrets go in secrets/ with agenix (ask Riley)"
   fi
@@ -909,9 +942,16 @@ cmd_apply() {
   fi
 
   say "== 3/3 test, health check, switch"
-  if ! as_root apply-system "$new" | tee -a "$LOG"; then
-    fail "the new system broke something and was rolled back; your file edits are still there" "read the log lines above, run nixctl logs UNIT for more, fix the module, then nixctl apply again (or nixctl undo)"
+  local root_out=${TMPDIR:-/tmp}/nixctl-apply-root.$$
+  if ! as_root apply-system "$new" 2>&1 | tee -a "$LOG" | tee "$root_out"; then
+    if grep -qx 'ROLLED BACK' "$root_out" 2>/dev/null; then
+      rm -f "$root_out"
+      fail "the new system broke something and was rolled back; your file edits are still there" "read the log lines above, run nixctl logs UNIT for more, fix the module, then nixctl apply again (or nixctl undo)"
+    fi
+    rm -f "$root_out"
+    fail "the apply did not finish; the rollback did not finish" "read the log lines above; if the revert watcher is still armed wait for it or fix the issue, then nixctl status and nixctl apply again (or nixctl undo)"
   fi
+  rm -f "$root_out"
   commit "$msg"
   ok "applied in $((SECONDS - start))s: $msg" "if something looks wrong later: nixctl rollback"
 }
@@ -927,11 +967,16 @@ cmd_undo() {
 
 cmd_rollback() {
   lock
+  if ! git_q diff HEAD --quiet || [[ -n $(git_q ls-files --others --exclude-standard) ]]; then
+    fail "unsaved file edits or untracked files in the repo; rollback needs a clean tree" "run nixctl undo first, then nixctl rollback"
+  fi
   if ! as_root rollback; then
     fail "rollback failed" "run nixctl status and report the output"
   fi
   if git_q log -1 --format=%s | grep -q '^nixctl: '; then
-    git_q revert --no-edit HEAD >/dev/null
+    if ! git_q revert --no-edit HEAD >/dev/null; then
+      fail "system rolled back but git revert of the last nixctl commit failed" "fix the repo (nixctl status), then nixctl apply or hand-fix git; do not run nixctl rollback again for this"
+    fi
     say "== files reverted to match (git revert of the last nixctl change)"
   fi
   ok "the computer is back on the previous version" "nixctl status"
@@ -973,10 +1018,34 @@ cmd_logs() {
   ok "last 60 log lines for $unit this boot" "nixctl map (to find the module for $unit)"
 }
 
-module_option() { # modules/services/foo.nix -> my.services.foo
+# A module is modules/GROUP/NAME.nix, or modules/GROUP/NAME/NAME.nix when it
+# has files of its own. Either way its name is GROUP/NAME and its option is
+# my.GROUP.NAME.
+module_name() { # modules/media/sonarr.nix or modules/cassini/jarvis-hub/jarvis-hub.nix -> GROUP/NAME
   local p=${1#modules/}
   p=${p%.nix}
+  if [[ $p == */*/* && ${p##*/} == "$(basename "$(dirname "$p")")" ]]; then p=${p%/*}; fi
+  say "$p"
+}
+
+module_option() { # modules/media/sonarr.nix -> my.media.sonarr
+  local p
+  p=$(module_name "$1")
   say "my.${p//\//.}"
+}
+
+module_file() { # GROUP/NAME -> its file, or nothing
+  if [[ -f modules/$1.nix ]]; then
+    say "modules/$1.nix"
+  elif [[ -f modules/$1/${1##*/}.nix ]]; then
+    say "modules/$1/${1##*/}.nix"
+  fi
+}
+
+# A module with an enable option is on or off; one without is always on,
+# whatever its folder.
+has_switch() { # FILE OPTION
+  grep -qF "options.$2" "$1"
 }
 
 cmd_map() {
@@ -989,15 +1058,14 @@ cmd_map() {
     [[ $(basename "$f") == default.nix ]] && continue
     opt=$(module_option "$f")
     desc=$(head -1 "$f" | sed -E 's/^#[[:space:]]*//')
-    if [[ $f == modules/core/* ]]; then
+    if ! has_switch "$f" "$opt"; then
       state=always
     elif grep -qE "^[[:space:]]*${opt//./\\.}\.enable[[:space:]]*=[[:space:]]*true;" "$HOSTFILE"; then
       state=on
     else
       state=off
     fi
-    f=${f#modules/}
-    printf '%-28s %-7s %s\n' "${f%.nix}" "$state" "$desc"
+    printf '%-28s %-7s %s\n' "$(module_name "$f")" "$state" "$desc"
   done < <(find modules -name '*.nix' | sort)
   n=$(pkg_lines | wc -l)
   say ""
@@ -1007,11 +1075,11 @@ cmd_map() {
 
 cmd_new() {
   local name=${1:-} desc=${2:-} file opt
-  [[ $name =~ ^[a-z0-9-]+/[a-z0-9][a-z0-9-]*$ ]] || fail "name must look like GROUP/NAME, e.g. services/immich" "nixctl new services/NAME \"what it does\""
-  [[ $name != core/* ]] || fail "core modules are made by Claude, not with nixctl new" "pick another group, e.g. services/ or apps/"
+  [[ $name =~ ^[a-z0-9-]+/[a-z0-9][a-z0-9-]*$ ]] || fail "name must look like GROUP/NAME, e.g. apps/immich" "nixctl new apps/NAME \"what it does\""
+  [[ $name != system/* ]] || fail "system modules are made by Claude, not with nixctl new" "pick another group, e.g. apps/ or media/"
   [[ -n $desc ]] || fail "new needs a one-line description" "nixctl new $name \"what it does\""
   file=modules/$name.nix
-  [[ ! -e $file ]] || fail "$file already exists" "edit $file instead"
+  [[ ! -e $file && -z $(module_file "$name") ]] || fail "$name already exists" "edit $(module_file "$name") instead"
   opt=$(module_option "$file")
   mkdir -p "$(dirname "$file")"
   cat >"$file" <<EOF
@@ -1038,10 +1106,10 @@ enable_line_re() { # regex for the enable line of a module option
 
 cmd_enable() {
   local name=${1:-} file opt tmp
-  file=modules/$name.nix
-  [[ -n $name && -f $file ]] || fail "no module $file" "nixctl map (to see module names)"
-  [[ $name != core/* ]] || ok "$name is a core module; it is always on"
+  file=$(module_file "$name")
+  [[ -n $name && -n $file ]] || fail "no module $name" "nixctl map (to see module names)"
   opt=$(module_option "$file")
+  has_switch "$file" "$opt" || ok "$name has no on/off switch; it is always on"
   if grep -qE "$(enable_line_re "$opt")" "$HOSTFILE"; then
     sed -i -E "s#^([[:space:]]*)${opt//./\\.}\.enable[[:space:]]*=[[:space:]]*false;#\1$opt.enable = true;#" "$HOSTFILE"
   else
@@ -1058,10 +1126,10 @@ cmd_enable() {
 
 cmd_disable() {
   local name=${1:-} file opt
-  file=modules/$name.nix
-  [[ -n $name && -f $file ]] || fail "no module $file" "nixctl map (to see module names)"
-  [[ $name != core/* ]] || fail "$name is a core module and cannot be turned off" "nixctl map"
+  file=$(module_file "$name")
+  [[ -n $name && -n $file ]] || fail "no module $name" "nixctl map (to see module names)"
   opt=$(module_option "$file")
+  has_switch "$file" "$opt" || fail "$name has no on/off switch and cannot be turned off" "nixctl map"
   sed -i -E "/$(enable_line_re "$opt")/d" "$HOSTFILE"
   ok "$name is set to off (not applied yet)" "nixctl apply \"disable $name\""
 }
@@ -1265,28 +1333,30 @@ cmd_audit() {
     say "$n. [$1] $2"
     say "   FIX: $3"
   }
-  [[ $(jq -r .gc <<<"$facts") == true ]] || finding disk "Old system versions are never deleted automatically." "in modules/core/nix.nix set: nix.gc = { automatic = true; dates = \"weekly\"; options = \"--delete-older-than 14d\"; };"
-  [[ $(jq -r .optimise <<<"$facts") == true ]] || finding disk "Identical files in /nix/store are not merged." "in modules/core/nix.nix set: nix.optimise.automatic = true;"
+  [[ $(jq -r .gc <<<"$facts") == true ]] || finding disk "Old system versions are never deleted automatically." "in modules/system/nix.nix set: nix.gc = { automatic = true; dates = \"weekly\"; options = \"--delete-older-than 14d\"; };"
+  [[ $(jq -r .optimise <<<"$facts") == true ]] || finding disk "Identical files in /nix/store are not merged." "in modules/system/nix.nix set: nix.optimise.automatic = true;"
   if [[ $(jq -r .systemdBoot <<<"$facts") == true && $(jq -r .bootLimit <<<"$facts") == null ]]; then
-    finding disk "The boot menu keeps every version, so /boot can fill up." "in modules/core/boot.nix set: boot.loader.systemd-boot.configurationLimit = 10;"
+    finding disk "The boot menu keeps every version, so /boot can fill up." "in modules/system/boot.nix set: boot.loader.systemd-boot.configurationLimit = 10;"
   fi
-  [[ $(jq -r .minFree <<<"$facts") != null ]] || finding disk "Nothing frees space when the disk gets nearly full." "in modules/core/nix.nix set: nix.settings.min-free = 5 * 1024 * 1024 * 1024;"
-  grep -q SystemMaxUse <<<"$(jq -r .journal <<<"$facts")" || finding disk "System logs can grow to 4 GB." "in modules/core/system.nix set: services.journald.extraConfig = \"SystemMaxUse=500M\";"
-  [[ $(jq -r .zram <<<"$facts") == true ]] || finding speed "No compressed RAM swap, so heavy jobs hit the disk sooner." "in modules/core/system.nix set: zramSwap.enable = true;"
-  [[ $(jq -r .fstrim <<<"$facts") == true ]] || finding speed "SSD trim is off." "in modules/core/system.nix set: services.fstrim.enable = true;"
+  [[ $(jq -r .minFree <<<"$facts") != null ]] || finding disk "Nothing frees space when the disk gets nearly full." "in modules/system/nix.nix set: nix.settings.min-free = 5 * 1024 * 1024 * 1024;"
+  grep -q SystemMaxUse <<<"$(jq -r .journal <<<"$facts")" || finding disk "System logs can grow to 4 GB." "in modules/system/system.nix set: services.journald.extraConfig = \"SystemMaxUse=500M\";"
+  [[ $(jq -r .zram <<<"$facts") == true ]] || finding speed "No compressed RAM swap, so heavy jobs hit the disk sooner." "in modules/system/system.nix set: zramSwap.enable = true;"
+  [[ $(jq -r .fstrim <<<"$facts") == true ]] || finding speed "SSD trim is off." "in modules/system/system.nix set: services.fstrim.enable = true;"
   if [[ $(jq -r .nm <<<"$facts") == true && $(jq -r .waitOnline <<<"$facts") == true ]]; then
-    finding speed "Boot waits for the network to be fully online." "check first with: systemd-analyze blame | head; if NetworkManager-wait-online is near the top, set in modules/core/network.nix: systemd.services.NetworkManager-wait-online.enable = false; (skip if a service needs the network at boot)"
+    finding speed "Boot waits for the network to be fully online." "check first with: systemd-analyze blame | head; if NetworkManager-wait-online is near the top, set in modules/network/networkmanager.nix: systemd.services.NetworkManager-wait-online.enable = false; (skip if a service needs the network at boot)"
   fi
-  [[ $(jq -r .docs <<<"$facts") == false ]] || finding rebuild "Every rebuild regenerates the NixOS options manual." "optional, saves rebuild time: in modules/core/nix.nix set documentation.nixos.enable = false; (removes man configuration.nix; nixctl option still works)"
+  [[ $(jq -r .docs <<<"$facts") == false ]] || finding rebuild "Every rebuild regenerates the NixOS options manual." "optional, saves rebuild time: in modules/system/nix.nix set documentation.nixos.enable = false; (removes man configuration.nix; nixctl option still works)"
 
   # Layout checks: text only, no evaluation.
   local f opt stray dupes
   while IFS= read -r f; do
     [[ $(basename "$f") == default.nix ]] && continue
     head -1 "$f" | grep -q '^#' || finding layout "$f has no one-line description on line 1." "add a comment like '# What this module does' as the first line"
-    if [[ $f != modules/core/* ]]; then
-      opt=$(module_option "$f")
-      grep -qF "options.$opt" "$f" || finding layout "$f does not declare options.$opt.enable." "use the module shape from the skill (nixctl new makes it)"
+    opt=$(module_option "$f")
+    # Options it declares must sit at its own path (settings.nix declares
+    # the shared my.* values and is the one exception).
+    if grep -qE '^[[:space:]]*options\.my\.' "$f" && ! has_switch "$f" "$opt"; then
+      finding layout "$f declares options, but not under options.$opt." "the path is the name: rename the options to $opt (needs Claude)"
     fi
   done < <(find modules -name '*.nix' | sort)
   stray=$(find . -maxdepth 1 -type f -name '*.nix' ! -name flake.nix | sed 's#^\./##' || true)

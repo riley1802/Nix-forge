@@ -1,6 +1,6 @@
 # GitHub runners
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/core/github-runner.nix`, `modules/services/cassini-release/cassini-release.nix`, `modules/services/ledger-rush-release/ledger-rush-release.nix` · **Last checked:** 2026-12-06
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/dev/github-runner.nix`, `modules/cassini/cassini-release/cassini-release.nix`, `modules/dev/ledger-rush-release/ledger-rush-release.nix` · **Last checked:** 2026-12-06
 
 Three self-hosted GitHub Actions runners live on the desktop. A runner is a background program that picks up jobs from a GitHub repo and runs them on this machine. `nix-forge` runs the config's checks; `cassini` and `ledger-rush` only sign and publish release APKs so the signing keys never leave the desktop.
 
@@ -15,7 +15,7 @@ Three self-hosted GitHub Actions runners live on the desktop. A runner is a back
 | Secrets | `/var/lib/github-runner-auth/token`, `/var/lib/github-runner-auth/cassini-token`, `/var/lib/github-runner-auth/ledger-rush-token` (root-only, made by hand, not in git) |
 
 ## How it's set up
-Source files: `modules/core/github-runner.nix`, `modules/services/cassini-release/cassini-release.nix`, `modules/services/ledger-rush-release/ledger-rush-release.nix`, `.github/workflows/*.yml`, `hosts/nixos/default.nix`, `README.md`, `docs/agents/lessons.md`.
+Source files: `modules/dev/github-runner.nix`, `modules/cassini/cassini-release/cassini-release.nix`, `modules/dev/ledger-rush-release/ledger-rush-release.nix`, `.github/workflows/*.yml`, `hosts/nixos/default.nix`, `README.md`, `docs/agents/lessons.md`.
 
 | | nix-forge | cassini | ledger-rush |
 |---|---|---|---|
@@ -26,8 +26,8 @@ Source files: `modules/core/github-runner.nix`, `modules/services/cassini-releas
 | Token kind | not set in the config (module default) | `access` (fine-grained, Cassini only, Administration read and write) | `access` (fine-grained, Ledger-rush only, Administration read and write) |
 | Runs as | module default user | fixed user `cassini-runner` | fixed user `ledger-rush-runner` |
 | Extra tools | findutils, curl, gawk, file | apksigner, gh, coreutils, gnused | apksigner, gh, openssl, coreutils, gnused |
-| On/off | core, always on | `my.services.cassini-release.enable = true;` | `my.services.ledger-rush-release.enable = true;` |
-| Needs | nothing | `my.services.cassini-signing-key.enable` | `my.services.ledger-rush-signing-key.enable` |
+| On/off | always on (no on/off switch) | `my.cassini.cassini-release.enable = true;` | `my.dev.ledger-rush-release.enable = true;` |
+| Needs | nothing | `my.cassini.cassini-signing-key.enable` | `my.dev.ledger-rush-signing-key.enable` |
 
 - All three use `replace = true`: when the token, name, label or URL changes, the runner registers again and replaces the old entry on GitHub instead of failing on it.
 - The token file is read only when a runner registers.
@@ -103,13 +103,13 @@ nixctl logs github-runner-ledger-rush
 ```
 
 ## Turn it on or off for good
-- nix-forge: core, always on. Without it, check.yml never runs and nothing deploys.
-- cassini / ledger-rush, through GitOps ([GitOps and deploys](gitops-and-deploys.md)): edit `hosts/nixos/default.nix` by hand and change `my.services.cassini-release.enable = true;` (or `my.services.ledger-rush-release.enable = true;`) to `false`, then commit and push `staging`. Don't use `nixctl disable` for these two: the module files sit in subfolders, so `nixctl` guesses the option name from the path as `my.services.cassini-release.cassini-release`, finds no such line, and still prints `RESULT: OK` without changing anything (read from `tools/nixctl.sh`). For the same reason `nixctl map` lists them as `off` even though they are on.
+- nix-forge: always on (no on/off switch). Without it, check.yml never runs and nothing deploys.
+- cassini / ledger-rush, through GitOps ([GitOps and deploys](gitops-and-deploys.md)): edit `hosts/nixos/default.nix` by hand and change `my.cassini.cassini-release.enable = true;` (or `my.dev.ledger-rush-release.enable = true;`) to `false`, then commit and push `staging`. Don't use `nixctl disable` for these two: the module files sit in subfolders, so `nixctl` guesses the option name from the path as `my.cassini.cassini-release.cassini-release`, finds no such line, and still prints `RESULT: OK` without changing anything (read from `tools/nixctl.sh`). For the same reason `nixctl map` lists them as `off` even though they are on.
 
 ## Change its settings
 - **Another tool on a runner:** add it to `extraPackages` in the module, push.
 - **New token:** overwrite the token file (Hook it up, step 3) and restart the runner; `replace = true` handles re-registration.
-- **GPU access for nix-forge:** `serviceOverrides` in `modules/core/github-runner.nix`.
+- **GPU access for nix-forge:** `serviceOverrides` in `modules/dev/github-runner.nix`.
 
 ## Troubleshooting
 | Symptom | Cause | Check | Fix |

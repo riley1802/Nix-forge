@@ -1,6 +1,6 @@
 # Homepage
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/homepage.nix` · **Last checked:** 2026-12-07 (built and run from the config; not yet checked live on the desktop)
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/monitoring/homepage.nix` · **Last checked:** 2026-12-07 (built and run from the config; not yet checked live on the desktop)
 
 Homepage is one start page for everything you run on the tailnet. Each service is a card that opens it, with a status dot that turns green when the service answers. The top bar shows your drives, CPU temperature, and the date and time.
 
@@ -10,13 +10,13 @@ Homepage is one start page for everything you run on the tailnet. Each service i
 | Address | https://nixos.taile9f484.ts.net:3010 (tailnet only, no sign-in) |
 | Local port | 127.0.0.1:3010 (on this PC: http://127.0.0.1:3010) |
 | Unit | `homepage-dashboard.service` |
-| Config | `modules/services/homepage.nix` (cards, top bar, bookmarks, look) |
+| Config | `modules/monitoring/homepage.nix` (cards, top bar, bookmarks, look) |
 | Files it writes | `/etc/homepage-dashboard/*.yaml` (made by Nix on every deploy; don't edit them by hand) |
 | Secrets | `/var/lib/homepage-keys/keys.env`: Immich and Jellyfin API keys, root-only, **not in git**. Written by `pkexec homepage-keys` |
 | Start page | Chrome on the desktop opens it at startup (recommended policy `/etc/opt/chrome/policies/recommended/homepage.json`, changeable in Chrome's Settings) |
 
 ## How it's set up
-Sources: `modules/services/homepage.nix`, `modules/network/tailscale.nix`, the "Homepage plan" tab in your Homelab Map sheet.
+Sources: `modules/monitoring/homepage.nix`, `modules/network/tailscale.nix`, the "Homepage plan" tab in your Homelab Map sheet.
 
 - The stock NixOS `homepage-dashboard` module, official widgets only, no custom CSS or JavaScript.
 - It listens on `127.0.0.1:3010` only. Tailscale Serve gives HTTPS on port 3010 of the desktop's tailnet name, and the firewall accepts 3010 on `tailscale0` only. The home network can't reach it.
@@ -67,7 +67,7 @@ Added Dec 8, 2026: SearXNG and Crawl4AI (the local research tools you picked for
 
 Added Dec 17, 2026: Harrier embeddings and Qwen3 reranker ([cassini-knowledge](cassini-knowledge.md)).
 
-Added Dec 17, 2026: MiniCPM-OCR (document OCR for Cassini). The card lives in `modules/services/homepage.nix` inside `lib.optionals config.my.services.minicpm-ocr.enable` and only appears after you turn the service on.
+Added Dec 17, 2026: MiniCPM-OCR (document OCR for Cassini). The card lives in `modules/monitoring/homepage.nix` inside `lib.optionals config.my.cassini.minicpm-ocr.enable` and only appears after you turn the service on.
 
 Removed Dec 21, 2026, with the services: Nod, OpenHands, OpenHands Night.
 
@@ -99,7 +99,7 @@ Added Dec 7, 2026 (your picks): qBittorrent; Prometheus and Loki (removed again 
 - Search: start typing on the page to filter cards (Homepage's built-in quick launch).
 
 ## Change what's on it
-Everything is in `modules/services/homepage.nix`; a deploy rewrites the page.
+Everything is in `modules/monitoring/homepage.nix`; a deploy rewrites the page.
 
 - **Add a service:** copy a `card` block in the right group. `href` is the address you open (Serve HTTPS address, or `http://` plus the tailnet IP for plain HTTP pages, because Chrome forces HTTPS on `*.ts.net`). `siteMonitor` is the address the dot checks (loopback for desktop services).
 - **Add a widget:** only widgets from https://gethomepage.dev/widgets/. If it needs a key, add a line to `homepage-keys` and the file it writes, and use `{{HOMEPAGE_VAR_NAME}}` in the module.
@@ -117,7 +117,7 @@ pkexec systemctl stop homepage-dashboard
 ```sh
 pkexec systemctl start homepage-dashboard
 ```
-To turn it off for good: `my.services.homepage.enable = false;` in `hosts/nixos/default.nix`, then deploy. The Serve route on 3010 goes off with it.
+To turn it off for good: `my.monitoring.homepage.enable = false;` in `hosts/nixos/default.nix`, then deploy. The Serve route on 3010 goes off with it.
 
 ## Monitor it
 ```sh
@@ -142,7 +142,7 @@ The last one should say `200`.
 | Page looks old after a deploy | Browser cache | Ctrl+Shift+R | |
 
 ## Remove it
-Set `my.services.homepage.enable = false;` and deploy. Then, if you want the keys gone too: `pkexec rm -r /var/lib/homepage-keys`.
+Set `my.monitoring.homepage.enable = false;` and deploy. Then, if you want the keys gone too: `pkexec rm -r /var/lib/homepage-keys`.
 
 ## Tested
 Built from this config in a clean NixOS 26.05 evaluation on Dec 7, 2026, then run on its own: the page answered 200 with every group and bookmark, the white icons loaded locally, the disk reading worked and the ping check ran. Dec 7, 2026 additions (qBittorrent, Prometheus, Loki, desktop metrics and journal): built the same way, all five cards showed, and the qBittorrent card read live numbers from a stand-in qBittorrent on 127.0.0.1 with no key. The four new Tailscale routes were checked in the built serve script only. Not yet checked on the desktop itself: the live status dots, CPU temperature, the drives on `/vault`, `/data` and `/mnt/game-drive`, the Jellyfin and Immich numbers, and Chrome's start page.

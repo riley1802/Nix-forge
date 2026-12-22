@@ -1,6 +1,6 @@
 # Claude Code Remote Control
 
-**Devices:** NixOS desktop (`nixos`), Minty · **Module:** `modules/dev/claude-remote.nix` (desktop) · **Last checked:** 2026-12-06
+**Devices:** NixOS desktop (`nixos`), Minty · **Module:** `modules/agents/claude-remote.nix` (desktop) · **Last checked:** 2026-12-06
 
 An always-on `claude remote-control` server on the desktop, so Riley's Claude chats can open Claude Code sessions here at any time to read, edit, run and debug things. Sessions start in `~/duet-work`.
 
@@ -10,7 +10,7 @@ An always-on `claude remote-control` server on the desktop, so Riley's Claude ch
 | Address | none (it connects out to Claude; sessions are started from Claude chats) |
 | Local port | none |
 | Unit | `claude-remote-control.service` (a user unit: use `systemctl --user`) |
-| Config | `modules/dev/claude-remote.nix` |
+| Config | `modules/agents/claude-remote.nix` |
 | Data | `~/duet-work` (where sessions start) |
 | Secrets | `~/.claude/.credentials.json` (the Claude sign-in, made by `claude` itself; never in the repo) |
 
@@ -18,10 +18,10 @@ An always-on `claude remote-control` server on the desktop, so Riley's Claude ch
 
 ### How it's set up
 
-Sources: `modules/dev/claude-remote.nix`, `modules/core/overlays.nix`, `hosts/nixos/default.nix`, README "Claude Code Remote Control (dev/claude-remote)".
+Sources: `modules/agents/claude-remote.nix`, `modules/system/overlays.nix`, `hosts/nixos/default.nix`, README "Claude Code Remote Control (agents/claude-remote)".
 
 - `claude-code` 2.1.311 from the unstable pin. Remote Control from Claude chats needs 2.1.302 or newer; 26.05 has 2.1.223.
-- `~/duet-work` is made at boot (owner `rileyt`, mode 0755). The folder name is the option `my.dev.claude-remote.folder` (default `duet-work`, the same name Minty uses).
+- `~/duet-work` is made at boot (owner `rileyt`, mode 0755). The folder name is the option `my.agents.claude-remote.folder` (default `duet-work`, the same name Minty uses).
 - `users.users.rileyt.linger = true`: your user services start at boot, without a login.
 - User service `claude-remote-control`:
   - runs `claude remote-control` in `~/duet-work`
@@ -108,7 +108,7 @@ test -f ~/.claude/.credentials.json && echo signed-in
 
 The full deploy flow is in [GitOps and deploys](gitops-and-deploys.md); the `nixctl` commands are in [nixctl](nixctl.md).
 
-The line is `my.dev.claude-remote.enable = true;` in `hosts/nixos/default.nix`.
+The line is `my.agents.claude-remote.enable = true;` in `hosts/nixos/default.nix`.
 
 1. Go to the repo on `staging`.
    ```sh
@@ -118,9 +118,9 @@ The line is `my.dev.claude-remote.enable = true;` in `hosts/nixos/default.nix`.
    ```
 2. Flip the line.
    ```sh
-   nixctl disable dev/claude-remote
+   nixctl disable agents/claude-remote
    ```
-   (Back on: `nixctl enable dev/claude-remote`.)
+   (Back on: `nixctl enable agents/claude-remote`.)
 3. Check the config.
    ```sh
    nixctl check
@@ -135,9 +135,9 @@ The line is `my.dev.claude-remote.enable = true;` in `hosts/nixos/default.nix`.
 
 ### Change its settings
 
-In `modules/dev/claude-remote.nix` (or the host file), then the `staging` commit and push flow.
-- Different folder: set `my.dev.claude-remote.folder = "other-name";` in `hosts/nixos/default.nix`. Keep it the same as Minty's if both should match.
-- Claude Code version: comes from the unstable pin in `flake.lock` (`modules/core/overlays.nix`); updating `nixpkgs-unstable` updates it.
+In `modules/agents/claude-remote.nix` (or the host file), then the `staging` commit and push flow.
+- Different folder: set `my.agents.claude-remote.folder = "other-name";` in `hosts/nixos/default.nix`. Keep it the same as Minty's if both should match.
+- Claude Code version: comes from the unstable pin in `flake.lock` (`modules/system/overlays.nix`); updating `nixpkgs-unstable` updates it.
 
 ### Troubleshooting
 

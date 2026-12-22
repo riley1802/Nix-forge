@@ -22,7 +22,7 @@ Only if part A changed `backend/hub`. A hub change is not live until Nix-forge p
    ssh rileyt@nixos "nix flake prefetch github:riley1802/Cassini/<full sha> --json" | jq -r .hash
    ```
    This prints the same `sha256-...` value `fetchFromGitHub` expects (checked Dec 19 against the PR #48 pin: identical).
-3. In `modules/services/jarvis-hub/jarvis-hub.nix`, change `rev` and `hash`, and rewrite the comment above them in the existing style: what this pin adds (Cassini PR numbers, date), and what the pin before it was.
+3. In `modules/cassini/jarvis-hub/jarvis-hub.nix`, change `rev` and `hash`, and rewrite the comment above them in the existing style: what this pin adds (Cassini PR numbers, date), and what the pin before it was.
 4. Add a bullet to `docs/guides/jarvis-hub.md` ("How it's set up") saying what the new pin adds and any new setting. If part C already did this, skip.
 5. Commit, push the branch, open the PR into `staging` with the Before/After/How description. Title like `jarvis-hub: pin Cassini main at the merge of PR #<n> (<feature>)`.
 6. Wait for the checks (the desktop runner runs `nix flake check`, which runs the hub tests at the new commit).

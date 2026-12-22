@@ -33,17 +33,17 @@ pkgs.testers.runNixOSTest {
       { pkgs, nodes, ... }:
       {
         imports = [
-          ../modules/services/whats-running/whats-running.nix
-          ../modules/services/status-pages.nix
-          ../modules/core/settings.nix
-          ../modules/services/podman.nix
+          ../modules/monitoring/whats-running/whats-running.nix
+          ../modules/monitoring/status-pages.nix
+          ../modules/system/settings.nix
+          ../modules/system/podman.nix
           ./whats-running-ntfy.nix
         ];
         my = {
           tailnetHost = "machine.example";
-          services = {
+          system.podman.enable = true;
+          monitoring = {
             status-pages.enable = true;
-            podman.enable = true;
             whats-running = {
               enable = true;
               alerts = {
@@ -171,7 +171,7 @@ pkgs.testers.runNixOSTest {
 
       with subtest("our own unit is traced to its file"):
           group, item = find("whats-running")
-          assert item["from"] == "modules/services/whats-running/whats-running.nix", item
+          assert item["from"] == "modules/monitoring/whats-running/whats-running.nix", item
 
       with subtest("the alerter signs in to ntfy without sending anything"):
           machine.wait_until_succeeds("journalctl -u whats-running-alert | grep -q \"ntfy sign-in works, as user 'apps'\"")

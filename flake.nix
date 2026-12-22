@@ -63,7 +63,7 @@
         jarvis-hub = import ./checks/jarvis-hub.nix {
           pkgs = nixpkgs.legacyPackages.x86_64-linux;
           postgresql = inputs.self.nixosConfigurations.nixos.config.services.postgresql.package;
-          src = inputs.self.nixosConfigurations.nixos.config.my.services.jarvis-hub.source;
+          src = inputs.self.nixosConfigurations.nixos.config.my.cassini.jarvis-hub.source;
         };
         # The What's running page: its own tests, and its units in a test VM.
         whats-running = import ./checks/whats-running.nix {

@@ -1,6 +1,6 @@
 # Seerr
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/services/arr/seerr.nix` · **Last checked:** 2026-12-06
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/media/seerr.nix` · **Last checked:** 2026-12-06
 
 Seerr (formerly Jellyseerr) is the request page: pick a show or movie, and it hands the request to Sonarr or Radarr. It does not request music; add artists in [Lidarr](lidarr.md).
 
@@ -16,7 +16,7 @@ Seerr (formerly Jellyseerr) is the request page: pick a show or movie, and it ha
 
 ## How it's set up
 
-Source files: `modules/services/arr/seerr.nix`, `hosts/nixos/default.nix`, `README.md` ("Media stack"), `docs/agents/lessons.md` ("Media stack and PIA").
+Source files: `modules/media/seerr.nix`, `hosts/nixos/default.nix`, `README.md` ("Media stack"), `docs/agents/lessons.md` ("Media stack and PIA").
 
 - The stock NixOS `services.seerr` module runs it. The module comment says Jellyseerr's module was renamed to Seerr and the old name still works.
 - `openFirewall = false`; the repo opens TCP 5055 only on `tailscale0`. The home network and the VPN cannot reach it. There is no Tailscale Serve (HTTPS) route.
@@ -93,7 +93,7 @@ nixctl logs seerr
 
 ## Turn it on or off for good
 
-The line is `my.services.arr.seerr.enable = true;` in `hosts/nixos/default.nix`. Nothing else depends on Seerr.
+The line is `my.media.seerr.enable = true;` in `hosts/nixos/default.nix`. Nothing else depends on Seerr.
 
 1. Go to the repo on staging. Check: `git status` says `On branch staging`.
 
@@ -112,7 +112,7 @@ git pull
 2. Flip it (`disable` deletes the line, `enable` adds it). Check: `git diff` shows one line.
 
 ```sh
-nixctl disable services/arr/seerr
+nixctl disable media/seerr
 ```
 
 3. Commit and push; `check.yml` builds, `promote` moves `main`, Comin switches within about 60 seconds.
@@ -136,7 +136,7 @@ Then `systemctl is-active seerr.service`.
 ## Change its settings
 
 - Connections, users and request rules: in Seerr's own Settings pages. They survive restarts.
-- Port or firewall: `modules/services/arr/seerr.nix`, then commit and push on `staging`.
+- Port or firewall: `modules/media/seerr.nix`, then commit and push on `staging`.
 
 ## Troubleshooting
 
@@ -151,7 +151,7 @@ Then `systemctl is-active seerr.service`.
 ## Remove it
 
 1. Turn it off as above.
-2. To delete the code: remove `modules/services/arr/seerr.nix` and its line in `hosts/nixos/default.nix`, run `nixctl check`, then commit and push.
+2. To delete the code: remove `modules/media/seerr.nix` and its line in `hosts/nixos/default.nix`, run `nixctl check`, then commit and push.
 3. What stays: Seerr's state directory (shown by the `systemctl show` command above) with its users, requests and settings. No media is touched.
 4. To get it back: turn it on again; it reuses that directory.
 

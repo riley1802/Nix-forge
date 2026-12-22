@@ -1,6 +1,6 @@
 # nixctl
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/core/nixctl.nix` (script `tools/nixctl.sh`) · **Last checked:** 2026-12-06
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/system/nixctl.nix` (script `tools/nixctl.sh`) · **Last checked:** 2026-12-06
 
 `nixctl` is the one command for looking at and changing this computer's NixOS config safely. Every run ends with a `RESULT:` line (OK or FAIL) and usually a `NEXT:` line telling you what to do next.
 
@@ -10,14 +10,14 @@
 | Address | none (a terminal command) |
 | Local port | none |
 | Unit | none of its own; `apply` runs `nixctl-switch-to-configuration` and a `nixctl-revert` watcher as short-lived units |
-| Config | `tools/nixctl.sh`, `modules/core/nixctl.nix` |
+| Config | `tools/nixctl.sh`, `modules/system/nixctl.nix` |
 | Data | `~/.local/state/nixctl/` (`last.log`, lock file), works on the repo at `/etc/nixos` |
 | Secrets | none (it refuses edits under `secrets/`) |
 
 ## How it's set up
-Source files: `tools/nixctl.sh`, `modules/core/nixctl.nix`, `README.md`, `docs/agents/nix-agent.md`.
+Source files: `tools/nixctl.sh`, `modules/system/nixctl.nix`, `README.md`, `docs/agents/nix-agent.md`.
 
-- Installed for everyone as `/run/current-system/sw/bin/nixctl`. Always on (core module).
+- Installed for everyone as `/run/current-system/sw/bin/nixctl`. Always on (no on/off switch).
 - Works on the repo at `/etc/nixos` (override with `NIXCTL_REPO`) and the host file `hosts/<hostname>/default.nix`.
 - A sudo rule lets `rileyt` run `nixctl` as root **without a password**. So `apply`, `rollback` and `clean` never ask for one. Anything that can run commands as you can change the whole system through it.
 - Safety guards before `check`/`apply`: refuses edits to `hardware-configuration.nix`, anything in `secrets/`, a hand-edited `flake.lock`, any change to `system.stateVersion`, and anything that looks like a password or token written into a `.nix` file.
@@ -48,7 +48,7 @@ Every subcommand, from `nixctl help`:
 | `nixctl pkg remove NAME...` | Removes programs from that list | Uninstall a program |
 | `nixctl new GROUP/NAME "what"` | Makes a new, off module file `modules/GROUP/NAME.nix` | Start a new service module |
 | `nixctl enable GROUP/NAME` | Sets `my.GROUP.NAME.enable = true;` in `hosts/nixos/default.nix` | Turn a module on |
-| `nixctl disable GROUP/NAME` | Removes that module's enable line (core modules refuse) | Turn a module off |
+| `nixctl disable GROUP/NAME` | Removes that module's enable line (modules with no on/off switch refuse) | Turn a module off |
 
 ### Apply
 | Command | What it does | When to use it |
@@ -75,7 +75,7 @@ Check: the module is listed, state `off`.
 ```sh
 git -C /etc/nixos switch staging
 ```
-3. **Turn it on.** Put the module's name from the map in place of `GROUP/NAME` (for example `services/searxng`).
+3. **Turn it on.** Put the module's name from the map in place of `GROUP/NAME` (for example `agents/searxng`).
 ```sh
 nixctl enable GROUP/NAME
 ```
@@ -103,10 +103,10 @@ cat ~/.local/state/nixctl/last.log
 `last.log` is the full output of the last evaluate/build.
 
 ## Turn it on or off for good
-Core module, always on. Not something to turn off.
+Always on (no on/off switch). Not something to turn off.
 
 ## Change its settings
-Edit `tools/nixctl.sh` (the script) or `modules/core/nixctl.nix` (install and sudo rule), commit, push `staging`. The new version is on the system after the deploy. Environment variables it reads: `NIXCTL_REPO`, `NIXCTL_HOST`, `NIXCTL_SIMULATE=1` (dry run of apply/rollback, prints what it would do).
+Edit `tools/nixctl.sh` (the script) or `modules/system/nixctl.nix` (install and sudo rule), commit, push `staging`. The new version is on the system after the deploy. Environment variables it reads: `NIXCTL_REPO`, `NIXCTL_HOST`, `NIXCTL_SIMULATE=1` (dry run of apply/rollback, prints what it would do).
 
 ## Troubleshooting
 | Symptom | Cause | Check | Fix |
@@ -116,11 +116,11 @@ Edit `tools/nixctl.sh` (the script) or `modules/core/nixctl.nix` (install and su
 | `files in secrets/ were changed` | Guard | `git -C /etc/nixos status` | Secrets change only by hand with agenix; `nixctl undo` if accidental |
 | `rollback needs a clean tree` | Unsaved edits | `nixctl status` | `nixctl undo` first |
 | `sudo: a password is required` | Old system without the sudo rule | `sudo -l` | Run the bootstrap once: `pkexec nixos-rebuild switch --flake /etc/nixos` |
-| `map` shows a module `off` that is running; `disable` says OK but nothing changes; `enable` adds a line that then fails `nixctl check` | The module file sits in a subfolder (e.g. `modules/services/jarvis-voice/jarvis-voice.nix`). nixctl builds the option name from the path (`my.services.jarvis-voice.jarvis-voice`), which doesn't match the real line (`my.services.jarvis-voice.enable`) | `grep -n 'jarvis-voice' /etc/nixos/hosts/nixos/default.nix` | Edit the `enable` line in `hosts/nixos/default.nix` by hand |
+| `map` shows a module `off` that is running; `disable` says OK but nothing changes; `enable` adds a line that then fails `nixctl check` | The module file sits in a subfolder (e.g. `modules/cassini/jarvis-voice/jarvis-voice.nix`). nixctl builds the option name from the path (`my.cassini.jarvis-voice.jarvis-voice`), which doesn't match the real line (`my.cassini.jarvis-voice.enable`) | `grep -n 'jarvis-voice' /etc/nixos/hosts/nixos/default.nix` | Edit the `enable` line in `hosts/nixos/default.nix` by hand |
 | After `apply`, Comin later undoes it | `main` doesn't have the change | `git -C /etc/nixos status` | Push the change to `staging` |
 
 ## Remove it
-Core module; it stays. The state folder `~/.local/state/nixctl/` can be deleted any time; it is recreated.
+It has no on/off switch; it stays. The state folder `~/.local/state/nixctl/` can be deleted any time; it is recreated.
 
 ## Tested
 Not test-run. Riley asked on Dec 6, 2026 to skip running each command, so the commands above come from the config and haven't been run on the desktop yet. The read-only ones (status, logs, health checks) are safe to try first.

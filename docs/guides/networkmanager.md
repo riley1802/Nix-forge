@@ -16,13 +16,13 @@ NetworkManager brings up the desktop's wired (and any Wi-Fi) connection and keep
 
 ## How it's set up
 
-Sources: `modules/network/networkmanager.nix`, `modules/network/dnsproxy.nix`, `modules/core/users.nix`, `modules/core/settings.nix`, `hosts/nixos/default.nix`, README "System configuration".
+Sources: `modules/network/networkmanager.nix`, `modules/network/dnsproxy.nix`, `modules/system/users.nix`, `modules/system/settings.nix`, `hosts/nixos/default.nix`, README "System configuration".
 
 - `networking.networkmanager.enable = true`. Nothing else is set in this module.
 - `networking.networkmanager.dns = "none"` comes from the dnsproxy module, so NetworkManager never writes the router's DNS into `/etc/resolv.conf`.
 - `dnsproxy.service` starts before `NetworkManager-wait-online.service`, because the online check needs a working resolver.
 - The home-network cable is `enp132s0` (`my.lanInterface`). Firewall rules for the home network name that interface.
-- `rileyt` is in the `networkmanager` group (`modules/core/users.nix`), so you can change connections without `sudo`.
+- `rileyt` is in the `networkmanager` group (`modules/system/users.nix`), so you can change connections without `sudo`.
 - The PIA VPN (`pia` interface) and Tailscale (`tailscale0`) are set up by their own modules, not as NetworkManager profiles in this repo.
 
 ## Hook it up

@@ -30,27 +30,27 @@ Ports open right now (from the modules that are on in `hosts/nixos/default.nix`)
 | Interface | Port | Protocol | For | Module |
 |---|---|---|---|---|
 | tailscale0 | 22 | TCP | SSH | `network/openssh.nix` |
-| tailscale0 | 21118 | TCP | RustDesk direct access | `apps/rustdesk.nix` |
-| tailscale0 | 2283 | TCP | Immich | `services/immich.nix` |
-| tailscale0 | 5678 | TCP | n8n | `services/n8n.nix` |
-| tailscale0 | 2586 | TCP | ntfy | `services/ntfy.nix` |
-| tailscale0 | 11011 | TCP | Cleanuparr | `services/arr/cleanuparr.nix` |
-| tailscale0 | 8096 | TCP | Jellyfin | `services/arr/jellyfin.nix` |
-| tailscale0 | 5055 | TCP | Seerr | `services/arr/seerr.nix` |
-| tailscale0 | 6767 | TCP | Bazarr | `services/arr/bazarr.nix` |
-| tailscale0 | 7878 | TCP | Radarr | `services/arr/radarr.nix` |
-| tailscale0 | 8080 | TCP | qBittorrent web page | `services/arr/qbittorrent.nix` |
-| tailscale0 | 8686 | TCP | Lidarr | `services/arr/lidarr.nix` |
-| tailscale0 | 8989 | TCP | Sonarr | `services/arr/sonarr.nix` |
-| tailscale0 | 9696 | TCP | Prowlarr | `services/arr/prowlarr.nix` |
-| tailscale0 | 8086 | TCP | Cassini Harrier embeddings | `services/cassini-knowledge.nix` |
-| tailscale0 | 8110 | TCP | Cassini Qwen3 reranker | `services/cassini-knowledge.nix` |
+| tailscale0 | 21118 | TCP | RustDesk direct access | `desktop/rustdesk.nix` |
+| tailscale0 | 2283 | TCP | Immich | `apps/immich.nix` |
+| tailscale0 | 5678 | TCP | n8n | `apps/n8n.nix` |
+| tailscale0 | 2586 | TCP | ntfy | `apps/ntfy.nix` |
+| tailscale0 | 11011 | TCP | Cleanuparr | `media/cleanuparr.nix` |
+| tailscale0 | 8096 | TCP | Jellyfin | `media/jellyfin.nix` |
+| tailscale0 | 5055 | TCP | Seerr | `media/seerr.nix` |
+| tailscale0 | 6767 | TCP | Bazarr | `media/bazarr.nix` |
+| tailscale0 | 7878 | TCP | Radarr | `media/radarr.nix` |
+| tailscale0 | 8080 | TCP | qBittorrent web page | `media/qbittorrent.nix` |
+| tailscale0 | 8686 | TCP | Lidarr | `media/lidarr.nix` |
+| tailscale0 | 8989 | TCP | Sonarr | `media/sonarr.nix` |
+| tailscale0 | 9696 | TCP | Prowlarr | `media/prowlarr.nix` |
+| tailscale0 | 8086 | TCP | Cassini Harrier embeddings | `cassini/cassini-knowledge.nix` |
+| tailscale0 | 8110 | TCP | Cassini Qwen3 reranker | `cassini/cassini-knowledge.nix` |
 | enp132s0 | 1714–1764 | TCP and UDP | KDE Connect | `desktop/kdeconnect.nix` |
-| enp132s0 | 8096 | TCP | Jellyfin on home Wi-Fi | `services/arr/jellyfin.nix` |
+| enp132s0 | 8096 | TCP | Jellyfin on home Wi-Fi | `media/jellyfin.nix` |
 | pia | the forwarded torrent port | TCP and UDP | qBittorrent | `network/pia.nix` (added at run time) |
 
 Notes:
-- Ports 8112 (MiniCPM-OCR recognition) and 8113 (parse API) are in `services/minicpm-ocr` and `network/tailscale.nix` but stay off while `my.services.minicpm-ocr.enable` is false. When it is on, both open on `tailscale0` only.
+- Ports 8112 (MiniCPM-OCR recognition) and 8113 (parse API) are in `cassini/minicpm-ocr` and `network/tailscale.nix` but stay off while `my.cassini.minicpm-ocr.enable` is false. When it is on, both open on `tailscale0` only.
 - The torrent port is not fixed. `pia.nix` asks PIA for a forwarded port and adds a rule to the `nixos-fw` chain with the comment `pia-port-forward-tcp` / `pia-port-forward-udp`, on interface `pia` only.
 - Vaultwarden (8222), FreshRSS (8095), the Cassini hub (8443), SearXNG (8888) and Crawl4AI (11235) add no firewall line in their modules. They are reached through Tailscale Serve (see [Tailscale](tailscale.md)).
 

@@ -18,85 +18,85 @@ let
   routes = [
     {
       port = 2283;
-      on = config.my.services.immich.enable;
+      on = config.my.apps.immich.enable;
     }
     {
       port = 5678;
-      on = config.my.services.n8n.enable;
+      on = config.my.apps.n8n.enable;
     }
     {
       port = 2586;
-      on = config.my.services.ntfy.enable;
+      on = config.my.apps.ntfy.enable;
     }
     {
       port = 11011;
-      on = config.my.services.arr.cleanuparr.enable;
+      on = config.my.media.cleanuparr.enable;
     }
-    # Vaultwarden: tailnet only (services/vaultwarden.nix).
+    # Vaultwarden: tailnet only (apps/vaultwarden.nix).
     {
       port = 8222;
-      on = config.my.services.vaultwarden.enable;
+      on = config.my.apps.vaultwarden.enable;
     }
-    # FreshRSS: tailnet only, no sign-in (services/freshrss.nix).
+    # FreshRSS: tailnet only, no sign-in (apps/freshrss.nix).
     {
       port = 8095;
-      on = config.my.services.freshrss.enable;
+      on = config.my.apps.freshrss.enable;
     }
     # Cassini hub: tailnet only, sign-in required (jarvis-hub.nix).
     {
       port = 8443;
       target = 8093;
-      on = config.my.services.jarvis-hub.enable;
+      on = config.my.cassini.jarvis-hub.enable;
     }
-    # Homepage: tailnet only, no sign-in (services/homepage.nix).
+    # Homepage: tailnet only, no sign-in (monitoring/homepage.nix).
     {
       port = 3010;
-      on = config.my.services.homepage.enable;
+      on = config.my.monitoring.homepage.enable;
     }
-    # SearXNG: tailnet only, no sign-in (services/searxng.nix).
+    # SearXNG: tailnet only, no sign-in (agents/searxng.nix).
     {
       port = 8888;
-      on = config.my.services.searxng.enable;
+      on = config.my.agents.searxng.enable;
     }
     # Cassini knowledge: Harrier embeddings and Qwen3 reranker, CPU only
-    # (services/cassini-knowledge.nix).
+    # (cassini/cassini-knowledge.nix).
     {
       port = 8086;
-      on = config.my.services.cassini-knowledge.enable;
+      on = config.my.cassini.cassini-knowledge.enable;
     }
     {
       port = 8110;
-      on = config.my.services.cassini-knowledge.enable;
+      on = config.my.cassini.cassini-knowledge.enable;
     }
-    # Crawl4AI: tailnet only, token sign-in (services/crawl4ai.nix).
+    # Crawl4AI: tailnet only, token sign-in (agents/crawl4ai.nix).
     {
       port = 11235;
-      on = config.my.services.crawl4ai.enable;
+      on = config.my.agents.crawl4ai.enable;
     }
     # Desktop node exporter and journal gateway: tailnet only, no sign-in,
-    # read-only (services/status-pages.nix); Homepage cards, like Minty's.
+    # read-only (monitoring/status-pages.nix); Homepage cards, like Minty's.
     {
       port = 9100;
-      on = config.my.services.status-pages.enable;
+      on = config.my.monitoring.status-pages.enable;
     }
     {
       port = 19531;
-      on = config.my.services.status-pages.enable;
+      on = config.my.monitoring.status-pages.enable;
     }
     # What's running: tailnet only, no sign-in, read-only
-    # (services/whats-running).
+    # (monitoring/whats-running).
     {
       port = 8098;
-      on = config.my.services.whats-running.enable;
+      on = config.my.monitoring.whats-running.enable;
     }
-    # MiniCPM-OCR recognition (llama-server) and parse API (services/minicpm-ocr).
+    # MiniCPM-OCR recognition (llama-server) and parse API (cassini/minicpm-ocr).
     {
-      port = config.my.services.minicpm-ocr.port;
-      on = config.my.services.minicpm-ocr.enable;
+      port = config.my.cassini.minicpm-ocr.port;
+      on = config.my.cassini.minicpm-ocr.enable;
     }
     {
-      port = config.my.services.minicpm-ocr.parsePort;
-      on = config.my.services.minicpm-ocr.enable;
+      port = config.my.cassini.minicpm-ocr.parsePort;
+      on = config.my.cassini.minicpm-ocr.enable;
     }
   ];
   # The one public route: Funnel on 443 serves only Cassini's passkey file
@@ -105,7 +105,7 @@ let
   # that the port really serves that file for the app; anything else there
   # (on Dec 2 2026 it was nixctl-bridge) turns Funnel off instead. Funnel also
   # needs the "funnel" attribute for this machine in the tailnet policy.
-  hub = config.my.services.jarvis-hub;
+  hub = config.my.cassini.jarvis-hub;
   funnelOn = hub.enable && hub.passkey.rpId != "" && hub.passkey.appCertSha256 != [ ];
   funnelPort = 443;
   funnelTarget = hub.passkey.filePort;

@@ -38,7 +38,7 @@ Server `https://nixos.taile9f484.ts.net:2586`. Riley's rule: **"observed silence
 | `uptime` | What's running (`whats-running-alert`) | a service crashed or its address stopped answering 3 looks in a row (once), and when it is back (quiet) |
 | `movies`, `shows`, `music` | Radarr, Sonarr, Lidarr | something was imported |
 
-- What the `uptime` alerts watch: each desktop module adds its own address with `my.services.whats-running.checks`; the Pi-hole checks are in `hosts/nixos/default.nix`. Not covered: the whole desktop off, ntfy itself down, Minty, and services with no web address that hang without crashing.
+- What the `uptime` alerts watch: each desktop module adds its own address with `my.monitoring.whats-running.checks`; the Pi-hole checks are in `hosts/nixos/default.nix`. Not covered: the whole desktop off, ntfy itself down, Minty, and services with no web address that hang without crashing.
 - Posting needs the `apps` token. On Minty it is `~/.config/overnight-agent/ntfy-token`; use it in a header, never print it: `curl -fsS -H "Authorization: Bearer $(cat ~/.config/overnight-agent/ntfy-token)" -d "MESSAGE" https://nixos.taile9f484.ts.net:2586/TOPIC`.
 - A new topic needs a line in the encrypted access list (`tools/ntfy-add-topic.sh` on the desktop, then a PR). Riley does the secret part.
 
