@@ -607,14 +607,14 @@ Vaultwarden is a Bitwarden-compatible password server.
 - **Full guide:** [guides/vaultwarden.md](guides/vaultwarden.md)
 
 ### What's running
-A read-only page of every service, container and listening program, who started each one and which file it came from. Red means crashed or stopped, purple means nothing in your config put it there. Same page for Minty, without the config check.
+A read-only page of every service, container and listening program, who started each one and which file it came from. Red means crashed, stopped or not answering, purple means nothing in your config put it there. Same page for Minty, without the config check. On the desktop it also tells your phone (ntfy topic `uptime`) when a service crashes or stops answering, and quietly when it's back.
 
 - **Where:** <https://nixos.taile9f484.ts.net:8098> and, for Minty, <https://rileys-minty.taile9f484.ts.net:8098> (tailnet only)
-- **Unit:** `whats-running`, `whats-running-collect` (both computers)
-- **Restart:** `pkexec systemctl restart whats-running-collect whats-running`
-- **Health:** `systemctl is-active whats-running whats-running-collect`
+- **Unit:** `whats-running`, `whats-running-collect` (both computers), `whats-running-alert` (desktop, the phone alerts)
+- **Restart:** `pkexec systemctl restart whats-running-collect whats-running whats-running-alert`
+- **Health:** `systemctl is-active whats-running whats-running-collect whats-running-alert`; the page says "Phone alerts: on" under the title
 - **Minty install:** `bash minty/whats-running/install.sh` from a Nix-forge clone
-- **Key file:** none
+- **Key file:** none of its own. The alerter gets only the `apps_token` line of `/run/agenix/ntfy-passwords`
 - **Full guide:** [guides/whats-running.md](guides/whats-running.md)
 
 ## Minty

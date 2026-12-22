@@ -326,7 +326,7 @@ pkexec cat /run/agenix/ntfy-passwords
 | `movies` | Radarr | A movie file is imported |
 | `shows` | Sonarr | An episode file is imported |
 | `music` | Lidarr | A release is imported |
-| `uptime` | Uptime Kuma | A monitor changes state |
+| `uptime` | Uptime Kuma, and What's running | Kuma: a monitor changes state. What's running: a service crashes or stops answering, and when it is back |
 | `backup` | The nightly n8n workflow export | A run fails (a good night sends nothing) |
 
 A grab, which is the moment a torrent is added, does not notify. An
