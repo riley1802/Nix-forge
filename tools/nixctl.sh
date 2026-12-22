@@ -234,7 +234,7 @@ update_checkout() {
   local behind branch f temp=0 rebased=1
   local temp_msg="nixctl: unsaved edits (temporary)" log=$STATE/sync.log
   git_q remote get-url origin >/dev/null 2>&1 || return 0
-  if ! GIT_TERMINAL_PROMPT=0 timeout 20 git -C "$REPO" fetch -q origin main 2>"$log"; then
+  if ! GIT_TERMINAL_PROMPT=0 timeout 20 git -C "$REPO" fetch -q origin 2>"$log"; then
     say "WARNING: could not fetch origin/main; only checked against the last copy seen"
   fi
   git_q rev-parse -q --verify refs/remotes/origin/main >/dev/null || return 0

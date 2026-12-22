@@ -316,7 +316,7 @@ Run this once per repo. It's large, so confirm the planned module tree with Rile
    SKILL=<this skill's SKILL.md path>
    x() { awk -v b="<!-- BEGIN $1 -->" -v e="<!-- END $1 -->" '$0==b{f=1;next} $0==e{f=0} f' "$SKILL" | sed '1d;$d'; }
    mkdir -p tools && x tools/nixctl.sh > tools/nixctl.sh && x cfgdiff.sh > /tmp/cfgdiff.sh && chmod +x tools/nixctl.sh /tmp/cfgdiff.sh
-   sha256sum tools/nixctl.sh   # must be 778c9e7a8fa1b8a2a9ae01cb8464ef4b55fd988fcf940f2f570680e26a507ea1
+   sha256sum tools/nixctl.sh   # must be 41b1308fb6e14397e1e354ced33e0214b8afe56fa105d3e570dd4f5ffff120e6
    ```
 
    If you can't read the skill file from disk, copy the R7 blocks exactly and check the hash. A wrong hash means a copy error.
@@ -876,7 +876,7 @@ update_checkout() {
   local behind branch f temp=0 rebased=1
   local temp_msg="nixctl: unsaved edits (temporary)" log=$STATE/sync.log
   git_q remote get-url origin >/dev/null 2>&1 || return 0
-  if ! GIT_TERMINAL_PROMPT=0 timeout 20 git -C "$REPO" fetch -q origin main 2>"$log"; then
+  if ! GIT_TERMINAL_PROMPT=0 timeout 20 git -C "$REPO" fetch -q origin 2>"$log"; then
     say "WARNING: could not fetch origin/main; only checked against the last copy seen"
   fi
   git_q rev-parse -q --verify refs/remotes/origin/main >/dev/null || return 0
