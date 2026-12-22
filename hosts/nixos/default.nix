@@ -76,7 +76,6 @@
     config.my.cassini.cassini-signing-key.certSha256
   ];
   my.cassini.cassini-signing-key.enable = true; # Cassini app's signing key, decrypted and checked at boot
-  my.cassini.cassini-move.enable = true; # One-time Jarvis-to-Cassini move of the database, role and voice folder on deploy (temporary; docs/guides/cassini-move.md)
   my.cassini.cassini-release.enable = true; # Cassini runner: signs and publishes release APKs; off until its token file exists
   my.dev.ledger-rush-signing-key.enable = true; # Ledger Rush's signing key, decrypted and checked at boot
   my.dev.ledger-rush-release.enable = true; # Ledger Rush runner: signs and publishes release APKs; off until its token file exists

@@ -31,8 +31,8 @@
 # Immich uses (Riley's pick, Dec 1 2026, on the condition that it causes no
 # harm). The hub signs in over the local socket as the "cassini" system user
 # (peer auth); the database and role are made by postgresql-setup. Until the
-# Dec 2026 restructure they were called "jarvis"; cassini/cassini-move moved
-# them once, on the deploy that renamed them.
+# Dec 2026 restructure they were called "jarvis"; a one-time unit renamed
+# them on that deploy (docs/guides/cassini-move.md).
 # Any change to this module's ensureDatabases or ensureUsers restarts
 # Postgres, and Immich with it, for a few seconds: postgresql.service is
 # partOf postgresql.target, which requires postgresql-setup, so restarting
@@ -105,11 +105,10 @@ let
   cassini = pkgs.fetchFromGitHub {
     owner = "riley1802";
     repo = "Cassini";
-    # Cassini main at the merge of PR #60 (Dec 21 2026): the hub reads its settings as
-    # CASSINI_*, with the old JARVIS_* names as a fallback until a later PR drops them.
-    # The pin before this (0f0cf7e) was the merge of PR #57 (card topic matching).
-    rev = "3c97e8cd302b9005c6b0e704b7b806b7a3493fe2";
-    hash = "sha256-Eehcoo4+dkSmMbTI5KaJMp/1+87T8hxe/bf4UTUMdBE=";
+    # Cassini main at the merge of PR #61 (Dec 22 2026): the hub reads only the
+    # CASSINI_* settings. The pin before this (3c97e8c) was the merge of PR #60.
+    rev = "da94cd3a8dc3db614a230b760131e84237418ce1";
+    hash = "sha256-WrqCBKsoVBd9EaUx1hT7mfosVA5ov8XJc7fAt11s43A=";
   };
   src = "${cassini}/backend/hub";
   hardening = {
