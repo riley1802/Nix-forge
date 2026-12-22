@@ -25,7 +25,7 @@ let
   groupMembers = [
     user
   ]
-  ++ lib.optional config.my.cassini.jarvis-hub.enable "jarvis"
+  ++ lib.optional config.my.cassini.cassini-hub.enable "cassini"
   ++ lib.optional config.my.cassini.cassini-knowledge.enable "cassini-knowledge";
 in
 {
@@ -33,7 +33,7 @@ in
     enable = lib.mkEnableOption "Cassini's /data layout (knowledge folder, search-index tablespace, cache)";
     indexRoles = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = [ "jarvis" ];
+      default = [ "cassini" ];
       description = "Postgres roles allowed to create tables in the cassini_index tablespace (when the role exists).";
     };
   };

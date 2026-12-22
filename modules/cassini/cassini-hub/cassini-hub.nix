@@ -7,7 +7,7 @@
 # The code lives in the Cassini repo (backend/hub), and only there (Riley's
 # pick, Dec 15 2026; Cassini is public so nothing needs a token to fetch it).
 # This module fetches it at the commit pinned below (`source`): a hub change
-# is a Cassini PR, then a Nix-forge PR that moves the pin. checks.jarvis-hub
+# is a Cassini PR, then a Nix-forge PR that moves the pin. checks.cassini-hub
 # runs Cassini's hub tests at that same commit.
 #
 # Models: PolyStrata on Minty (port 8090, over the tailnet), one model loaded
@@ -27,10 +27,12 @@
 # Funnel (Riley's pick, Dec 2 2026). Both stay off until passkey.appCertSha256
 # holds the app's signing key; until then only the PIN works.
 #
-# Database: a "jarvis" database in the desktop's existing Postgres, the one
+# Database: a "cassini" database in the desktop's existing Postgres, the one
 # Immich uses (Riley's pick, Dec 1 2026, on the condition that it causes no
-# harm). The hub signs in over the local socket as the "jarvis" system user
-# (peer auth); the database and role are made by postgresql-setup.
+# harm). The hub signs in over the local socket as the "cassini" system user
+# (peer auth); the database and role are made by postgresql-setup. Until the
+# Dec 2026 restructure they were called "jarvis"; cassini/cassini-move moved
+# them once, on the deploy that renamed them.
 # Any change to this module's ensureDatabases or ensureUsers restarts
 # Postgres, and Immich with it, for a few seconds: postgresql.service is
 # partOf postgresql.target, which requires postgresql-setup, so restarting
@@ -44,7 +46,7 @@
   ...
 }:
 let
-  cfg = config.my.cassini.jarvis-hub;
+  cfg = config.my.cassini.cassini-hub;
   hp = config.my.monitoring.homepage.link;
   port = 8093;
   assetlinksPort = cfg.passkey.filePort;
@@ -103,12 +105,11 @@ let
   cassini = pkgs.fetchFromGitHub {
     owner = "riley1802";
     repo = "Cassini";
-    # Cassini main at the merge of PR #57 (Dec 21 2026): a card asked for in chat only picks
-    # an item whose topic the writer can actually see (title, feed, first 800 characters),
-    # and is told not to invent the link. On top of PRs #54 to #56.
-    # The pin before this (e2040e4) was the merge of PR #56.
-    rev = "0f0cf7ecced765b9a8114fa6ce03609120882c43";
-    hash = "sha256-czbJ2MK7Fva6r/uDr6AvWRY+sjP7N444wd7/7c+ghxA=";
+    # Cassini main at the merge of PR #60 (Dec 21 2026): the hub reads its settings as
+    # CASSINI_*, with the old JARVIS_* names as a fallback until a later PR drops them.
+    # The pin before this (0f0cf7e) was the merge of PR #57 (card topic matching).
+    rev = "3c97e8cd302b9005c6b0e704b7b806b7a3493fe2";
+    hash = "sha256-Eehcoo4+dkSmMbTI5KaJMp/1+87T8hxe/bf4UTUMdBE=";
   };
   src = "${cassini}/backend/hub";
   hardening = {
@@ -124,13 +125,13 @@ let
   };
 in
 {
-  options.my.cassini.jarvis-hub = {
+  options.my.cassini.cassini-hub = {
     enable = lib.mkEnableOption "the Cassini hub (chat from the app to the models on Minty)";
     source = lib.mkOption {
       type = lib.types.str;
       default = src;
       readOnly = true;
-      description = "The hub's code: Cassini's backend/hub at the pinned commit (checks.jarvis-hub tests it).";
+      description = "The hub's code: Cassini's backend/hub at the pinned commit (checks.cassini-hub tests it).";
     };
     polystrataUrl = lib.mkOption {
       type = lib.types.str;
@@ -248,7 +249,7 @@ in
       # Phone alert when this stops answering (monitoring/whats-running).
       my.monitoring.whats-running.checks."Cassini hub" = {
         url = "http://127.0.0.1:8093/v1/health";
-        unit = "jarvis-hub.service";
+        unit = "cassini-hub.service";
       };
 
       # The hub's own PolyStrata key (Riley's pick, Dec 15 2026); root-only,
@@ -272,73 +273,76 @@ in
             group = "root";
           };
 
-      users.users.jarvis = {
+      # The same uid and gid the "jarvis" user and group had, so nothing the
+      # old user owned needs a new owner after the rename (Dec 2026).
+      users.users.cassini = {
         isSystemUser = true;
-        group = "jarvis";
+        uid = 970;
+        group = "cassini";
       };
-      users.groups.jarvis = { };
+      users.groups.cassini.gid = 965;
 
       # Same server as Immich; only a database and a role are added.
       services.postgresql = {
         enable = true;
-        ensureDatabases = [ "jarvis" ];
+        ensureDatabases = [ "cassini" ];
         ensureUsers = [
           {
-            name = "jarvis";
+            name = "cassini";
             ensureDBOwnership = true;
           }
         ];
       };
 
-      systemd.services.jarvis-hub = {
+      systemd.services.cassini-hub = {
         description = "Cassini hub on 127.0.0.1:${toString port}";
         # The voice is wanted, not required: the hub still starts if it is
         # down, and a voice turn then tells the phone why.
         after = [
           "network-online.target"
           "postgresql-setup.service"
-          "jarvis-voice.service"
+          "cassini-voice.service"
         ];
         wants = [
           "network-online.target"
-          "jarvis-voice.service"
+          "cassini-voice.service"
         ];
         requires = [ "postgresql-setup.service" ];
         wantedBy = [ "multi-user.target" ];
         environment = {
-          JARVIS_DB_DSN = "postgresql:///jarvis?host=/run/postgresql";
-          JARVIS_ROUTER_URL = "http://127.0.0.1:8091";
+          CASSINI_DB_DSN = "postgresql:///cassini?host=/run/postgresql";
+          CASSINI_ROUTER_URL = "http://127.0.0.1:8091";
           # The hub's model client is still called Flint in its code; it now
           # talks to PolyStrata, which serves every model.
-          JARVIS_FLINT_URL = cfg.polystrataUrl;
-          JARVIS_FLINT_KEY_FILE = "%d/polystrata-key";
-          JARVIS_MODE_MODELS = lib.concatStringsSep "," (
+          CASSINI_FLINT_URL = cfg.polystrataUrl;
+          CASSINI_FLINT_KEY_FILE = "%d/polystrata-key";
+          CASSINI_MODE_MODELS = lib.concatStringsSep "," (
             lib.mapAttrsToList (mode: model: "${mode}=${model}") cfg.modeModels
           );
-          JARVIS_AUTO_PHONE_MODEL = cfg.autoPhoneModel;
+          CASSINI_AUTO_PHONE_MODEL = cfg.autoPhoneModel;
           # Tap to talk. The app turns speech into text on the phone (voice.text). Nothing
           # listens on 8089 any more (the desktop's Nemotron was removed Dec 21 2026); apps
           # that still stream audio (0.5.1 and older) get stt_down.
           # Chatterbox on 8092 speaks the reply.
-          JARVIS_STT_URL = "http://127.0.0.1:8089";
-          JARVIS_TTS_URL = "http://127.0.0.1:8092";
+          CASSINI_STT_URL = "http://127.0.0.1:8089";
+          CASSINI_TTS_URL = "http://127.0.0.1:8092";
           # Schedule: which desktop timers to show, and when each next fires.
-          JARVIS_SCHEDULE_TIMERS = builtins.toJSON scheduleTimers;
-          JARVIS_SYSTEMD_ANALYZE = "${config.systemd.package}/bin/systemd-analyze";
-          JARVIS_FRESHRSS_URL = cfg.freshrssUrl;
-          JARVIS_FRESHRSS_USER = cfg.freshrssUser;
+          CASSINI_SCHEDULE_TIMERS = builtins.toJSON scheduleTimers;
+          CASSINI_SYSTEMD_ANALYZE = "${config.systemd.package}/bin/systemd-analyze";
+          CASSINI_FRESHRSS_URL = cfg.freshrssUrl;
+          CASSINI_FRESHRSS_USER = cfg.freshrssUser;
         }
         // lib.optionalAttrs passkeysOn {
-          JARVIS_RP_ID = cfg.passkey.rpId;
-          JARVIS_APP_CERTS = lib.concatStringsSep "," cfg.passkey.appCertSha256;
+          CASSINI_RP_ID = cfg.passkey.rpId;
+          CASSINI_APP_CERTS = lib.concatStringsSep "," cfg.passkey.appCertSha256;
         }
         // lib.optionalAttrs (cfg.freshrssPasswordFile != null) {
-          JARVIS_FRESHRSS_PASSWORD_FILE = "%d/freshrss-api-password";
+          CASSINI_FRESHRSS_PASSWORD_FILE = "%d/freshrss-api-password";
         };
         serviceConfig = {
           ExecStart = "${python}/bin/python3 -I ${src}/main.py --host 127.0.0.1 --port ${toString port}";
-          User = "jarvis";
-          Group = "jarvis";
+          User = "cassini";
+          Group = "cassini";
           Restart = "always";
           RestartSec = 2;
           LoadCredential = [

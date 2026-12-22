@@ -2,7 +2,7 @@
 
 **Device:** NixOS desktop (`nixos`) · **Module:** `modules/cassini/minicpm-ocr/minicpm-ocr.nix` · **Last checked:** 2026-12-17
 
-**Status: ON once this change deploys.** Recognition runs on the GTX 1660 SUPER next to Jarvis's voice, with the Q6_K model, everything on the GPU, context 4,096, and the model unloaded after 5 idle minutes. The numbers come from a hand test on Dec 17, 2026 (below); the service itself has not run yet.
+**Status: ON once this change deploys.** Recognition runs on the GTX 1660 SUPER next to Cassini's voice, with the Q6_K model, everything on the GPU, context 4,096, and the model unloaded after 5 idle minutes. The numbers come from a hand test on Dec 17, 2026 (below); the service itself has not run yet.
 
 MiniCPM-OCR 1.0 turns document images and PDFs into Markdown. Recognition runs in llama.cpp on the GTX 1660 SUPER, with idle unload via `--sleep-idle-seconds`. Full pages go through OpenBMB's layout step first (PaddleX on the CPU), then the recognizer.
 
@@ -29,7 +29,7 @@ Sources: `modules/cassini/minicpm-ocr/minicpm-ocr.nix`, `packages/llama-cpp-upst
 
 ### GPU picture on Dec 17, 2026 (from `nvidia-smi` during this work)
 - **RTX 3050** — PCI `00000000:02:00.0`, UUID `GPU-d80211d0-ecb1-e279-4f4d-34c53d278895`, 6,144 MiB total; about 3,728 MiB used (Nemotron, since removed, and the display), about 2,400 MiB free.
-- **GTX 1660 SUPER** — PCI `00000000:85:00.0`, UUID `GPU-f2ae9716-6783-f900-4fed-c05b9cb3a6aa`, 6,144 MiB total. Earlier the same day [Jarvis's voice](jarvis-voice.md) was using about 4,045 MiB. At 15:54 local the voice unit exited 143 (SIGTERM); this change did not stop it. After that the card showed about 2 MiB used.
+- **GTX 1660 SUPER** — PCI `00000000:85:00.0`, UUID `GPU-f2ae9716-6783-f900-4fed-c05b9cb3a6aa`, 6,144 MiB total. Earlier the same day [Cassini's voice](cassini-voice-tts.md) was using about 4,045 MiB. At 15:54 local the voice unit exited 143 (SIGTERM); this change did not stop it. After that the card showed about 2 MiB used.
 - Q6_K plus the F16 projector is about 1.5 GB of weights before KV cache.
 
 ### The test behind the numbers (Dec 17, 2026, by hand, not the service)
@@ -37,14 +37,14 @@ Sources: `modules/cassini/minicpm-ocr/minicpm-ocr.nix`, `packages/llama-cpp-upst
 
 | Setup | GPU | Load | Process VRAM peak | Card free (before, after load, lowest) | Seconds per page (plain, table, scan) |
 |---|---|---|---|---|---|
-| Q6_K, all on GPU, c4096 (this config) | 1660 SUPER, jarvis-voice resident | 3.2 s | 1,780 MiB | 2,566, 894, 786 | 10.0, 7.1, 6.6 |
+| Q6_K, all on GPU, c4096 (this config) | 1660 SUPER, cassini-voice resident | 3.2 s | 1,780 MiB | 2,566, 894, 786 | 10.0, 7.1, 6.6 |
 | Q6_K, all on GPU, c4096 | 3050, Nemotron stopped by its own guard | 1.2 s | 1,724 MiB | 2,084, 3,048, 2,955 | 9.1, 5.4, 5.0 |
 | Q8_0, encoder on CPU, c8192 | 3050 | 3.4 s | 1,018 MiB | 2,115, 1,094, 1,092 | 34.5, 30.4, 27.5 |
 | Q8_0, encoder on CPU, c8192 | 1660 SUPER | 1.6 s | 1,006 MiB | 2,566, 1,562, 1,560 | 34.8, 31.6, 28.5 |
 
 - On the 3050, loading Q6_K with Nemotron resident left under 416 MiB free, so Nemotron's own guard stopped it. That is why this config uses the 1660.
 - Accuracy (character error rate): plain text 6.9% (mostly math wrapper marks, not wrong words), table 7.3% against the table part of the text layer (the text layer scrambles cell order), scan 0.23% against a hand transcription. Output text was identical in every setup.
-- With the card holding jarvis-voice (3,178 MiB idle, 3,392 MiB while rendering), OCR at its 1,780 MiB peak leaves about 577 MiB free in the worst case, above the 384 MiB floor.
+- With the card holding cassini-voice (3,178 MiB idle, 3,392 MiB while rendering), OCR at its 1,780 MiB peak leaves about 577 MiB free in the worst case, above the 384 MiB floor.
 
 ## What can be changed
 All in `hosts/nixos/default.nix`: `capMiB` (peak was 1,780), `reserveMiB`, `floorMiB`, `idleSeconds` (300), and `enable`. The GPU is the 1660 SUPER because the 3050 drives the screens.

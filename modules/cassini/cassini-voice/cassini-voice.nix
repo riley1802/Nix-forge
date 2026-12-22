@@ -1,4 +1,4 @@
-# Jarvis's voice: Chatterbox Turbo text-to-speech on the GTX 1660 SUPER,
+# Cassini's voice: Chatterbox Turbo text-to-speech on the GTX 1660 SUPER,
 # picked by Riley by ear on Dec 1 2026 over Qwen3-TTS and Kokoro.
 #
 # The voice is voice.flac, a 6.6 s clip that Qwen3-TTS VoiceDesign made from
@@ -22,7 +22,7 @@
 # is ready. packages/gpu-vram-guard runs it on the 1660 SUPER only (by
 # UUID), so the RTX 3050 that drives the display is never used.
 #
-# Each start writes its output to /var/lib/jarvis-voice-tts/service.log (the
+# Each start writes its output to /var/lib/cassini-voice/service.log (the
 # start before it is kept as service.log.1), world-readable, because the
 # GitHub runner cannot read the journal; tts-check prints it on failure.
 #
@@ -30,8 +30,10 @@
 # owned by "nobody". systemd 262 keeps such a directory on an id-mapped
 # mount, and that mount is noexec, so PyTorch's own libraries in the venv
 # could not load ("failed to map segment from shared object"). The state
-# directory is therefore a fresh one, /var/lib/jarvis-voice-tts, made by
-# the fixed user. The old one (about 6 GB of venv) is unused; removing it
+# directory is therefore a fresh one, made by the fixed user: it was
+# /var/lib/jarvis-voice-tts and became /var/lib/cassini-voice in the Dec 2026
+# restructure (cassini/cassini-move moved it once, venv and weights included;
+# the venv only points at the Nix store, so it needs no rebuild). The old one (about 6 GB of venv) is unused; removing it
 # needs sudo. Each start still logs the mount flags and a test map of one
 # torch library. There is no start limit: a unit locked out by it needs sudo
 # to start again, and a deploy does not start a failed unit, so it retries
@@ -43,9 +45,9 @@
   ...
 }:
 let
-  cfg = config.my.cassini.jarvis-voice;
+  cfg = config.my.cassini.cassini-voice;
   port = 8092;
-  stateDir = "/var/lib/jarvis-voice-tts";
+  stateDir = "/var/lib/cassini-voice";
   smi = "${lib.getBin config.hardware.nvidia.package}/bin/nvidia-smi";
 
   # GTX 1660 SUPER, from `nvidia-smi -L` on this machine.
@@ -64,7 +66,7 @@ let
   requirements = ./requirements.txt;
 
   run = pkgs.writeShellApplication {
-    name = "jarvis-voice";
+    name = "cassini-voice";
     runtimeInputs = [
       pkgs.coreutils
       pkgs.gpu-vram-guard
@@ -74,7 +76,7 @@ let
       cd ${stateDir}
       if [[ -f service.log ]]; then mv -f service.log service.log.1; fi
       exec > >(tee service.log) 2>&1
-      echo "jarvis-voice starting $(date -Is)"
+      echo "cassini-voice starting $(date -Is)"
       export HOME=${stateDir} HF_HOME=${stateDir}/hf NUMBA_CACHE_DIR=${stateDir}/numba
       export UV_CACHE_DIR=${stateDir}/uv-cache UV_PYTHON_DOWNLOADS=never
       export HF_HUB_DISABLE_TELEMETRY=1 TOKENIZERS_PARALLELISM=false
@@ -118,7 +120,7 @@ let
 
       exec gpu-vram-guard --smi ${smi} --gpu ${gpu} --expect 1660 \
         --cap ${toString capMiB} --reserve ${toString reserveMiB} \
-        --floor ${toString floorMiB} --label jarvis-voice \
+        --floor ${toString floorMiB} --label cassini-voice \
         -- venv/bin/python -I ${./server.py} \
         --host 127.0.0.1 --port ${toString port} \
         --voice ${./voice.flac} --revision ${revision} \
@@ -127,37 +129,40 @@ let
   };
 in
 {
-  options.my.cassini.jarvis-voice.enable =
-    lib.mkEnableOption "Jarvis's voice, Chatterbox Turbo text-to-speech on the GTX 1660 SUPER";
+  options.my.cassini.cassini-voice.enable =
+    lib.mkEnableOption "Cassini's voice, Chatterbox Turbo text-to-speech on the GTX 1660 SUPER";
 
   config = lib.mkIf cfg.enable {
     assertions = [
       {
         assertion = config.my.system.nvidia.enable;
-        message = "cassini/jarvis-voice needs system/nvidia (nixctl enable system/nvidia)";
+        message = "cassini/cassini-voice needs system/nvidia (nixctl enable system/nvidia)";
       }
     ];
 
     # A fixed user (not DynamicUser) so the state directory and its
     # service.log are readable by the GitHub runner.
-    users.users.jarvis-voice = {
+    # The same uid and gid the "jarvis-voice" user and group had, so the
+    # state directory keeps its owner after the rename (Dec 2026).
+    users.users.cassini-voice = {
       isSystemUser = true;
-      group = "jarvis-voice";
+      uid = 972;
+      group = "cassini-voice";
       home = stateDir;
     };
-    users.groups.jarvis-voice = { };
+    users.groups.cassini-voice.gid = 968;
 
-    systemd.services.jarvis-voice = {
-      description = "Jarvis's voice: Chatterbox Turbo TTS (GTX 1660 SUPER)";
+    systemd.services.cassini-voice = {
+      description = "Cassini's voice: Chatterbox Turbo TTS (GTX 1660 SUPER)";
       after = [ "network-online.target" ];
       wants = [ "network-online.target" ];
       wantedBy = [ "multi-user.target" ];
       # No start limit: a locked-out unit needs sudo to start again.
       startLimitIntervalSec = 0;
       serviceConfig = {
-        User = "jarvis-voice";
-        Group = "jarvis-voice";
-        StateDirectory = "jarvis-voice-tts";
+        User = "cassini-voice";
+        Group = "cassini-voice";
+        StateDirectory = "cassini-voice";
         StateDirectoryMode = "0755";
         UMask = "0022";
         WorkingDirectory = stateDir;

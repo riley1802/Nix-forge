@@ -5,7 +5,7 @@
 }:
 
 # Runs a GPU program on one chosen card and stops it before it can starve that
-# card of VRAM. Used by cassini/jarvis-voice and cassini/minicpm-ocr.
+# card of VRAM. Used by cassini/cassini-voice and cassini/minicpm-ocr.
 #
 #   gpu-vram-guard --smi PATH --gpu PCI_BUS_ID_OR_UUID --expect NAME_PART \
 #     --cap MIB --reserve MIB --floor MIB --label NAME -- COMMAND [ARGS...]

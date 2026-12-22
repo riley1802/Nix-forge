@@ -60,10 +60,10 @@
       # Tests that `nix flake check` runs (check.yml).
       checks.x86_64-linux = {
         # The Cassini hub's.
-        jarvis-hub = import ./checks/jarvis-hub.nix {
+        cassini-hub = import ./checks/cassini-hub.nix {
           pkgs = nixpkgs.legacyPackages.x86_64-linux;
           postgresql = inputs.self.nixosConfigurations.nixos.config.services.postgresql.package;
-          src = inputs.self.nixosConfigurations.nixos.config.my.cassini.jarvis-hub.source;
+          src = inputs.self.nixosConfigurations.nixos.config.my.cassini.cassini-hub.source;
         };
         # The What's running page: its own tests, and its units in a test VM.
         whats-running = import ./checks/whats-running.nix {

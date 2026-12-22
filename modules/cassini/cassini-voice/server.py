@@ -1,6 +1,6 @@
-"""Jarvis's voice: Chatterbox Turbo behind an OpenAI-style speech endpoint.
+"""Cassini's voice: Chatterbox Turbo behind an OpenAI-style speech endpoint.
 
-Run by modules/services/jarvis-voice/jarvis-voice.nix:
+Run by modules/cassini/cassini-voice/cassini-voice.nix:
 
   server.py --host 127.0.0.1 --port 8092 --voice voice.flac --revision SHA --ffmpeg PATH
 
@@ -113,7 +113,7 @@ def encode(audio, sr, fmt, ffmpeg):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "jarvis-voice"
+    server_version = "cassini-voice"
 
     def send(self, code, body, ctype="application/json", headers=None):
         if isinstance(body, (dict, list)):

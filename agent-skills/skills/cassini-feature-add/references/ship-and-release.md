@@ -22,9 +22,9 @@ Only if part A changed `backend/hub`. A hub change is not live until Nix-forge p
    ssh rileyt@nixos "nix flake prefetch github:riley1802/Cassini/<full sha> --json" | jq -r .hash
    ```
    This prints the same `sha256-...` value `fetchFromGitHub` expects (checked Dec 19 against the PR #48 pin: identical).
-3. In `modules/cassini/jarvis-hub/jarvis-hub.nix`, change `rev` and `hash`, and rewrite the comment above them in the existing style: what this pin adds (Cassini PR numbers, date), and what the pin before it was.
-4. Add a bullet to `docs/guides/jarvis-hub.md` ("How it's set up") saying what the new pin adds and any new setting. If part C already did this, skip.
-5. Commit, push the branch, open the PR into `staging` with the Before/After/How description. Title like `jarvis-hub: pin Cassini main at the merge of PR #<n> (<feature>)`.
+3. In `modules/cassini/cassini-hub/cassini-hub.nix`, change `rev` and `hash`, and rewrite the comment above them in the existing style: what this pin adds (Cassini PR numbers, date), and what the pin before it was.
+4. Add a bullet to `docs/guides/cassini-hub.md` ("How it's set up") saying what the new pin adds and any new setting. If part C already did this, skip.
+5. Commit, push the branch, open the PR into `staging` with the Before/After/How description. Title like `cassini-hub: pin Cassini main at the merge of PR #<n> (<feature>)`.
 6. Wait for the checks (the desktop runner runs `nix flake check`, which runs the hub tests at the new commit).
 7. Tell Riley: "Pin PR #<n> is green. Say merge to deploy it." Wait for "merge", then merge it.
 
@@ -39,10 +39,10 @@ After the pin PR (or part C) merges:
    ```
    Green means the desktop switched. Nothing within 10 minutes counts as failed.
 3. Hub health: `curl -s https://nixos.taile9f484.ts.net:8443/v1/health`.
-4. If the feature added a migration step: `ssh rileyt@nixos "psql -d jarvis -Atc 'select max(step) from schema_steps'"` should print the new step number.
+4. If the feature added a migration step: `ssh rileyt@nixos "psql -d cassini -Atc 'select max(step) from schema_steps'"` should print the new step number.
 5. If the feature added a desktop service: `ssh rileyt@nixos "systemctl is-active <unit>"`.
 6. Anything red: stop, show Riley the failing step and its error line, and the fix you propose. A rollback is a `git revert` PR into `staging`, only after he says so.
-7. Live run: make the new feature do its job once for real on the desktop (send the new protocol message, call the new tool from chat, or let its watcher's slot come round), then read the hub's log: `ssh rileyt@nixos "journalctl -u jarvis-hub -n 80 --no-pager"`. If the journal asks for a password, say so and ask Riley to look instead. Unit tests passing is not this check: the Cards PRs (Dec 19) had every test green while nothing had yet talked to the real FreshRSS or written a real card.
+7. Live run: make the new feature do its job once for real on the desktop (send the new protocol message, call the new tool from chat, or let its watcher's slot come round), then read the hub's log: `ssh rileyt@nixos "journalctl -u cassini-hub -n 80 --no-pager"`. If the journal asks for a password, say so and ask Riley to look instead. Unit tests passing is not this check: the Cards PRs (Dec 19) had every test green while nothing had yet talked to the real FreshRSS or written a real card.
 
 ## 4. Release (only if the app changed; his version number)
 

@@ -124,6 +124,6 @@ Dec 17 2026, from the built package, before this is deployed. Both servers were 
 ## Related
 - [SearXNG](searxng.md) — search before you embed or re-rank.
 - [Crawl4AI](crawl4ai.md) — read pages after search.
-- [Cassini hub](jarvis-hub.md) — the app; knowledge plumbing is still being wired.
+- [Cassini hub](cassini-hub.md) — the app; knowledge plumbing is still being wired.
 - [Tailscale](tailscale.md) — Serve routes for 8086 and 8110.
 - [Homepage](homepage.md) — AI group cards.

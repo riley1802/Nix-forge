@@ -206,26 +206,26 @@ Immich is the self-hosted photo and video backup and gallery.
 - **Key file:** none in this repo
 - **Full guide:** [guides/immich.md](guides/immich.md)
 
-### Cassini hub (jarvis-hub)
+### Cassini hub (cassini-hub)
 The Cassini hub is the one service the Cassini app on your phone talks to.
 
 - **Where:** NixOS desktop (`nixos`); `https://nixos.taile9f484.ts.net:8443` (tailnet only). The app's live connection is `wss://nixos.taile9f484.ts.net:8443/v1/ws`
-- **Unit:** `jarvis-hub.service`, `cassini-assetlinks.service`; helpers `tailscale-serve.service`, `tailscale-funnel.service`
-- **Restart:** `sudo systemctl restart jarvis-hub.service`
-- **Health:** `systemctl status jarvis-hub.service --no-pager`
+- **Unit:** `cassini-hub.service`, `cassini-assetlinks.service`; helpers `tailscale-serve.service`, `tailscale-funnel.service`
+- **Restart:** `sudo systemctl restart cassini-hub.service`
+- **Health:** `systemctl status cassini-hub.service --no-pager`
 - **Key file:** `secrets/cassini-hub-polystrata.age`, the hub's own PolyStrata key. Models: Auto and Fast Qwen3.6, Smart Qwen4, Flint Flint (PolyStrata on Minty). Code: Cassini's `backend/hub`, pinned in the module
-- **Full guide:** [guides/jarvis-hub.md](guides/jarvis-hub.md)
+- **Full guide:** [guides/cassini-hub.md](guides/cassini-hub.md)
 
 ### Cassini cards
 Hourly cards from your FreshRSS feeds, written by Qwen3.6, from 10 AM to midnight Central. They show in the Cassini app once the Cards tab is placed. A missing card is a skipped slot, not a made-up story.
 
 - **Where:** Cassini hub on the NixOS desktop; FreshRSS at `127.0.0.1:8095`
 - **Turn off:** leave `secrets/freshrss-api-password.age` unset, or stop the hub. Without that secret the hub reports FreshRSS isn't set up and writes no cards
-- **When a card is missing:** `journalctl -u jarvis-hub -n 80 --no-pager` and look for `Cards slot` or `skipped:`
+- **When a card is missing:** `journalctl -u cassini-hub -n 80 --no-pager` and look for `Cards slot` or `skipped:`
 - **Full guide:** [guides/cassini-cards.md](guides/cassini-cards.md)
 
 ### Agent access (password-free service control)
-Lets the user `rileyt` (and so agents working as him) start, stop, restart and reset-failed a fixed list of units with no password, and run read-only `psql -d jarvis` checks. No passwordless sudo or root; `pkexec` still asks, and every other unit and action still prompts.
+Lets the user `rileyt` (and so agents working as him) start, stop, restart and reset-failed a fixed list of units with no password, and run read-only `psql -d cassini` checks. No passwordless sudo or root; `pkexec` still asks, and every other unit and action still prompts.
 
 - **Where:** NixOS desktop (`nixos`)
 - **Unit:** `cassini-db-readonly.service` and `.timer` (the read-only database role)
@@ -258,21 +258,21 @@ Harrier embeddings and a Qwen3 re-ranker for Cassini's knowledge base, both on t
 Tap the orb in Cassini. The phone turns what you say into text on the phone itself (Moonshine), sends the text to the hub, and the reply is spoken on the phone that tapped last.
 
 - **Where:** NixOS desktop (`nixos`). Voice `http://127.0.0.1:8092`, hub `http://127.0.0.1:8093`
-- **Unit:** `jarvis-voice.service`, `jarvis-hub.service`. The hub starts after the voice and still starts if it is down
-- **Restart:** `pkexec systemctl restart jarvis-hub.service` (and the same for `jarvis-voice`)
+- **Unit:** `cassini-voice.service`, `cassini-hub.service`. The hub starts after the voice and still starts if it is down
+- **Restart:** `pkexec systemctl restart cassini-hub.service` (and the same for `cassini-voice`)
 - **Health:** `curl -s http://127.0.0.1:8092/health` (503 while the voice is loading), `curl -s http://127.0.0.1:8093/v1/health`
 - **Key file:** none
 - **Full guide:** [guides/cassini-voice.md](guides/cassini-voice.md)
 
-### Jarvis's voice (Chatterbox TTS)
-Text-to-speech for Jarvis: Chatterbox Turbo on the GTX 1660 SUPER, with an OpenAI-style speech API.
+### Cassini's voice (Chatterbox TTS)
+Text-to-speech for Cassini: Chatterbox Turbo on the GTX 1660 SUPER, with an OpenAI-style speech API.
 
 - **Where:** NixOS desktop (`nixos`)
-- **Unit:** `jarvis-voice.service`
-- **Restart:** `sudo systemctl restart jarvis-voice.service`
+- **Unit:** `cassini-voice.service`
+- **Restart:** `sudo systemctl restart cassini-voice.service`
 - **Health:** `curl -s http://127.0.0.1:8092/health`
 - **Key file:** none (no API key yet)
-- **Full guide:** [guides/jarvis-voice.md](guides/jarvis-voice.md)
+- **Full guide:** [guides/cassini-voice-tts.md](guides/cassini-voice-tts.md)
 
 ### Jellyfin
 Jellyfin is the home media server: it plays the TV shows, movies and music that Sonarr, Radarr and Lidarr put in the library.
@@ -355,7 +355,7 @@ Every night at 4 AM, a JSON copy of every n8n workflow, 30 nights kept: the safe
 - **Full guide:** [guides/n8n-export.md](guides/n8n-export.md)
 
 ### MiniCPM-OCR (document OCR)
-**Status: ON after the next deploy.** Recognition runs on the GTX 1660 SUPER next to Jarvis's voice (Q6_K, context 4,096, VRAM cap 1,900 MiB) and unloads the model after 5 idle minutes.
+**Status: ON after the next deploy.** Recognition runs on the GTX 1660 SUPER next to Cassini's voice (Q6_K, context 4,096, VRAM cap 1,900 MiB) and unloads the model after 5 idle minutes.
 
 - **Where:** NixOS desktop (`nixos`); parse API on the tailnet at `https://nixos.taile9f484.ts.net:8113` once on
 - **Units:** `minicpm-ocr.service` (recognition), `minicpm-ocr-parse.service` (layout + markdown)
@@ -409,7 +409,7 @@ The desktop has two NVIDIA cards (6 GB each) plus Intel's built-in graphics.
 
 - **Where:** NixOS desktop (`nixos`)
 - **Unit:** none of its own (kernel driver, loaded at boot because the desktop's X server setting uses `nvidia`)
-- **Restart:** `sudo systemctl restart jarvis-voice.service`
+- **Restart:** `sudo systemctl restart cassini-voice.service`
 - **Health:** `nvidia-smi`
 - **Key file:** none
 - **Full guide:** [guides/nvidia-and-gpus.md](guides/nvidia-and-gpus.md)

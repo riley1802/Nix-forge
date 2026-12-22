@@ -1,4 +1,4 @@
-# Checks Jarvis's voice (modules/cassini/jarvis-voice) on the desktop: it
+# Checks Cassini's voice (modules/cassini/cassini-voice) on the desktop: it
 # speaks the same script as the voice samples, times it, and prints the clip
 # as base64 (artifact downloads are not reachable from where Claude reads the
 # result).
@@ -27,10 +27,10 @@ jobs:
           done
           if ! curl -fsS "$url/health"; then
             echo; echo "== not ready; the service says:"
-            systemctl status --no-pager jarvis-voice.service 2>&1 | head -12 || true
-            tail -n 60 /var/lib/jarvis-voice-tts/service.log.1 2>/dev/null || true
+            systemctl status --no-pager cassini-voice.service 2>&1 | head -12 || true
+            tail -n 60 /var/lib/cassini-voice/service.log.1 2>/dev/null || true
             echo "-- latest start:"
-            tail -n 80 /var/lib/jarvis-voice-tts/service.log 2>/dev/null || true
+            tail -n 80 /var/lib/cassini-voice/service.log 2>/dev/null || true
             exit 1
           fi
           echo

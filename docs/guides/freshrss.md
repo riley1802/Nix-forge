@@ -15,7 +15,7 @@ FreshRSS is one feed reader for news, blogs, YouTube channels and subreddits, re
 | Secrets | none in this repo. The API password is set by you in the web page |
 
 ## How it's set up
-Sources: `modules/apps/freshrss.nix`, `modules/network/tailscale.nix`, `modules/cassini/jarvis-hub/jarvis-hub.nix` (shared Postgres note).
+Sources: `modules/apps/freshrss.nix`, `modules/network/tailscale.nix`, `modules/cassini/cassini-hub/cassini-hub.nix` (shared Postgres note).
 
 - nginx listens on `127.0.0.1:8095` only. Tailscale Serve gives HTTPS on 8095 of the tailnet name. `baseUrl` is `https://nixos.taile9f484.ts.net:8095`.
 - Sign-in: none (`authType = "none"`). The tailnet is the lock: anyone on it lands in the `admin` user. Riley's pick.

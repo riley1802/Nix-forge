@@ -118,7 +118,7 @@ nixctl logs github-runner-ledger-rush
 | cassini runner `inactive`, no error | Token file missing | `systemctl status github-runner-cassini.service --no-pager` | Add the token (Hook it up) |
 | Registration error in the journal | Token expired or lacks Administration permission | `journalctl -u github-runner-cassini.service -n 50 --no-pager` | Make a new token, overwrite the file, restart |
 | Runner Offline on GitHub but service active | Network or GitHub outage | `journalctl -u github-runner-nix-forge.service -n 50 --no-pager` | Restart the service |
-| A job can't see logs (`journalctl` empty inside a job) | The runner can't read the journal (`docs/agents/lessons.md`) | none | Have the service write a world-readable log file, as jarvis-voice does |
+| A job can't see logs (`journalctl` empty inside a job) | The runner can't read the journal (`docs/agents/lessons.md`) | none | Have the service write a world-readable log file, as cassini-voice does |
 
 ## Remove it
 1. Turn off the release module(s) and push.

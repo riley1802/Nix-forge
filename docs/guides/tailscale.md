@@ -18,13 +18,13 @@ Tailscale is the private network (the "tailnet", `taile9f484.ts.net`) that joins
 
 ### How it's set up
 
-Sources: `modules/network/tailscale.nix`, `modules/network/dnsproxy.nix`, `modules/cassini/jarvis-hub/jarvis-hub.nix`, `hosts/nixos/default.nix`, README "System configuration".
+Sources: `modules/network/tailscale.nix`, `modules/network/dnsproxy.nix`, `modules/cassini/cassini-hub/cassini-hub.nix`, `hosts/nixos/default.nix`, README "System configuration".
 
 - `services.tailscale.enable = true`, with manual login and no automatically provisioned auth key (README).
 - `extraSetFlags = [ "--accept-dns=false" ]`: Tailscale never replaces the desktop's resolver, [dnsproxy](dnsproxy.md). MagicDNS still answers at `100.100.100.100`, and dnsproxy asks it for names under `taile9f484.ts.net`.
 - `tailscale-serve.service` (oneshot, runs once at boot and stays "active"): waits up to 120 s for the node to be `Running`, then runs `tailscale serve --bg --yes --https=PORT http://127.0.0.1:TARGET` for each active route, runs `serve off` for retired ports, and fails if any active port is missing from `tailscale serve status`. It retries every 10 s on failure (up to 6 starts in 15 minutes).
 - `tailscale-funnel.service` (oneshot, after `tailscale-serve`): publishes port 443 to the internet, but only after checking that `127.0.0.1:8097/.well-known/assetlinks.json` really is Cassini's passkey file for app `dev.riley.cassini`. If the check fails it turns Funnel off and fails. When passkeys are off it makes sure Funnel is off.
-- Funnel is on now, because the Cassini hub is on and `my.cassini.jarvis-hub.passkey.rpId` and `appCertSha256` are set in `hosts/nixos/default.nix`. Funnel also needs the `funnel` attribute for this machine in the tailnet policy (Tailscale admin console).
+- Funnel is on now, because the Cassini hub is on and `my.cassini.cassini-hub.passkey.rpId` and `appCertSha256` are set in `hosts/nixos/default.nix`. Funnel also needs the `funnel` attribute for this machine in the tailnet policy (Tailscale admin console).
 
 Every Serve route. Each module declares its own (`my.network.tailscale.routes = lib.mkOrder N [ { port = PORT; on = cfg.enable; } ];`, outside its `mkIf`); `tailscale.nix` turns them into one Serve script, so serve, serve-off and the status check cannot drift:
 
@@ -36,7 +36,7 @@ Every Serve route. Each module declares its own (`my.network.tailscale.routes = 
 | https://nixos.taile9f484.ts.net:11011 | 127.0.0.1:11011 | Cleanuparr | yes |
 | https://nixos.taile9f484.ts.net:8222 | 127.0.0.1:8222 | [Vaultwarden](vaultwarden.md) | yes |
 | https://nixos.taile9f484.ts.net:8095 | 127.0.0.1:8095 | [FreshRSS](freshrss.md) | yes |
-| https://nixos.taile9f484.ts.net:8443 | 127.0.0.1:8093 | [Cassini hub](jarvis-hub.md) | yes |
+| https://nixos.taile9f484.ts.net:8443 | 127.0.0.1:8093 | [Cassini hub](cassini-hub.md) | yes |
 | https://nixos.taile9f484.ts.net:3010 | 127.0.0.1:3010 | [Homepage](homepage.md) | yes |
 | https://nixos.taile9f484.ts.net:9100 | 127.0.0.1:9100 | Node exporter, `/metrics` (no sign-in) | yes, since Dec 7 |
 | https://nixos.taile9f484.ts.net:19531 | 127.0.0.1:19531 | [Journal gateway](journal-gateway-desktop.md), `/browse` (no sign-in) | yes, since Dec 7 |

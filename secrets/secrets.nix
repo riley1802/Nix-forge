@@ -15,9 +15,9 @@ in
   "pia-credentials.age".publicKeys = recipients;
   "ntfy-auth.age".publicKeys = recipients;
   "ntfy-passwords.age".publicKeys = recipients;
-  # The Cassini hub's own PolyStrata key (modules/cassini/jarvis-hub), Dec 15 2026.
+  # The Cassini hub's own PolyStrata key (modules/cassini/cassini-hub), Dec 15 2026.
   "cassini-hub-polystrata.age".publicKeys = recipients;
-  # FreshRSS API password for Cassini Cards (modules/cassini/jarvis-hub). Riley creates it.
+  # FreshRSS API password for Cassini Cards (modules/cassini/cassini-hub). Riley creates it.
   "freshrss-api-password.age".publicKeys = recipients;
   # Cassini's app signing key and its password (modules/cassini/cassini-signing-key).
   # Losing both copies means the installed app can't be updated.
