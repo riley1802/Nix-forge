@@ -160,7 +160,19 @@ let
   '';
   # The alerter may only talk to this computer and to the addresses it checks.
   hostOf = url: lib.head (builtins.match "http://([0-9.]+)([:/].*)?" url);
-  reachable = lib.unique (lib.mapAttrsToList (_: c: hostOf c.url) cfg.checks);
+  # A container's 127.0.0.1 port is rewritten by Podman to the container's own
+  # address before the address filter sees it, so Podman's network has to be
+  # allowed too, or every container check times out (Crawl4AI, Dec 21 2026).
+  # Podman's default network is 10.88.0.0/16 unless its settings name another.
+  # https://github.com/containers/common/blob/main/docs/containers.conf.5.md
+  podmanSubnets =
+    let
+      net = config.virtualisation.podman.defaultNetwork.settings;
+    in
+    if net ? subnets then map (s: s.subnet) net.subnets else [ "10.88.0.0/16" ];
+  reachable =
+    lib.unique (lib.mapAttrsToList (_: c: hostOf c.url) cfg.checks)
+    ++ lib.optionals config.virtualisation.podman.enable podmanSubnets;
 in
 {
   options.my.services.whats-running = {
