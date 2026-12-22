@@ -56,6 +56,7 @@
   my.infra.loki.enable = true; # Loki: one year of logs, 127.0.0.1:3100, searched in Grafana
   my.infra.fluent-bit.enable = true; # Fluent Bit: sends the journal to Loki
   my.infra.portainer.enable = true; # Portainer: container dashboard, HTTPS on :9443 through Tailscale Serve
+  my.infra.restructure-read.enable = true; # One-time read of Kuma monitors and n8n port users for the restructure; report in ~/restructure-live-read.txt (temporary)
   my.infra.agent-access.enable = true; # Agents: password-free start/stop/restart of a fixed list of units, read-only Postgres role on the jarvis database; see docs/guides/agent-access.md
   my.services.podman.enable = true; # Podman: container engine, with a Docker-compatible socket
   my.services.immich.enable = true; # Immich: self-hosted photo/video backup and gallery
