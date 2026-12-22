@@ -13,7 +13,8 @@ let
   # local port when it differs from the tailnet port.
   # Retired serve ports: 19999 Netdata, 7575 homarr, 8081–8082 llama.cpp,
   # 8084–8085 breeze-tts, 8087 kokoro, 8088 open-webui, 8083 Spark, 4310 Nod,
-  # 8100–8101 OpenHands — modules removed.
+  # 8100–8101 OpenHands, 3001 Uptime Kuma, 3000 Grafana, 9443 Portainer,
+  # 9090 Prometheus, 3100 Loki — modules removed.
   routes = [
     {
       port = 2283;
@@ -28,16 +29,8 @@ let
       on = config.my.services.ntfy.enable;
     }
     {
-      port = 3001;
-      on = config.my.services.uptime-kuma.enable;
-    }
-    {
       port = 11011;
       on = config.my.services.arr.cleanuparr.enable;
-    }
-    {
-      port = 3000;
-      on = config.my.infra.grafana.enable;
     }
     # Vaultwarden: tailnet only (services/vaultwarden.nix).
     {
@@ -49,12 +42,6 @@ let
       port = 8095;
       on = config.my.services.freshrss.enable;
     }
-    # Portainer: tailnet only; it holds the Podman socket (infra/portainer.nix).
-    {
-      port = 9443;
-      target = 9000;
-      on = config.my.infra.portainer.enable;
-    }
     # Cassini hub: tailnet only, sign-in required (jarvis-hub.nix).
     {
       port = 8443;
@@ -65,16 +52,6 @@ let
     {
       port = 3010;
       on = config.my.services.homepage.enable;
-    }
-    # Prometheus and Loki: tailnet only, no sign-in, for Homepage links
-    # (Riley's pick, Dec 7 2026). Grafana stays the way to read the data.
-    {
-      port = 9090;
-      on = config.my.infra.prometheus.enable;
-    }
-    {
-      port = 3100;
-      on = config.my.infra.loki.enable;
     }
     # SearXNG: tailnet only, no sign-in (services/searxng.nix).
     {
@@ -146,6 +123,11 @@ let
     4310
     8100
     8101
+    3001
+    3000
+    9443
+    9090
+    3100
   ];
   retired =
     retiredPortsExplicit ++ map (route: route.port) (builtins.filter (route: !route.on) routes);

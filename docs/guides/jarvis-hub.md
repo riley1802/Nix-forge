@@ -183,7 +183,7 @@ Set these in `hosts/nixos/default.nix` (same GitOps steps as above):
 | `my.services.jarvis-hub.passkey.appId` | `"dev.riley.cassini"` | Do not change: a new id is a new app and breaks its passkeys |
 | `my.services.jarvis-hub.passkey.appCertSha256` | Cassini key fingerprint | Empty list turns passkeys, the public file and Funnel off; only the PIN works |
 
-The hub port 8093 and the file port 8097 are fixed in the module (8097 is read-only; 8094 belongs to [nixctl-bridge](nixctl-bridge.md)).
+The hub port 8093 and the file port 8097 are fixed in the module (8097 is read-only).
 
 ## Troubleshooting
 | Symptom | Cause | Check | Fix |

@@ -21,7 +21,7 @@ Every disk:
 
 | Mount | Disk | Filesystem | Identified by | Holds |
 |---|---|---|---|---|
-| `/` | root NVMe | ext4 | UUID `04a6e43e-03ed-417e-822e-dfe2f6a54647` | the system, `/nix/store`, `/var/lib` (Prometheus, Loki, Postgres...), `/games/steam-library` |
+| `/` | root NVMe | ext4 | UUID `04a6e43e-03ed-417e-822e-dfe2f6a54647` | the system, `/nix/store`, `/var/lib` (Postgres and the services' own data), `/games/steam-library` |
 | `/boot` | EFI partition | vfat | UUID `66F2-6531` | boot menu (systemd-boot) |
 | swap | | swap | UUID `df1c31b5-ca63-4f39-8e52-b4f7c84cb712` | swap |
 | `/vault` | SSD labeled "vault" | ext4 | UUID `f279aaed-ae58-47e8-9629-d6654c68a0e9` | `/vault/immich` (photos), older backups (`/vault/home-backup`), the `/vault/media` view |

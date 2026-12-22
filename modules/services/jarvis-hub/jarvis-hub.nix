@@ -201,8 +201,9 @@ in
       };
       filePort = lib.mkOption {
         type = lib.types.port;
-        # 8094 is nixctl-bridge's. Sharing it put the bridge on Funnel on
-        # Dec 2 2026; tailscale-funnel now checks this port serves the file.
+        # Not 8094: on Dec 2 2026 nixctl-bridge (removed Dec 2026) shared it
+        # and ended up on Funnel; tailscale-funnel now checks this port serves
+        # the file.
         default = 8097;
         readOnly = true;
         description = "Loopback port of the passkey file (assetlinks.py); Tailscale Funnel publishes it on 443.";

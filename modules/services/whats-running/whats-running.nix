@@ -40,7 +40,7 @@ let
     );
 
   # services.<name>.enable = true in one of our files. This is what names the
-  # file for units that NixOS itself defines (Jellyfin, Uptime Kuma, ...).
+  # file for units that NixOS itself defines (Jellyfin, Immich, ...).
   turnedOnIn =
     name:
     let

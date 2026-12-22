@@ -2,7 +2,7 @@
 
 This repository is the NixOS configuration for the `nixos` workstation. It
 defines a KDE Plasma desktop, dual-NVIDIA graphics, OpenSSH over the tailnet,
-ntfy, n8n, Immich, Uptime Kuma, and a torrent media stack.
+ntfy, n8n, Immich, and a torrent media stack.
 qBittorrent and Prowlarr lookups use a Private Internet Access WireGuard tunnel. The
 rest of the desktop stays on the home network.
 
@@ -28,25 +28,23 @@ modules/core/home.nix             Home Manager NixOS module (useGlobalPkgs, back
 modules/dev/shell.nix             interactive `nix dev` command
 modules/dev/android-testing.nix   Android SDK, emulator, Studio, Maestro + mobile-mcp for the coding agents
 modules/dev/claude-remote.nix     always-on Claude Code Remote Control, so Claude chats can work here
-modules/infra/                    Prometheus, Grafana, Loki, Fluent Bit (more infra services move here)
+modules/infra/                    agent-access (more infra services move here)
 modules/hardware/                 NVIDIA driver, vault disk, data disk, game drive
-modules/desktop/                  Plasma, Cinnamon (off), KDE Connect, Chrome DNS policy
+modules/desktop/                  Plasma, KDE Connect, Chrome DNS policy
 modules/network/                  Tailscale, DNS, SSH, NetworkManager, PIA, firewall
 modules/services/arr/             Sonarr, Radarr, Lidarr, Bazarr, Prowlarr, Seerr,
                                   qBittorrent, Cleanuparr, Jellyfin, lidarr-drive,
                                   and the shared media directories
-modules/services/                 Immich, n8n, ntfy, Uptime Kuma, Podman,
-                                  nixctl-bridge, homelab-ask-bot, status-pages,
-                                  minicpm-ocr, message-router, jarvis-voice
-modules/services/homelab-ask-bot.nix
+modules/services/                 Immich, n8n, ntfy, Podman, status-pages,
+                                  whats-running, minicpm-ocr, message-router,
+                                  jarvis-voice
 modules/services/status-pages.nix
 modules/apps/                     openlogi.nix, rustdesk.nix
 agent-skills/                     skills for Riley's local agents, linked in on Minty
-packages/                         Lidarr build, agy, homelab-ask-bot, setfit,
+packages/                         Lidarr build, agy, setfit,
                                   gpu-vram-guard, llama-cpp-cpu, llama-cpp-upstream,
                                   llama-cpp (only as the base of llama-cpp-upstream)
 packages/agy.nix
-packages/homelab-ask-bot/
 .github/workflows/check.yml       lint, build, promote on the nix-forge runner
 tools/nixctl.sh                   the nixctl command
 AGENTS.md                         short nixctl loader for agents
@@ -73,10 +71,6 @@ by `nixos-generate-config` and should not be edited by hand.
   The overlays live in `modules/core/overlays.nix`.
 - `packages/lidarr.nix` is the official Lidarr 3.1.6.5079 release, because
   nixpkgs does not have it yet.
-- `modules/services/uptime-kuma.nix` enables the stock NixOS module
-  (`services.uptime-kuma`) with the nixpkgs package. Port 3001 is opened
-  on `tailscale0` and Tailscale Serve exposes HTTPS on the tailnet, same
-  pattern as Immich and ntfy.
 - `modules/services/arr/cleanuparr.nix` builds the official Cleanuparr
   2.10.12 linux-amd64 release and runs it. nixpkgs does not have it.
 - `modules/services/ntfy.nix` runs ntfy 2.26.0 from the nixos-26.05 module
@@ -92,9 +86,10 @@ by `nixos-generate-config` and should not be edited by hand.
   outbound HTTPS to port 19999. That is not a local listener. The same
   unit turns off retired Serve ports: 19999 (Netdata),
   7575 (homarr), 8081, 8082, 8084, 8085, 8087, 8088, 8083 (Spark),
-  4310 (Nod), and 8100 and 8101 (OpenHands).
-  Active Serve ports are 2283 Immich, 5678 n8n, 2586 ntfy, 3001 Uptime
-  Kuma, 11011 Cleanuparr, 3000 Grafana, and 3010 Homepage.
+  4310 (Nod), 8100 and 8101 (OpenHands), and, since the Dec 2026 cleanup,
+  3001 (Uptime Kuma), 3000 (Grafana), 9443 (Portainer), 9090 (Prometheus)
+  and 3100 (Loki). The active Serve ports are listed in
+  `docs/guides/tailscale.md`.
 - Jellyfin, lidarr-drive, and the other arr apps live in
   `modules/services/arr/`. With `lidarr-drive` enabled, the nightly copy
   timer is installed and uses the desktop user's rclone config at
@@ -137,9 +132,8 @@ The workstation uses:
   1660 SUPER runs Jarvis's voice (Chatterbox Turbo) and document OCR.
 - KDE Plasma 6 on Wayland with SDDM. KWin is pinned to the RTX 3050 through
   `/run/display-gpu`, because `KWIN_DRM_DEVICES` is split on `:` and the PCI
-  path contains colons. Plasma (X11) stays in the SDDM menu. Cinnamon remains
-  in `modules/desktop/cinnamon.nix` and is off; turn it on only with Plasma
-  off, because each desktop starts its own display manager.
+  path contains colons. Plasma (X11) stays in the SDDM menu. Discover, the
+  Orca screen reader and speech-dispatcher are left out.
 - PipeWire for ALSA and PulseAudio clients
 - KDE Connect
 - Tailscale with manual login and no automatically provisioned auth key
@@ -188,10 +182,6 @@ The NixOS firewall stays enabled.
 - What's running accepts TCP port 8098 on `tailscale0` only; it listens on
   `127.0.0.1:8098` and Tailscale Serve presents it (a read-only page, see
   `docs/guides/whats-running.md`).
-- Uptime Kuma accepts TCP port 3001 on `tailscale0` only. The process listens
-  on `127.0.0.1:3001`. Tailscale Serve presents HTTPS for
-  `nixos.taile9f484.ts.net:3001` and proxies to that port. This computer can
-  still open `http://127.0.0.1:3001`. The home network and the VPN cannot.
 - ntfy accepts TCP port 2586 on `tailscale0` only. The process listens on
   `127.0.0.1`. Tailscale Serve presents HTTPS for
   `nixos.taile9f484.ts.net:2586` and proxies to that port. This computer
@@ -206,21 +196,6 @@ The NixOS firewall stays enabled.
   `nixos.taile9f484.ts.net:11011` and proxies to that port. This computer
   can still open `http://127.0.0.1:11011`. The home network and the VPN
   cannot.
-- Grafana accepts TCP port 3000 on `tailscale0` only. The process listens on
-  `127.0.0.1:3000`. Tailscale Serve presents HTTPS for
-  `nixos.taile9f484.ts.net:3000`. Prometheus (`127.0.0.1:9090`) is its data
-  source. The first sign-in is admin/admin; change it at once. The secret key
-  is `secrets/grafana-secret-key.age`. The Node Exporter Full dashboard is a
-  pinned, read-only file in `modules/infra/grafana-dashboards/`.
-- Prometheus (`127.0.0.1:9090`) and Loki (`127.0.0.1:3100`) are also on
-  Tailscale Serve since Dec 7, 2026 (`nixos.taile9f484.ts.net:9090` and
-  `:3100`, no sign-in), for their Homepage cards.
-- Loki listens on `127.0.0.1:3100` and keeps one year of logs under
-  `/var/lib/loki`. Fluent Bit reads the systemd journal, Podman containers
-  included, and sends it there. Grafana has Loki as a data source: Explore,
-  then Loki, then a query such as `{unit="grafana.service"}`. Labels are
-  `job`, `host`, `unit`, `identifier` and `priority`. Lines from Nov 26 23:07 to
-  Dec 2 08:00 UTC were loaded once on Dec 2 and carry `backfill="true"`.
 - n8n accepts TCP port 5678 on `tailscale0` only. The process listens on
   `127.0.0.1:5678`. Tailscale Serve presents HTTPS for
   `nixos.taile9f484.ts.net:5678`. This computer uses
@@ -229,10 +204,6 @@ The NixOS firewall stays enabled.
   the tailnet host.
 - RustDesk accepts TCP port 21118 on `tailscale0` only, for Android direct
   access. That port is not on the LAN or the VPN.
-- nixctl-bridge listens on `127.0.0.1:8094` only. It is not on Tailscale.
-  Read-only `nixctl` commands run immediately. A command saved earlier runs
-  as saved. Anything else waits for Discord approval. Do not publish this
-  port.
 - The media web pages and the qBittorrent WebUI accept their ports on
   `tailscale0` only: 5055 Seerr, 6767 Bazarr, 7878 Radarr, 8080
   qBittorrent, 8686 Lidarr, 8989 Sonarr, and 9696 Prowlarr. These are
@@ -265,7 +236,6 @@ are available on the tailnet. Only Jellyfin is also open on the home Wi-Fi.
 | Bazarr | <http://127.0.0.1:6767> or <http://nixos.taile9f484.ts.net:6767> | Subtitles, after a language profile is chosen |
 | qBittorrent | <http://127.0.0.1:8080> or <http://nixos.taile9f484.ts.net:8080> | Torrent client. Sonarr, Radarr, and Lidarr drive it |
 | Cleanuparr | <http://127.0.0.1:11011> or <https://nixos.taile9f484.ts.net:11011> | Removes stalled, failed, and blocked downloads. The first visit creates the login. Cleaners stay off until enabled. Turn Dry run on first |
-| Uptime Kuma | <http://127.0.0.1:3001> or <https://nixos.taile9f484.ts.net:3001> | Whether the apps above, Pi-hole, and the tailnet path to the Pi are up |
 
 A request in Seerr goes to Sonarr or Radarr. That app asks Prowlarr for a
 torrent. Prowlarr's search leaves through the VPN. The grab goes to
@@ -291,16 +261,13 @@ local accounts cannot read API keys or the WebUI password hash. PIA
 credentials stay in the age file. Do not commit plaintext passwords, API
 keys, or WireGuard private keys.
 
-Uptime Kuma checks those apps every 60 seconds, plus Pi-hole on the home
-network and the same Pi-hole page over its tailnet address. The second
-check fails when Tailscale cannot reach the Pi even if the home-network
-check is still up. The admin account, monitor list, and the ntfy
-notification live under `/var/lib/uptime-kuma/` (e.g. `kuma.db`). That directory is not in git.
-Stop the service before editing the sqlite file.
-The notification posts to this computer's ntfy topic `uptime` and is
-attached to every monitor.
-The dashboard is HTTP inside the Tailscale tunnel, which is already
-encrypted. It is not published on the home LAN.
+What's running (`docs/guides/whats-running.md`) checks those apps every
+minute, plus Pi-hole on the home network and the same Pi-hole page over its
+tailnet address. The second check fails when Tailscale cannot reach the Pi
+even if the home-network check is still up. When one stops answering three
+looks in a row, or its service crashes, it tells this computer's ntfy topic
+`uptime` once, and quietly again when it is back. Each module adds its own
+address (`my.services.whats-running.checks`).
 
 ## ntfy
 
@@ -319,14 +286,14 @@ pkexec cat /run/agenix/ntfy-passwords
 | Who | User | Can |
 | --- | --- | --- |
 | Phone | `rileyt` | Read and publish every topic |
-| Sonarr, Radarr, Lidarr, Uptime Kuma | `apps` | Publish only, using the token |
+| Sonarr, Radarr, Lidarr, What's running | `apps` | Publish only, using the token |
 
 | Topic | Who publishes | When |
 | --- | --- | --- |
 | `movies` | Radarr | A movie file is imported |
 | `shows` | Sonarr | An episode file is imported |
 | `music` | Lidarr | A release is imported |
-| `uptime` | Uptime Kuma | A monitor changes state |
+| `uptime` | What's running | A service crashes or stops answering, and when it is back |
 | `backup` | The nightly n8n workflow export | A run fails (a good night sends nothing) |
 
 A grab, which is the moment a torrent is added, does not notify. An
@@ -523,25 +490,10 @@ access is TCP port 21118 on `tailscale0` only. The client is
 
 `modules/gaming/rust-server.nix` runs a Rust dedicated server with the Carbon mod framework as a native systemd service, tailnet only (game 28015/UDP, query 28017/UDP, RCON 28016/TCP on `tailscale0`). Everything is 10000x, crafting is instant, the map is 3000 with a new random seed each forced wipe, 10 slots. It restarts itself on wipe day (first Thursday, 2 PM) to install Facepunch's update. Game files live in `/var/lib/rust-server`. Guide: `docs/guides/rust-server.md`.
 
-## nixctl-bridge
-
-The nixctl-bridge service listens on `127.0.0.1:8094` for the Discord
-operator. Read-only `nixctl` commands run immediately. A command saved
-earlier runs as saved. Anything else waits for approval in Discord.
-
-## homelab-ask-bot
-
-`modules/services/homelab-ask-bot.nix` runs a Discord DM bot that forwards
-questions from one allowed user to the n8n webhook
-`http://127.0.0.1:5678/webhook/ask-homelab` and replies with n8n's answer.
-It connects outbound to Discord only (no listener port). Credentials live in
-`~/.config/homelab-ask-bot/` and are not in git. The package is built from
-`packages/homelab-ask-bot/`.
-
 ## status-pages
 
 `modules/services/status-pages.nix` exposes read-only loopback endpoints for
-n8n homelab workflows: Prometheus node exporter metrics at
+n8n homelab workflows: node exporter metrics at
 `http://127.0.0.1:9100/metrics` and the systemd journal gateway at
 `http://127.0.0.1:19531`. Nothing is opened on the LAN. Since Dec 7, 2026
 Tailscale Serve also publishes both on the tailnet, with no sign-in

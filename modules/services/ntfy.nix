@@ -7,12 +7,12 @@ in
   options.my.services.ntfy.enable = lib.mkEnableOption "ntfy";
 
   config = lib.mkIf cfg.enable {
-    # ntfy 2.26.0 from the nixos-26.05 module. The phone, Uptime Kuma, and the
-    # arr apps all publish or subscribe here. The process listens on
+    # ntfy 2.26.0 from the nixos-26.05 module. The phone, What's running's
+    # alerts and the arr apps all publish or subscribe here. The process listens on
     # loopback. Chrome's HSTS list upgrades http://*.ts.net to HTTPS, and the
     # iOS app requires the public URL to be HTTPS, so Tailscale Serve
     # terminates TLS on 2586 and proxies here. modules/network/tailscale.nix installs
-    # that route. 2586 is the module default and is free: 3001 is Uptime Kuma.
+    # that route. 2586 is the module default.
     #
     # Anonymous clients are denied. Signup stays off. The phone user and the
     # publisher user are provisioned from an age secret so the bcrypt hashes
@@ -24,7 +24,8 @@ in
     #   movies  Radarr, after a movie is imported
     #   shows   Sonarr, after an episode is imported
     #   music   Lidarr, after a release is imported
-    #   uptime  Uptime Kuma, when a monitor changes state
+    #   uptime  What's running (services/whats-running), when a service crashes
+    #           or stops answering, and when it is back
     #   deploy  the desktop's deploy report, only when a deploy fails
     #   backup  the nightly n8n workflow export, only when a run fails
     #   overnight  the overnight agent (off; its desktop half was removed)

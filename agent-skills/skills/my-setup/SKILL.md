@@ -19,7 +19,7 @@ Load the one narrow skill that fits; load a second only when the task really spa
 | `android-tooling` | emulator and Fold: adb, Maestro, mobile tools, the phone gate from Minty |
 | `android-ui-testing` | the full UI test loop, on the desktop (installed there by `android-agents-setup`) |
 | `desktop-ai-services` | Cassini hub, voice, speech, router, SearXNG, Crawl4AI, n8n |
-| `monitoring-alerts` | health checks, logs, Prometheus, Loki, Grafana, Uptime Kuma, ntfy alerts |
+| `monitoring-alerts` | health checks, logs, What's running and its phone alerts, ntfy alerts |
 | `desktop-core` | disks, Postgres, Podman, Tailscale Serve, firewall, DNS, GPUs, Vaultwarden, runners, Homepage |
 | `media-stack` | Jellyfin, Immich, the *arr apps, qBittorrent, the PIA VPN, media folders |
 | `cassini-and-ledger-rush` | working in the Cassini or Ledger Rush repos: what to read, test, never touch |

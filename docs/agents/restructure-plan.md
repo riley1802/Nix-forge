@@ -67,7 +67,7 @@ From the repo only. The live n8n workflows have **not** been checked.
 - **Loki 3100:** Fluent Bit writes to it, Grafana reads it, plus its Homepage card and Tailscale route.
 - **8094:** only nixctl-bridge listens there. `jarvis-hub.nix` mentions it in a comment only. Its caller, a Discord operator, is not in this repo.
 - `agent-skills/skills/monitoring-alerts`, `desktop-core`, `desktop-ai-services` and several guides point readers at these tools.
-- **Still to do before cutting:** search the live n8n workflows for 9090, 3100, 8094, 3000, 3001 and 9000.
+- **Done (stage 1):** the live n8n workflows that mention 9090, 3100, 8094, 3000, 3001 or 9000 are all inactive.
 
 ### State of the alert work (on this branch)
 
@@ -93,14 +93,15 @@ alert path: OK
 
 The desktop system and the VM test evaluate. `nixfmt --check` and `deadnix` pass.
 
-Missing:
+Stage 1 pull request (Dec 21, 2026), done:
 
-- **`statix` fails** on `whats-running.nix`: three separate `systemd.services.*` keys. Group them under one `systemd = { services = { ... }; };`.
-- The VM test doesn't cover `whats-running-alert` yet, so its sandbox (address limits, credential, folders) has never run. The full system has not been built.
-- The 22 addresses have not been tried on the desktop. Check that each answers without an error today, or it will alert.
-- Kuma's live monitors have not been read, so the covered and not covered list is open. By design not covered: the whole desktop being off, ntfy itself being down, Minty, and services with no web address that hang without crashing.
-- No guide, README, skill or `ntfy.nix` comment is updated yet. No cut is made yet.
-- A real drill that needs no password: `agent-access` lets the user stop `cassini-reranker.service` for about four minutes and start it again. It sends real messages, so ask first.
+- `statix` passes: the three units are under one `systemd.services`; the built system was identical.
+- The alerter gets only the `apps_token` line (root `ExecStartPre`, file mode 0400, its own user), not the phone password (Riley's pick).
+- The VM test runs `whats-running-alert` in its real sandbox, with a stand-in Pi and a real ntfy, and no longer uses Uptime Kuma. The full system builds.
+- All 22 addresses answered without an error on the desktop, checked with the alerter's own probe; every redirect stays on the same host.
+- Kuma's live monitors and the n8n workflows were read with a one-time unit (#151, fixed in #152; Riley's pick, report private to Riley). Every Kuma monitor is covered by an alert check. The workflows that use the cut ports are all inactive; they are on Riley's leftovers list. Kuma checked page content in places; the new checks only check that the page answers. By design not covered: the whole desktop off, ntfy down, Minty, a hang with no address.
+- The cuts, the guides, README, skills and `nix-agent.md` are done; the one-time read unit is removed.
+- Riley said yes to the drill (stop `cassini-reranker` about four minutes) after this stage deploys and before Kuma's data is touched.
 
 ## Stage 2: ten folders by purpose
 

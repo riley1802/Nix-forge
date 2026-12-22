@@ -35,7 +35,7 @@ Menu names inside Jellyfin's own pages (Dashboard, Libraries and so on) come fro
   - On the home Wi-Fi without Tailscale: `http://192.168.50.101:8096`.
   - Check: the app shows the login screen for this server.
 - **Seerr** talks to Jellyfin to know what is already in the library. Its Jellyfin setting must have an empty URL base (`docs/agents/lessons.md`, Oct 28). See [Seerr](seerr.md).
-- **Uptime Kuma** checks Jellyfin every 60 seconds (`README.md`, "Media stack").
+- **What's running** checks Jellyfin's address every minute and tells your phone (ntfy `uptime`) if it stops answering ([What's running](whats-running.md)).
 
 ## Use it
 

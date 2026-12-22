@@ -35,13 +35,8 @@ Sources: `modules/services/homepage.nix`, `modules/network/tailscale.nix`, the "
 | Media | Bazarr | http://100.84.132.3:6767 | `127.0.0.1:6767` |
 | Media | qBittorrent (live speeds and counts, no key needed) | http://100.84.132.3:8080 | `127.0.0.1:8080/api/v2/app/version` |
 | Media | Cleanuparr | https://nixos.taile9f484.ts.net:11011 | `127.0.0.1:11011` |
-| Infra | Grafana | https://nixos.taile9f484.ts.net:3000 | `127.0.0.1:3000/api/health` |
-| Infra | Prometheus | https://nixos.taile9f484.ts.net:9090 | `127.0.0.1:9090/-/ready` |
-| Infra | Loki (plain text status list; read logs in Grafana) | https://nixos.taile9f484.ts.net:3100/services | `127.0.0.1:3100/ready` |
 | Infra | What's running | https://nixos.taile9f484.ts.net:8098 | `127.0.0.1:8098` |
 | Infra | What's running on Minty | https://rileys-minty.taile9f484.ts.net:8098 | that address |
-| Infra | Uptime Kuma | https://nixos.taile9f484.ts.net:3001 | `127.0.0.1:3001` |
-| Infra | Portainer | https://nixos.taile9f484.ts.net:9443 | `127.0.0.1:9000` |
 | Infra | ntfy | https://nixos.taile9f484.ts.net:2586 | `127.0.0.1:2586/v1/health` |
 | Infra | Vaultwarden | https://nixos.taile9f484.ts.net:8222 | `127.0.0.1:8222/alive` |
 | Infra | FreshRSS | https://nixos.taile9f484.ts.net:8095 | `127.0.0.1:8095` |
@@ -76,7 +71,9 @@ Added Dec 17, 2026: MiniCPM-OCR (document OCR for Cassini). The card lives in `m
 
 Removed Dec 21, 2026, with the services: Nod, OpenHands, OpenHands Night.
 
-Added Dec 7, 2026 (your picks): qBittorrent; Prometheus and Loki; desktop metrics and journal. Prometheus, Loki, the node exporter and the journal gateway went on Tailscale Serve for this, with no sign-in, like Minty's.
+Removed Dec 2026 (the cleanup): Grafana, Prometheus, Loki, Uptime Kuma and Portainer, with their cards and the icons only they used.
+
+Added Dec 7, 2026 (your picks): qBittorrent; Prometheus and Loki (removed again in Dec 2026); desktop metrics and journal. Prometheus, Loki, the node exporter and the journal gateway went on Tailscale Serve for this, with no sign-in, like Minty's.
 
 ## Hook it up
 1. **Make an Immich API key.**

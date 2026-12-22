@@ -30,7 +30,7 @@ Qwen Code and opencode on Minty read them from links into your Nix-forge clone, 
 | `nixos-managing` | the `nixctl` command, on the desktop only |
 | `android-tooling` | emulator and Fold: adb, Maestro, the mobile tools, the phone gate from Minty |
 | `desktop-ai-services` | Cassini hub, voice, speech, router, SearXNG, Crawl4AI, n8n |
-| `monitoring-alerts` | health checks, logs, Prometheus, Loki, Grafana, Uptime Kuma, ntfy |
+| `monitoring-alerts` | health checks, logs, What's running and its phone alerts, ntfy |
 | `desktop-core` | disks, Postgres, Podman, Tailscale Serve, firewall, DNS, GPUs, Vaultwarden, runners, Homepage |
 | `media-stack` | Jellyfin, Immich, the *arr apps, qBittorrent, the PIA VPN |
 | `cassini-and-ledger-rush` | working in the two app repos: what to read, how to test, what never to touch |

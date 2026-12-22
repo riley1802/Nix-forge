@@ -15,7 +15,7 @@ n8n is the workflow automation editor: you build workflows out of boxes ("nodes"
 | Secrets | none in this repo. Credentials you save inside n8n live in n8n's own data |
 
 ## How it's set up
-Sources: `modules/services/n8n.nix`, `modules/network/tailscale.nix`, `README.md` (n8n section), `modules/services/homelab-ask-bot.nix`, `modules/services/status-pages.nix`.
+Sources: `modules/services/n8n.nix`, `modules/network/tailscale.nix`, `README.md` (n8n section), `modules/services/status-pages.nix`.
 
 - Version: n8n 2.34.6 from nixos-26.05. The module copies that package and adds a hard link from every `*.schema.js` to a matching `*.ts` file, because n8n's MCP part only reads `*.ts` files and the Nix package deletes them. Without this, node definitions such as Postgres disappear from n8n's MCP server. Nothing is rebuilt; it is the same n8n.
 - The process listens on `127.0.0.1:5678` only (`N8N_LISTEN_ADDRESS`, `N8N_PORT`).
@@ -36,11 +36,7 @@ Sources: `modules/services/n8n.nix`, `modules/network/tailscale.nix`, `README.md
    Why: the OAuth redirect address is built from `http://127.0.0.1:5678/`, which only works in a browser on this PC.
    In n8n's left sidebar, open Credentials (the key icon), add or open the credential, and press its sign-in button from Chrome on the desktop.
    Check: the credential shows as connected. If you started it from the phone, the redirect fails; redo it on the desktop.
-3. **Discord bot (Ask My Homelab).**
-   Why: `homelab-ask-bot.service` ([homelab-ask-bot](homelab-ask-bot.md)) forwards your Discord DMs to n8n and posts the answer back.
-   The bot calls `http://127.0.0.1:5678/webhook/ask-homelab` and sends a shared key in the `X-Ask-Key` header. The key file is `~/.config/homelab-ask-bot/ask-key`; the workflow's webhook node must check that same key. The workflow itself is stored in n8n, not in this repo.
-   Check: in a terminal run `homelab-ask-bot --ask "is everything up?"` (it calls the webhook without Discord).
-4. **Status pages for monitoring workflows.**
+3. **Status pages for monitoring workflows.**
    Why: `modules/services/status-pages.nix` gives n8n two read-only pages on this PC.
    Use `http://127.0.0.1:9100/metrics` (node exporter: disk, failed services, NixOS build id) and `http://127.0.0.1:19531` (journal gateway: recent log lines) in an HTTP Request node.
    Check: the HTTP Request node's test run returns text.
@@ -93,7 +89,7 @@ ss -ltn 'sport = :5678'
 ```
 - `curl` printing `200` means the editor answers on this PC. `/healthz` is n8n's own health page (not set in the config); it answers `{"status":"ok"}` when healthy.
 - `ss` shows `127.0.0.1:5678` and the tailnet addresses (Tailscale Serve's side).
-- Logs are also in [Grafana](grafana.md) ([Loki](loki.md)): Explore, Loki, query `{unit="n8n.service"}`.
+- From another tailnet device, the [journal gateway](journal-gateway-desktop.md) has the same lines.
 
 ## Turn it on or off for good
 The full deploy flow (staging, check, promote, Comin) is in [GitOps and deploys](gitops-and-deploys.md); `nixctl` is in [nixctl](nixctl.md).
@@ -128,7 +124,6 @@ All settings are the `environment` block in `modules/services/n8n.nix` (n8n's en
 | Page won't load anywhere | n8n stopped or crashed | `systemctl is-active n8n.service`, then `nixctl logs n8n` | Read the last error; `sudo systemctl restart n8n.service` |
 | Spotify/Google sign-in fails with a redirect error | Sign-in started from another device | none | Start the sign-in from Chrome on this PC at http://127.0.0.1:5678 |
 | Signed in at 127.0.0.1 but get logged out at once | Secure cookie turned on | `grep -n SECURE_COOKIE /etc/nixos/modules/services/n8n.nix` | Keep `N8N_SECURE_COOKIE = false` |
-| Discord bot answers nothing | Workflow not active, wrong key, or n8n down | `homelab-ask-bot --ask "test"` and `journalctl -u homelab-ask-bot.service -b -n 30 --no-pager` | Activate the workflow; make its webhook key match `~/.config/homelab-ask-bot/ask-key` |
 | An MCP client can't see the Postgres node | The schema hard links are missing | `nixctl logs n8n` | Keep the `mcpNodeTypes` package in the module; it is what adds them |
 
 ## Remove it

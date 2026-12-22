@@ -2,7 +2,7 @@
 
 **Device:** NixOS desktop (`nixos`) · **Module:** `modules/dev/android-testing.nix` · **Last checked:** 2026-12-06
 
-A full Android testing kit on the desktop: one Android SDK, a test emulator (`cassini-test`), Android Studio, Maestro, mobile-mcp and scrcpy. It lets you and the coding agents (Claude Code, Cursor, `agy`, and Qwen Code on Qwen3.6; see [Qwen Code](qwen-code.md)) build, install, tap through and debug Cassini, Ledger Rush or any app on the emulator or the Fold 7 on a USB cable.
+A full Android testing kit on the desktop: one Android SDK, a test emulator (`cassini-test`), Android Studio, Maestro, mobile-mcp and scrcpy. It lets you and the coding agents (Claude Code, Cursor and `agy`) build, install, tap through and debug Cassini, Ledger Rush or any app on the emulator or the Fold 7 on a USB cable.
 
 ## At a glance
 | | |
@@ -39,7 +39,7 @@ Sources: `modules/dev/android-testing.nix`, `modules/dev/android-testing-guide.m
    Check: the list includes `kvm`.
 
 2. Register the test tools with the coding agents.
-   Why: gives Claude Code, Cursor, `agy` and Qwen Code the `mobile` and `maestro` MCP servers, and Claude Code and Qwen Code the testing skill.
+   Why: gives Claude Code, Cursor and `agy` the `mobile` and `maestro` MCP servers, and Claude Code the testing skill.
    ```sh
    android-agents-setup
    ```

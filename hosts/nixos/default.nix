@@ -22,10 +22,7 @@
   my.dev.android-testing.remoteAgentKeys = [
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIb6mq8UdY2XbD9OmlvOPd9c0bVdZSXLmX1rCir8HDRi overnight-phone"
   ];
-  my.dev.qwen-code.enable = true; # Qwen Code on Qwen3.6 (PolyStrata on Minty), also drives the Android tests
   my.gaming.rust-server.enable = true; # Rust server with Carbon, everything 10000x, tailnet only (Riley, Dec 8 2026)
-  my.services.homelab-ask-bot.enable = true;
-  my.services.nixctl-bridge.enable = true;
   my.services.status-pages.enable = true;
   my.apps.openlogi.enable = true; # OpenLogi: Logitech MX Master 4 support (https://openlogi.org)
   my.desktop.chrome.enable = true; # Chrome/Chromium DNS policy tweaks for this machine
@@ -51,12 +48,6 @@
   my.services.arr.seerr.enable = true; # Seerr (Jellyseerr): request UI for Jellyfin + *arr
   my.services.arr.sonarr.enable = true; # Sonarr: TV library automation
   my.services.jarvis-voice.enable = true; # Jarvis's voice: Chatterbox Turbo TTS on the GTX 1660 SUPER, OpenAI-style API on 127.0.0.1:8092
-  my.infra.grafana.enable = true; # Grafana dashboards, HTTPS on :3000 through Tailscale Serve
-  my.infra.prometheus.enable = true; # Prometheus: one year of machine stats, 127.0.0.1:9090
-  my.infra.loki.enable = true; # Loki: one year of logs, 127.0.0.1:3100, searched in Grafana
-  my.infra.fluent-bit.enable = true; # Fluent Bit: sends the journal to Loki
-  my.infra.portainer.enable = true; # Portainer: container dashboard, HTTPS on :9443 through Tailscale Serve
-  my.infra.restructure-read.enable = true; # One-time read of Kuma monitors and n8n port users for the restructure; report in ~/restructure-live-read.txt (temporary)
   my.infra.agent-access.enable = true; # Agents: password-free start/stop/restart of a fixed list of units, read-only Postgres role on the jarvis database; see docs/guides/agent-access.md
   my.services.podman.enable = true; # Podman: container engine, with a Docker-compatible socket
   my.services.immich.enable = true; # Immich: self-hosted photo/video backup and gallery
@@ -93,7 +84,6 @@
   my.services.ntfy.enable = true; # ntfy: simple HTTP-based push notifications
   my.services.freshrss.enable = true; # FreshRSS: feed reader, HTTPS on :8095 through Tailscale Serve, data in the shared Postgres
   my.services.vaultwarden.enable = true; # Vaultwarden: password server, HTTPS on :8222 through Tailscale Serve
-  my.services.uptime-kuma.enable = true; # Uptime Kuma: uptime monitoring and status pages
   my.services.whats-running.enable = true; # What's running: read-only page of services and programs on :8098
   my.services.whats-running.alerts.enable = true; # Phone alerts through ntfy ("uptime") when a service crashes or stops answering
   # The Pi's Pi-hole, at home and over Tailscale. The second one fails alone

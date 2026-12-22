@@ -37,7 +37,7 @@ Set inside Radarr and stored in its database:
 - **Root folder:** `/vault/media/library/movies`. Check: Settings > Media Management shows it with free space.
 - **Seerr** sends movie requests here ([Seerr](seerr.md)). **Bazarr** reads Radarr's library ([Bazarr](bazarr.md)). **Cleanuparr** reads its queue ([Cleanuparr](cleanuparr.md)).
 - **Phone notifications:** ntfy connection under Settings > Connect, topic `movies`, user `apps`, on import only (`README.md`, "ntfy").
-- **Uptime Kuma** checks Radarr every 60 seconds.
+- **What's running** checks Radarr's address every minute and tells your phone (ntfy `uptime`) if it stops answering ([What's running](whats-running.md)).
 
 ## Use it
 

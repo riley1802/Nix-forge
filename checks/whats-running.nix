@@ -23,29 +23,31 @@ pkgs.testers.runNixOSTest {
           ../modules/core/settings.nix
           ./whats-running-ntfy.nix
         ];
-        my.tailnetHost = "machine.example";
-        my.services.status-pages.enable = true;
-        my.services.whats-running = {
-          enable = true;
-          alerts = {
+        my = {
+          tailnetHost = "machine.example";
+          services.status-pages.enable = true;
+          services.whats-running = {
             enable = true;
-            tokenFile = "/etc/ntfy-test-token";
-            # Fast looks, so the test doesn't wait minutes.
-            interval = 5;
-            after = 2;
-            bootGrace = 0;
-            ignore = [ "selfreport.service" ];
-          };
-          checks = {
-            "Node exporter" = {
-              url = "http://127.0.0.1:9100/metrics";
-              unit = "prometheus-node-exporter.service";
+            alerts = {
+              enable = true;
+              tokenFile = "/etc/ntfy-test-token";
+              # Fast looks, so the test doesn't wait minutes.
+              interval = 5;
+              after = 2;
+              bootGrace = 0;
+              ignore = [ "selfreport.service" ];
             };
-            Quiet = {
-              url = "http://127.0.0.1:8001/";
-              unit = "quiet.service";
+            checks = {
+              "Node exporter" = {
+                url = "http://127.0.0.1:9100/metrics";
+                unit = "prometheus-node-exporter.service";
+              };
+              Quiet = {
+                url = "http://127.0.0.1:8001/";
+                unit = "quiet.service";
+              };
+              Pi.url = "http://${nodes.pi.networking.primaryIPAddress}:8000/";
             };
-            Pi.url = "http://${nodes.pi.networking.primaryIPAddress}:8000/";
           };
         };
 

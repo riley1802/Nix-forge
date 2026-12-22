@@ -102,7 +102,7 @@ df -h /vault
 - The ping is Immich's own API (not set in the config); `{"res":"pong"}` means the server answers.
 - `findmnt /vault` must show the vault disk; without it the library is unreachable and the server stays down by design.
 - `df -h /vault` shows free space for photos.
-- In Grafana: Explore, Loki, `{unit="immich-server.service"}`.
+- From another tailnet device: the [journal gateway](journal-gateway-desktop.md).
 
 ## Turn it on or off for good
 The full deploy flow (staging, check, promote, Comin) is in [GitOps and deploys](gitops-and-deploys.md); `nixctl` is in [nixctl](nixctl.md).

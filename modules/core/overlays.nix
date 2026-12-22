@@ -25,9 +25,6 @@ in
   # this pin is 2.11.0.
   # claude-code: nixos-26.05 is 2.1.223; Remote Control sessions from Claude
   # chats need 2.1.302 or newer, and this pin is 2.1.311.
-  # qwen-code (Qwen's terminal agent, drives Android tests with Qwen3.6):
-  # nixos-26.05 is 0.16.0; this pin is 0.26.0, which has modelProviders and
-  # picture input for OpenAI-style servers like PolyStrata.
   nixpkgs.overlays = [
     (
       _final: prev:
@@ -43,7 +40,6 @@ in
           rustdesk-flutter
           maestro
           claude-code
-          qwen-code
           ;
         code-cursor = unstable.code-cursor.overrideAttrs (
           old:

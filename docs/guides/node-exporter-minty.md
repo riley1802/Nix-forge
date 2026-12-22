@@ -2,7 +2,7 @@
 
 **Device:** Minty · **Installed by apt** · **Last checked:** 2026-12-06
 
-Publishes Minty's CPU, memory, disk and systemd figures for Prometheus.
+Publishes Minty's CPU, memory, disk and systemd figures. Homepage's "Minty metrics" card links to them.
 
 ## At a glance
 | | |
@@ -11,7 +11,7 @@ Publishes Minty's CPU, memory, disk and systemd figures for Prometheus.
 | Version | 1.7.0 |
 | Address | http://100.117.150.108:9100/metrics (listens on every address, no password) |
 
-**Not scraped yet:** the desktop's [Prometheus](prometheus.md) only scrapes itself and the desktop, so these figures aren't in Grafana. Hooking it up means adding `100.117.150.108:9100` as a target in the desktop's Prometheus module (a Nix-forge change).
+**Not stored:** nothing keeps these figures over time. The desktop's Prometheus and Grafana were removed in the Dec 2026 cleanup; read them live at the address above.
 
 ## Use it
 ```sh

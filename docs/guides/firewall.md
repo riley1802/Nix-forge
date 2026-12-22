@@ -34,8 +34,6 @@ Ports open right now (from the modules that are on in `hosts/nixos/default.nix`)
 | tailscale0 | 2283 | TCP | Immich | `services/immich.nix` |
 | tailscale0 | 5678 | TCP | n8n | `services/n8n.nix` |
 | tailscale0 | 2586 | TCP | ntfy | `services/ntfy.nix` |
-| tailscale0 | 3001 | TCP | Uptime Kuma | `services/uptime-kuma.nix` |
-| tailscale0 | 3000 | TCP | Grafana | `infra/grafana.nix` |
 | tailscale0 | 11011 | TCP | Cleanuparr | `services/arr/cleanuparr.nix` |
 | tailscale0 | 8096 | TCP | Jellyfin | `services/arr/jellyfin.nix` |
 | tailscale0 | 5055 | TCP | Seerr | `services/arr/seerr.nix` |
@@ -54,7 +52,7 @@ Ports open right now (from the modules that are on in `hosts/nixos/default.nix`)
 Notes:
 - Ports 8112 (MiniCPM-OCR recognition) and 8113 (parse API) are in `services/minicpm-ocr` and `network/tailscale.nix` but stay off while `my.services.minicpm-ocr.enable` is false. When it is on, both open on `tailscale0` only.
 - The torrent port is not fixed. `pia.nix` asks PIA for a forwarded port and adds a rule to the `nixos-fw` chain with the comment `pia-port-forward-tcp` / `pia-port-forward-udp`, on interface `pia` only.
-- Vaultwarden (8222), FreshRSS (8095), Portainer (9443), the Cassini hub (8443), SearXNG (8888) and Crawl4AI (11235) add no firewall line in their modules. They are reached through Tailscale Serve (see [Tailscale](tailscale.md)).
+- Vaultwarden (8222), FreshRSS (8095), the Cassini hub (8443), SearXNG (8888) and Crawl4AI (11235) add no firewall line in their modules. They are reached through Tailscale Serve (see [Tailscale](tailscale.md)).
 
 ## Hook it up
 
