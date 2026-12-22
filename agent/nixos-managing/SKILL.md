@@ -315,7 +315,7 @@ Run this once per repo. It's large, so confirm the planned module tree with Rile
    SKILL=<this skill's SKILL.md path>
    x() { awk -v b="<!-- BEGIN $1 -->" -v e="<!-- END $1 -->" '$0==b{f=1;next} $0==e{f=0} f' "$SKILL" | sed '1d;$d'; }
    mkdir -p tools && x tools/nixctl.sh > tools/nixctl.sh && x cfgdiff.sh > /tmp/cfgdiff.sh && chmod +x tools/nixctl.sh /tmp/cfgdiff.sh
-   sha256sum tools/nixctl.sh   # must be 1fb34aedd22f384922f055a374a439dedea3dae659a448be96392ff54146df6e
+   sha256sum tools/nixctl.sh   # must be ea7ecbf481a7f1cc0529fe70412963a9e0247d17aa1a9995d0ffcef9de253d49
    ```
 
    If you can't read the skill file from disk, copy the R7 blocks exactly and check the hash. A wrong hash means a copy error.
@@ -831,6 +831,21 @@ commit() {
   say "== saved in git: nixctl: $msg"
 }
 
+# Comin deploys from its own clone, so this checkout falls behind, and
+# applying it would undo the deploys it is missing.
+require_current() {
+  local behind pull="pull --ff-only"
+  git_q remote get-url origin >/dev/null 2>&1 || return 0
+  if ! GIT_TERMINAL_PROMPT=0 timeout 20 git -C "$REPO" fetch -q origin main 2>"$LOG"; then
+    say "WARNING: could not fetch origin/main; only checked against the last copy seen"
+  fi
+  git_q rev-parse -q --verify refs/remotes/origin/main >/dev/null || return 0
+  behind=$(git_q rev-list --count HEAD..origin/main)
+  [[ $behind != 0 ]] || return 0
+  [[ $(git_q rev-list --count origin/main..HEAD) == 0 ]] || pull="pull --rebase --autostash"
+  fail "$REPO is $behind commit(s) behind what is deployed (origin/main), so this would undo them" "run: git -C $REPO $pull origin main, then run nixctl again"
+}
+
 # Turns a Nix error log into: the error line, the code around it, the repo
 # file and line, and a hint for the NEXT: line (in HINT).
 HINT=""
@@ -914,6 +929,7 @@ cmd_apply() {
   local msg=${1:-} new start
   [[ -n $msg ]] || fail "apply needs a message" "nixctl apply \"what you changed\""
   lock
+  require_current
   start=$SECONDS
   git_q add -A
   guards
@@ -1294,6 +1310,7 @@ EOF
 cmd_update() {
   local input=${1:-}
   lock
+  require_current
   if [[ -n $input ]]; then nix flake update "$input" 2>"$LOG" || { explain_nix_error "$LOG"; fail "update failed"; }
   else nix flake update 2>"$LOG" || { explain_nix_error "$LOG"; fail "update failed"; }; fi
   exec 8>&-
