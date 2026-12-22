@@ -225,106 +225,109 @@ in
     # including this one's, and would otherwise depend on itself.
     environment.etc."whats-running.json".source = meta;
 
-    systemd.services.whats-running-collect = {
-      description = "What's running: reads this computer's services and programs";
-      wantedBy = [ "multi-user.target" ];
-      restartTriggers = [ meta ];
-      path = [
-        config.systemd.package
-      ]
-      ++ lib.optional config.virtualisation.podman.enable config.virtualisation.podman.package;
-      serviceConfig = {
-        ExecStart = "${run} collect --meta /etc/whats-running.json --out /run/whats-running/state.json";
-        RuntimeDirectory = "whats-running";
-        RuntimeDirectoryMode = "0755";
-        Restart = "on-failure";
-        RestartSec = "5s";
-        # Root, to see every process and Podman; nothing else it needs.
-        NoNewPrivileges = true;
-        ProtectSystem = "full";
-        ProtectHome = "read-only";
-        ProtectControlGroups = true;
-        ProtectKernelModules = true;
-        ProtectKernelTunables = true;
-        IPAddressDeny = "any";
+    systemd.services = {
+      whats-running-collect = {
+        description = "What's running: reads this computer's services and programs";
+        wantedBy = [ "multi-user.target" ];
+        restartTriggers = [ meta ];
+        path = [
+          config.systemd.package
+        ]
+        ++ lib.optional config.virtualisation.podman.enable config.virtualisation.podman.package;
+        serviceConfig = {
+          ExecStart = "${run} collect --meta /etc/whats-running.json --out /run/whats-running/state.json";
+          RuntimeDirectory = "whats-running";
+          RuntimeDirectoryMode = "0755";
+          Restart = "on-failure";
+          RestartSec = "5s";
+          # Root, to see every process and Podman; nothing else it needs.
+          NoNewPrivileges = true;
+          ProtectSystem = "full";
+          ProtectHome = "read-only";
+          ProtectControlGroups = true;
+          ProtectKernelModules = true;
+          ProtectKernelTunables = true;
+          IPAddressDeny = "any";
+        };
       };
-    };
 
-    systemd.services.whats-running = {
-      description = "What's running: the status page";
-      wantedBy = [ "multi-user.target" ];
-      after = [ "whats-running-collect.service" ];
-      wants = [ "whats-running-collect.service" ];
-      serviceConfig = {
-        ExecStart = "${run} serve --state /run/whats-running/state.json --page ${./page.html} --port ${toString port}";
-        Restart = "on-failure";
-        RestartSec = "5s";
-        DynamicUser = true;
-        CapabilityBoundingSet = "";
-        NoNewPrivileges = true;
-        ProtectSystem = "strict";
-        ProtectHome = true;
-        ProtectProc = "invisible";
-        PrivateDevices = true;
-        PrivateTmp = true;
-        RestrictAddressFamilies = [
-          "AF_INET"
-          "AF_UNIX"
-        ];
-        IPAddressAllow = "localhost";
-        IPAddressDeny = "any";
+      whats-running = {
+        description = "What's running: the status page";
+        wantedBy = [ "multi-user.target" ];
+        after = [ "whats-running-collect.service" ];
+        wants = [ "whats-running-collect.service" ];
+        serviceConfig = {
+          ExecStart = "${run} serve --state /run/whats-running/state.json --page ${./page.html} --port ${toString port}";
+          Restart = "on-failure";
+          RestartSec = "5s";
+          DynamicUser = true;
+          CapabilityBoundingSet = "";
+          NoNewPrivileges = true;
+          ProtectSystem = "strict";
+          ProtectHome = true;
+          ProtectProc = "invisible";
+          PrivateDevices = true;
+          PrivateTmp = true;
+          RestrictAddressFamilies = [
+            "AF_INET"
+            "AF_UNIX"
+          ];
+          IPAddressAllow = "localhost";
+          IPAddressDeny = "any";
+        };
       };
-    };
 
-    systemd.services.whats-running-alert = lib.mkIf cfg.alerts.enable {
-      description = "What's running: tells the phone when something is down";
-      wantedBy = [ "multi-user.target" ];
-      after = [
-        "whats-running-collect.service"
-        "ntfy-sh.service"
-      ];
-      wants = [ "whats-running-collect.service" ];
-      serviceConfig = {
-        ExecStart = lib.concatStringsSep " " (
-          [
-            "${run} alert"
-            "--state /run/whats-running/state.json"
-            "--checks ${checks}"
-            "--out /run/whats-running-alert/checks.json"
-            "--memory /var/lib/whats-running-alert/told.json"
-            "--ntfy http://127.0.0.1:2586"
-            "--topic ${cfg.alerts.topic}"
-            "--token-file %d/ntfy"
-            "--click https://${config.my.tailnetHost}:${toString port}/"
-            "--interval ${toString cfg.alerts.interval}"
-            "--after ${toString cfg.alerts.after}"
-            "--boot-grace ${toString cfg.alerts.bootGrace}"
-          ]
-          ++ map (unit: "--ignore ${unit}") cfg.alerts.ignore
-        );
-        # systemd reads the token as root and hands over a private copy.
-        LoadCredential = "ntfy:${cfg.alerts.tokenFile}";
-        Restart = "always";
-        RestartSec = "10s";
-        DynamicUser = true;
-        # What was already told, so a restart or a reboot doesn't repeat it.
-        StateDirectory = "whats-running-alert";
-        RuntimeDirectory = "whats-running-alert";
-        RuntimeDirectoryMode = "0755";
-        CapabilityBoundingSet = "";
-        NoNewPrivileges = true;
-        ProtectSystem = "strict";
-        ProtectHome = true;
-        ProtectProc = "invisible";
-        PrivateDevices = true;
-        PrivateTmp = true;
-        RestrictAddressFamilies = [
-          "AF_INET"
-          "AF_UNIX"
+      whats-running-alert = lib.mkIf cfg.alerts.enable {
+        description = "What's running: tells the phone when something is down";
+        wantedBy = [ "multi-user.target" ];
+        after = [
+          "whats-running-collect.service"
+          "ntfy-sh.service"
         ];
-        IPAddressDeny = "any";
-        IPAddressAllow = reachable ++ [ "localhost" ];
+        wants = [ "whats-running-collect.service" ];
+        serviceConfig = {
+          ExecStart = lib.concatStringsSep " " (
+            [
+              "${run} alert"
+              "--state /run/whats-running/state.json"
+              "--checks ${checks}"
+              "--out /run/whats-running-alert/checks.json"
+              "--memory /var/lib/whats-running-alert/told.json"
+              "--ntfy http://127.0.0.1:2586"
+              "--topic ${cfg.alerts.topic}"
+              "--token-file %d/ntfy"
+              "--click https://${config.my.tailnetHost}:${toString port}/"
+              "--interval ${toString cfg.alerts.interval}"
+              "--after ${toString cfg.alerts.after}"
+              "--boot-grace ${toString cfg.alerts.bootGrace}"
+            ]
+            ++ map (unit: "--ignore ${unit}") cfg.alerts.ignore
+          );
+          # systemd reads the token as root and hands over a private copy.
+          LoadCredential = "ntfy:${cfg.alerts.tokenFile}";
+          Restart = "always";
+          RestartSec = "10s";
+          DynamicUser = true;
+          # What was already told, so a restart or a reboot doesn't repeat it.
+          StateDirectory = "whats-running-alert";
+          RuntimeDirectory = "whats-running-alert";
+          RuntimeDirectoryMode = "0755";
+          CapabilityBoundingSet = "";
+          NoNewPrivileges = true;
+          ProtectSystem = "strict";
+          ProtectHome = true;
+          ProtectProc = "invisible";
+          PrivateDevices = true;
+          PrivateTmp = true;
+          RestrictAddressFamilies = [
+            "AF_INET"
+            "AF_UNIX"
+          ];
+          IPAddressDeny = "any";
+          IPAddressAllow = reachable ++ [ "localhost" ];
+        };
       };
+
     };
 
     # Listens on 127.0.0.1; Tailscale Serve proxies HTTPS from the tailnet.
