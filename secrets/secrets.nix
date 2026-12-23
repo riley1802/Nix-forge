@@ -15,12 +15,14 @@ in
   "pia-credentials.age".publicKeys = recipients;
   "ntfy-auth.age".publicKeys = recipients;
   "ntfy-passwords.age".publicKeys = recipients;
-  # The Cassini hub's own PolyStrata key (modules/cassini/cassini-hub), Dec 15 2026.
+  # Cassini's four files. Cassini was taken off the desktop in Dec 2026, so no
+  # module reads them; they are kept so nothing is lost (docs/guides/cassini-removed.md).
+  # Its own PolyStrata key.
   "cassini-hub-polystrata.age".publicKeys = recipients;
-  # FreshRSS API password for Cassini Cards (modules/cassini/cassini-hub). Riley creates it.
+  # The FreshRSS API password it read feeds with.
   "freshrss-api-password.age".publicKeys = recipients;
-  # Cassini's app signing key and its password (modules/cassini/cassini-signing-key).
-  # Losing both copies means the installed app can't be updated.
+  # The app's signing key and its password. The key's public certificate is
+  # modules/cassini/cassini-signing-key/cert.pem at commit 319dca9.
   "cassini-keystore.age".publicKeys = recipients;
   "cassini-keystore-password.age".publicKeys = recipients;
   # Ledger Rush's app signing key and its password (modules/dev/ledger-rush-signing-key).

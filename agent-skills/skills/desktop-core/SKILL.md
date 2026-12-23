@@ -12,9 +12,9 @@ description: "Use when a task touches the base of Riley's NixOS desktop rather t
 | Piece | Units / where | Health | Notes |
 | --- | --- | --- | --- |
 | Disks | `/vault` (SSD), `/data` (NVMe), `/mnt/game-drive` (4 TB USB, NTFS) | `findmnt /mnt/game-drive`; unit `mnt-game\x2ddrive.mount` | Media view on top: skill `media-stack` |
-| PostgreSQL (one server) | `postgresql` | `systemctl status postgresql --no-pager` | DBs for Immich, FreshRSS, Cassini hub. Peer auth: no passwords. Don't add a second database server |
+| PostgreSQL (one server) | `postgresql` | `systemctl status postgresql --no-pager` | DBs for Immich, FreshRSS. Peer auth: no passwords. Don't add a second database server |
 | Podman | `podman.socket`, `podman-NAME` per container | none (`podman --remote --url unix:///run/podman/podman.sock ps`) | Containers publish `127.0.0.1:HOST:CONTAINER` only; native NixOS modules before containers |
-| Tailscale | `tailscaled`, `tailscale-serve`, `tailscale-funnel` | `tailscale status`; `tailscale serve status` | One Serve unit holds every HTTPS route. Funnel only for Cassini's passkey file |
+| Tailscale | `tailscaled`, `tailscale-serve`, `tailscale-funnel` | `tailscale status`; `tailscale serve status` | One Serve unit holds every HTTPS route. Funnel is off: nothing on the desktop is public |
 | Firewall | `firewall` | `systemctl status firewall` | Service ports open on `tailscale0` only |
 | DNS | `dnsproxy` | `systemctl status dnsproxy` | DNS over TLS to Cloudflare; `*.ts.net` via MagicDNS (100.100.100.100) |
 | Network | `NetworkManager` | `nmcli general` | |
@@ -22,7 +22,7 @@ description: "Use when a task touches the base of Riley's NixOS desktop rather t
 | Vaultwarden | `vaultwarden` | `https://nixos.taile9f484.ts.net:8222` | Passwords: never read or print its data |
 | FreshRSS | `phpfpm-freshrss`, `nginx` | `https://nixos.taile9f484.ts.net:8095` | |
 | Homepage | `homepage-dashboard` | `https://nixos.taile9f484.ts.net:3010` | Rule: every tailnet service has a card; keep it current in the same PR |
-| GitHub runners | `github-runner-nix-forge`, `github-runner-cassini`, `github-runner-ledger-rush` | `systemctl status <unit> --no-pager` | The last two sign app releases; keystores are agenix secrets. Agents never sign |
+| GitHub runners | `github-runner-nix-forge`, `github-runner-ledger-rush` | `systemctl status <unit> --no-pager` | The second signs the game's releases; its keystore is an agenix secret. Agents never sign |
 | Backup | none | | No off-site backup of anything. Vaultwarden, Immich and the databases exist on this desktop only (n8n workflows and Vaultwarden also have a nightly copy on the same machine) |
 | Claude Remote Control | `claude-remote-control` (user unit) | `systemctl --user status claude-remote-control` | How Riley's Claude chats work on this machine |
 | RustDesk | autostart at login | `pgrep -af rustdesk` | Remote screen from the phone, tailnet only |

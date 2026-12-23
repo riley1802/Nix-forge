@@ -30,7 +30,7 @@ watchdog on GitHub's servers: waits up to 10 min for that report
 **check.yml** (`.github/workflows/check.yml`), runs on the self-hosted runner `nixos` (labels `self-hosted`, `nix-forge`), see [GitHub runners](github-runners.md):
 - Starts on a push to `staging`, a hand push to `main`, a pull request into `staging`, or by hand (**Run workflow**). A newer run on the same branch cancels the older one.
 - `lint`: `nixfmt --check` on every `.nix` file, `statix check`, `deadnix --fail`.
-- `build`: `nix flake check --show-trace` (this also runs the VM tests in `checks/`, for the What's running page and the Cassini hub), then builds the desktop system without switching. On a push it compares the new system with what `main` holds; if they are identical it marks `system_changed=false`.
+- `build`: `nix flake check --show-trace` (this also runs the tests in `checks/`, for the What's running page), then builds the desktop system without switching. On a push it compares the new system with what `main` holds; if they are identical it marks `system_changed=false`.
 - `promote` (pushes to `staging` only): fast-forwards `main` to the exact commit that passed. If `main` already contains it (two merges close together), it skips instead of failing. If `main` has commits `staging` lacks, it fails with "staging is behind main" and says how to fix it (see Troubleshooting).
 - `watchdog` (runs on `ubuntu-latest`, GitHub's own machine, so it works when the desktop is off): if nothing in the system changed, it posts a green `deploy/desktop` right away. Otherwise it checks every 20 seconds for 10 minutes for the desktop's report and fails if none arrives.
 - Pull requests and hand runs only lint and build; they never promote.
@@ -121,7 +121,7 @@ journalctl -u comin.service -n 30 --no-pager
 |---|---|---|
 | `lint` or `build` | Red X on the check run in GitHub Actions (and on the commit) | Nothing. `main` did not move |
 | `promote` | Red X on the promote job | Nothing deployed |
-| Comin's build or switch, a failed unit, or the wrong system running | Commit status `deploy/desktop` red with the reason; the watchdog job turns red; an ntfy push on topic `deploy` "Desktop deploy failed (abc1234)" with the reason | Comin tried it. Read the reason: e.g. "Failed units: cassini-voice.service" |
+| Comin's build or switch, a failed unit, or the wrong system running | Commit status `deploy/desktop` red with the reason; the watchdog job turns red; an ntfy push on topic `deploy` "Desktop deploy failed (abc1234)" with the reason | Comin tried it. Read the reason: e.g. "Failed units: n8n.service" |
 | Desktop off or Comin stuck | No report; after 10 minutes the watchdog posts `failure` "No deploy report from the desktop within 10 minutes" | Nothing yet; it deploys when the desktop is back |
 
 Read the failure on the desktop:

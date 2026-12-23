@@ -15,18 +15,13 @@ let
   # Retired serve ports: 19999 Netdata, 7575 homarr, 8081–8082 llama.cpp,
   # 8084–8085 breeze-tts, 8087 kokoro, 8088 open-webui, 8083 Spark, 4310 Nod,
   # 8100–8101 OpenHands, 3001 Uptime Kuma, 3000 Grafana, 9443 Portainer,
-  # 9090 Prometheus, 3100 Loki — modules removed.
+  # 9090 Prometheus, 3100 Loki, 8443 Cassini hub, 8086 and 8110 Cassini's
+  # embeddings and re-ranker, 8112–8113 MiniCPM-OCR — modules removed.
   inherit (cfg) routes;
-  # The one public route: Funnel on 443 serves only Cassini's passkey file
-  # (assetlinks.py on 127.0.0.1, port hub.passkey.filePort), and only once
-  # the app's signing key is set. Before going public, tailscale-funnel checks
-  # that the port really serves that file for the app; anything else there
-  # (on Dec 2 2026 it was nixctl-bridge) turns Funnel off instead. Funnel also
-  # needs the "funnel" attribute for this machine in the tailnet policy.
-  hub = config.my.cassini.cassini-hub;
-  funnelOn = hub.enable && hub.passkey.rpId != "" && hub.passkey.appCertSha256 != [ ];
+  # Nothing on this machine is public. Until Dec 2026 Funnel published one file
+  # of the Cassini app's on 443; tailscaled keeps a Funnel route until it is
+  # turned off, so tailscale-funnel makes sure it is.
   funnelPort = 443;
-  funnelTarget = hub.passkey.filePort;
   active = builtins.filter (route: route.on) routes;
   retiredPortsExplicit = [
     19999
@@ -46,6 +41,11 @@ let
     9443
     9090
     3100
+    8443
+    8086
+    8110
+    8112
+    8113
   ];
   retired =
     retiredPortsExplicit ++ map (route: route.port) (builtins.filter (route: !route.on) routes);
@@ -163,14 +163,13 @@ in
       };
     };
 
-    # Its own unit, after tailscale-serve, so a Funnel that isn't allowed yet
-    # fails here alone and leaves the tailnet routes as they are.
+    # Its own unit, after tailscale-serve, so a problem here leaves the tailnet
+    # routes as they are. Fails if the port is still public afterwards.
     # https://tailscale.com/kb/1223/funnel
     systemd.services.tailscale-funnel = {
-      description = "Tailscale Funnel: only Cassini's passkey file on the public internet";
-      after = [ "tailscale-serve.service" ] ++ lib.optional funnelOn "cassini-assetlinks.service";
+      description = "Tailscale Funnel off: port 443 is not on the public internet";
+      after = [ "tailscale-serve.service" ];
       requires = [ "tailscale-serve.service" ];
-      wants = lib.optional funnelOn "cassini-assetlinks.service";
       wantedBy = [ "multi-user.target" ];
       serviceConfig = {
         Type = "oneshot";
@@ -184,45 +183,13 @@ in
             "$ts" serve status --json \
               | "$jq" -e '(.AllowFunnel // {}) | to_entries | any((.key | endswith(":${toString funnelPort}")) and .value)' >/dev/null
           }
-          ${
-            if funnelOn then
-              ''
-                # Publish only Cassini's passkey file: check the port serves it
-                # for this app (a few tries, the service may still be starting).
-                # Anything else on the port stays private and this unit fails.
-                serves_file() {
-                  ${pkgs.curl}/bin/curl -fsS --max-time 3 http://127.0.0.1:${toString funnelTarget}/.well-known/assetlinks.json \
-                    | "$jq" -e --arg app ${lib.escapeShellArg hub.passkey.appId} 'any(.[]; .target.package_name == $app)' >/dev/null
-                }
-                ok=
-                for _ in 1 2 3 4 5 6 7 8 9 10; do
-                  if serves_file; then ok=1; break; fi
-                  ${pkgs.coreutils}/bin/sleep 2
-                done
-                if [ -z "$ok" ]; then
-                  if funneled; then
-                    "$ts" funnel --https=${toString funnelPort} off
-                  fi
-                  echo "127.0.0.1:${toString funnelTarget} does not serve Cassini's passkey file; Funnel stays off" >&2
-                  exit 1
-                fi
-                # Without the policy's funnel attribute, `tailscale funnel` prints
-                # an approval link and waits; the timeout turns that into a
-                # plain failure.
-                if ! ${pkgs.coreutils}/bin/timeout 30 "$ts" funnel --bg --yes --https=${toString funnelPort} http://127.0.0.1:${toString funnelTarget}; then
-                  echo "Funnel isn't allowed for this machine yet: add Funnel to the tailnet policy in the Tailscale admin console" >&2
-                  exit 1
-                fi
-                funneled || { echo "Funnel on port ${toString funnelPort} is not on" >&2; exit 1; }
-              ''
-            else
-              ''
-                # Off: make sure nothing of this machine is public.
-                if funneled; then
-                  "$ts" funnel --https=${toString funnelPort} off
-                fi
-              ''
-          }
+          if funneled; then
+            "$ts" funnel --https=${toString funnelPort} off
+          fi
+          if funneled; then
+            echo "Funnel is still on for port ${toString funnelPort}" >&2
+            exit 1
+          fi
         '';
       };
     };

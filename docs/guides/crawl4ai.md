@@ -20,7 +20,6 @@ Sources: `modules/agents/crawl4ai.nix`, `modules/system/podman.nix`, `modules/ne
 
 - nixpkgs has no Crawl4AI package, so it runs as the project's own image in Podman (`virtualisation.oci-containers`), pinned by digest so a deploy never pulls a new version by surprise. 0.9.6 was the newest tag on Docker Hub on Dec 8, 2026 (published Nov 20, 2026).
 - Published on `127.0.0.1:11235` only (the Podman module refuses anything else). Tailscale Serve gives HTTPS on 11235 of the tailnet name, so Minty can use it.
-- The Cassini hub reaches it on `http://127.0.0.1:11235`. The hub's research job is part of the Cassini plans and isn't built yet; it will need the token.
 - Token: since 0.9.0 Crawl4AI needs one. Every call except `GET /health` must send `Authorization: Bearer <token>`, and without a token the server refuses to listen outside its container. The unit makes a random token the first time it starts and keeps it after that.
 - Left at Crawl4AI's safe defaults: hooks off, pages on private or internal addresses refused (so it can't be pointed at your other services), TLS checks on, no LLM key set (so the `llm` filter and LLM extraction don't work; everything else does).
 - `--shm-size=1g`: Chromium needs more shared memory than Podman's 64 MB default.
@@ -43,7 +42,6 @@ Sources: `modules/agents/crawl4ai.nix`, `modules/system/podman.nix`, `modules/ne
 3. **Try the playground.**
    On a tailnet device open https://nixos.taile9f484.ts.net:11235/playground, paste the token into the **API token** bar at the top and press **Set**.
    Check: a test crawl of `https://example.com` shows Markdown. If the body says `Authentication required`, the token didn't take (the banner can still say Success).
-4. **Agents.** The Cassini hub gets the token when that part is built (the Cassini plans). Nothing to do now.
 
 ## Use it
 The main call agents use is `POST /md`: one page to Markdown.

@@ -2,7 +2,7 @@
 
 **Device:** NixOS desktop (`nixos`) · **Module:** `modules/agents/searxng.nix` · **Last checked:** 2026-12-08
 
-SearXNG is a private search engine you host yourself. It asks many search engines (Google, Bing, DuckDuckGo, Wikipedia and others) at once and merges the results, with no account and no search history. It's the search half of the local research tools you picked on Dec 8, 2026: agents (such as the Cassini hub's daily research job) search with SearXNG, then read the pages with [Crawl4AI](crawl4ai.md). You can use it in the browser too.
+SearXNG is a private search engine you host yourself. It asks many search engines (Google, Bing, DuckDuckGo, Wikipedia and others) at once and merges the results, with no account and no search history. It's the search half of the local research tools you picked on Dec 8, 2026: agents search with SearXNG, then read the pages with [Crawl4AI](crawl4ai.md). You can use it in the browser too.
 
 ## At a glance
 | | |
@@ -19,7 +19,6 @@ Sources: `modules/agents/searxng.nix`, `modules/network/tailscale.nix`, `modules
 
 - The stock NixOS module (`services.searx`) with the `searxng` package from nixpkgs (version `0-unstable-2026-05-16`). No container.
 - It listens on `127.0.0.1:8888` only. Tailscale Serve gives HTTPS on 8888 of the tailnet name, with no sign-in: the tailnet is the lock, like FreshRSS. That's how Minty reaches it.
-- The Cassini hub reaches it on `http://127.0.0.1:8888` (the hub's unit allows loopback). The hub's research job is part of the Cassini plans and isn't built yet.
 - JSON answers are on (`search.formats = [ html json ]`). SearXNG only serves HTML unless JSON is listed, so agents get JSON with `format=json`.
 - Safe search is off (`safe_search = 0`), the image proxy is on (pictures load through SearXNG, so search engines' image hosts don't see your browser), and the limiter is off. The limiter is rate limiting for public servers; it needs Valkey and this one isn't public.
 - Everything else is SearXNG's own default settings (`use_default_settings`), including which engines it asks.

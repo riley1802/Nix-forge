@@ -7,12 +7,12 @@
 #   "admin" user. The API stays on (the sheet has n8n pulling items from
 #   FreshRSS), and API apps need the API password Riley sets once on the
 #   Profile page.
-# - Database: the desktop's shared Postgres (Immich and the Cassini hub use
-#   it too). Adding the "freshrss" database and role restarts
-#   postgresql-setup, which stops and starts Postgres, Immich and the hub
-#   for a few seconds on the deploy that adds them (see cassini-hub.nix).
+# - Database: the desktop's shared Postgres (Immich uses it too). Any change
+#   to the databases or roles the config lists restarts postgresql-setup,
+#   which stops and starts Postgres, Immich and FreshRSS for a few seconds
+#   on that deploy.
 #   Peer auth over /run/postgresql as the freshrss system user, no password.
-# - Starting feeds: Riley's Dec 5 list, plus the Dec 19 2026 Cards sources
+# - Starting feeds: Riley's Dec 5 list, plus the Dec 19 2026 news sources
 #   (Homelab, Local news, U.S. news, National news, World news, and extra
 #   Self-hosting and Gaming feeds). Imported by freshrss-feeds. Changing
 #   the list below imports it again; FreshRSS skips feeds that already
@@ -568,8 +568,7 @@ in
           }
         ];
 
-        # Same server as Immich and the Cassini hub; only a database and a role
-        # are added.
+        # Same server as Immich; only a database and a role are added.
         postgresql = {
           enable = true;
           ensureDatabases = [ "freshrss" ];

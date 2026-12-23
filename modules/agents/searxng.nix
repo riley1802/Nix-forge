@@ -9,7 +9,6 @@
 # - Listens on 127.0.0.1 only. Tailscale Serve gives HTTPS on the same port of
 #   the tailnet name (modules/network/tailscale.nix), with no sign-in: the
 #   tailnet is the lock, like FreshRSS. That is how Minty's agents reach it.
-# - The Cassini hub reaches it on loopback (its unit allows localhost).
 # - JSON answers are on (search.formats), so agents can call
 #   /search?q=...&format=json. SearXNG only serves HTML unless JSON is listed.
 # - The limiter (rate limiting for public servers) is off: it needs Valkey,

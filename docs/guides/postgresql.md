@@ -1,8 +1,8 @@
 # PostgreSQL (the shared database server)
 
-**Device:** NixOS desktop (`nixos`) · **Modules:** `modules/apps/freshrss.nix`, `modules/cassini/cassini-hub/cassini-hub.nix` (and the NixOS Immich module through `modules/apps/immich.nix`) · **Last checked:** 2026-12-06
+**Device:** NixOS desktop (`nixos`) · **Modules:** `modules/apps/freshrss.nix` (and the NixOS Immich module through `modules/apps/immich.nix`) · **Last checked:** 2026-12-06
 
-One PostgreSQL server holds the databases of Immich, FreshRSS and the Cassini hub. There is no separate Postgres module: each of those modules turns the same server on and adds its own database and role.
+One PostgreSQL server holds the databases of Immich and FreshRSS. There is no separate Postgres module: each of those modules turns the same server on and adds its own database and role.
 
 ## At a glance
 | | |
@@ -10,25 +10,24 @@ One PostgreSQL server holds the databases of Immich, FreshRSS and the Cassini hu
 | Address | none (local only, no tailnet route) |
 | Local port | socket folder `/run/postgresql` (what every app here uses); TCP 5432 on loopback is the NixOS default, not set in this repo |
 | Unit | `postgresql.service`, `postgresql-setup.service` (makes databases and roles), both part of `postgresql.target` |
-| Config | `services.postgresql` blocks in `modules/apps/freshrss.nix` and `modules/cassini/cassini-hub/cassini-hub.nix`; Immich's comes from the NixOS Immich module |
+| Config | `services.postgresql` block in `modules/apps/freshrss.nix`; Immich's comes from the NixOS Immich module |
 | Data | the NixOS module's default data folder under `/var/lib/postgresql` on the root disk (version folder not set in this repo) |
 | Secrets | none. Every app signs in with peer auth (its Linux user name is its database role), so there are no database passwords |
 
 ## How it's set up
-Sources: `modules/apps/freshrss.nix`, `modules/cassini/cassini-hub/cassini-hub.nix`, `modules/apps/immich.nix`, `README.md` (Immich section).
+Sources: `modules/apps/freshrss.nix`, `modules/apps/immich.nix`, `README.md` (Immich section).
 
 Databases in it:
 
 | Database | Role (owner) | Used by | Where it's declared |
 |---|---|---|---|
 | `freshrss` | `freshrss` | [FreshRSS](freshrss.md) | `modules/apps/freshrss.nix` (`ensureDatabases`, `ensureUsers` with `ensureDBOwnership`) |
-| `cassini` | `cassini` | [Cassini hub](cassini-hub.md) (`cassini-hub.service`, DSN `postgresql:///cassini?host=/run/postgresql`; called `jarvis` until Dec 2026) | `modules/cassini/cassini-hub/cassini-hub.nix` |
 | Immich's database | Immich's role | [Immich](immich.md) | the NixOS Immich module's own defaults; its name is not written in this repo (the list command below shows it) |
 
-- Connections: apps connect over the socket folder `/run/postgresql` as their own system user (`freshrss`, `cassini`, Immich's user). Postgres's peer auth lets a Linux user in as the database role with the same name. No passwords.
+- Connections: apps connect over the socket folder `/run/postgresql` as their own system user (`freshrss`, Immich's user). Postgres's peer auth lets a Linux user in as the database role with the same name. No passwords.
 - Version and data folder: not set in this repo, so they follow nixos-26.05's defaults. `psql --version` shows the version.
-- `postgresql-setup.service` creates the databases and roles. **Any change to a module's `ensureDatabases` or `ensureUsers` restarts Postgres, and Immich and the Cassini hub with it, for a few seconds** on that deploy (seen on Dec 2 2026). Say so before merging such a change.
-- A second tablespace, `cassini_index`, lives on `/data/postgres-index` for the search-index tables ([Cassini's /data layout](cassini-data.md)). Everything else, including every table above, is in the default tablespace on the root disk.
+- `postgresql-setup.service` creates the databases and roles. **Any change to a module's `ensureDatabases` or `ensureUsers` restarts Postgres, and Immich and FreshRSS with it, for a few seconds** on that deploy (seen on Dec 2 2026). Say so before merging such a change.
+- **Left by Cassini** (removed Dec 2026): the database and role `cassini`, and a second tablespace, `cassini_index`, on `/data/postgres-index`. No app uses them, and Postgres must be able to reach that folder until they are dropped, so don't move or delete it by hand. See [Cassini, removed](cassini-removed.md).
 - Not in this server: Vaultwarden, which uses SQLite.
 - **There is no off-site backup.** The nightly backup module was removed on Dec 21, 2026 (it had never run), and with it the planned nightly dump. **No automatic dump runs.** Use the manual dump below.
 
@@ -58,9 +57,6 @@ Nothing on the tailnet or the home network can reach Postgres; there is no Tails
    ```sh
    sudo -u freshrss psql freshrss
    ```
-   ```sh
-   pkexec runuser -u cassini -- psql cassini
-   ```
    Why: you see exactly what the app sees, with its rights and no more.
    Check: the prompt shows the database name, for example `freshrss=>`.
 3. List every database and its owner (this is how to see Immich's database name):
@@ -84,7 +80,7 @@ Handy commands inside psql (type them at the prompt):
    ```sh
    sudo -u postgres pg_dump freshrss > ~/freshrss-$(date +%F).sql
    ```
-   Swap `freshrss` for `cassini` or Immich's database name.
+   Swap `freshrss` for Immich's database name.
    Why: a plain SQL copy of that one database, safe to make while the app runs.
    Check:
    ```sh
@@ -119,7 +115,7 @@ Handy commands inside psql (type them at the prompt):
    ```
 
 ## Start, stop, restart
-Each asks for your password. Stopping Postgres stops Immich, FreshRSS and the Cassini hub from working until it is back.
+Each asks for your password. Stopping Postgres stops Immich and FreshRSS from working until it is back.
 ```sh
 sudo systemctl restart postgresql.service
 ```
@@ -170,7 +166,7 @@ ss -ltn 'sport = :5432'
 ## Turn it on or off for good
 The full deploy flow (staging, check, promote, Comin) is in [GitOps and deploys](gitops-and-deploys.md); `nixctl` is in [nixctl](nixctl.md).
 
-There is no switch of its own. Postgres runs while any of Immich, FreshRSS or the Cassini hub is on (`my.apps.immich.enable`, `my.apps.freshrss.enable`, `my.cassini.cassini-hub.enable` in `hosts/nixos/default.nix`). Turning all three off stops it. Flow, as for any module:
+There is no switch of its own. Postgres runs while Immich or FreshRSS is on (`my.apps.immich.enable`, `my.apps.freshrss.enable` in `hosts/nixos/default.nix`). Turning both off stops it. Flow, as for any module:
 1. ```sh
    cd /etc/nixos && git switch staging && git pull
    ```
@@ -196,7 +192,7 @@ There is no switch of its own. Postgres runs while any of Immich, FreshRSS or th
 | A deploy briefly took Immich down | A database or role list changed | `journalctl -u postgresql.service -b -n 50 --no-pager` | Expected; it comes back in seconds |
 
 ## Remove it
-1. Turn off every app that uses it (Immich, FreshRSS, Cassini hub). Postgres then stops at the next deploy.
+1. Turn off every app that uses it (Immich, FreshRSS). Postgres then stops at the next deploy.
 2. What stays: the data folder under `/var/lib/postgresql` with all three databases. Nothing deletes it.
 3. To get it back: turn an app back on; Postgres starts with the same data.
 4. To drop one app's database for good (cannot be undone): dump it first, then `sudo -u postgres dropdb NAME`.

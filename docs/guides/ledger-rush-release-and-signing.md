@@ -20,8 +20,8 @@ Sources: both module files, `hosts/nixos/default.nix`, README "Repository layout
 **The key (`ledger-rush-signing-key`).**
 - The keystore is PKCS12, alias `ledgerrush`, RSA 4096, valid to Nov 2056. Its password opens both store and key.
 - Both secrets decrypt (agenix) to `/run/agenix/`. Because the release runner is on, they are mode `0440`, owner `root`, group `ledger-rush-runner`. With the runner off they would be `0400` root-only.
-- `cert.pem` is the key's public certificate. Its SHA-256 fingerprint is the read-only option `certSha256` (`89178032...8619` in the module). It is public by nature (it ships in every copy of the game). Nothing else in this repo uses it (unlike Cassini's, it has no passkey role).
-- This key never changes: Android only installs an update signed with the same key as the game already on the phone. It is the same setup as Cassini's (your pick, Dec 2 2026: "Same as Cassini").
+- `cert.pem` is the key's public certificate. Its SHA-256 fingerprint is the read-only option `certSha256` (`89178032...8619` in the module). It is public by nature (it ships in every copy of the game). Nothing else in this repo uses it.
+- This key never changes: Android only installs an update signed with the same key as the game already on the phone. Your pick, Dec 2 2026.
 - `ledger-rush-signing-key-check.service` runs at boot and whenever either secret or `cert.pem` changes. It checks that `cert.pem` matches `certSha256`, that the keystore opens with the password, that the certificate inside matches, and that the private key belongs to it. It prints "Ledger Rush signing key OK: <fingerprint>" or fails, so a broken key shows on the deploy, not on release day. It has no network.
 
 **The runner (`ledger-rush-release`).**
@@ -31,7 +31,7 @@ Sources: both module files, `hosts/nixos/default.nix`, README "Repository layout
 - Until the token file exists the runner stays off without failing (`ConditionPathExists`). `github-runner-ledger-rush-token.path` starts it as soon as the file appears.
 - Jobs on this runner can read the key, so it serves only the private Ledger-rush repo.
 - The release workflow itself lives in the Ledger-rush repo, not here; its steps are not confirmed from this config.
-- Two separate runners: this one and [Cassini's](cassini-release-and-signing.md) each have their own user, token and key; neither can read the other's key.
+- This runner has its own user, token and key. The `nix-forge` runner can't read the key.
 
 ## Hook it up
 Save the runner's token once (only needed if the runner is not running yet; check with `systemctl is-active github-runner-ledger-rush.service`).

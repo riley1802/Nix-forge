@@ -11,7 +11,7 @@ PolyStrata is the one model server. It runs on Minty as a user service and serve
 | --- | --- | --- | --- |
 | Qwen4 | `qwen4-35b-a3b-ista-iq3xxs-q8t` | coding and development (the default) | add `-64k` `-128k` `-256k` `-512k` `-1m` |
 | Qwen3.6 | `qwen3.6-35b-a3b-ud-q3_k_m` | prose: anything a person reads (reports, PR descriptions, messages); it also reads pictures | 128K; add `-32k` `-64k` `-128k` |
-| Flint | `flint-40b-a2.5b-ud-q3_k_xl` | only when Riley asks for it; Cassini's hub hands it hard requests | add `-64k` `-128k` |
+| Flint | `flint-40b-a2.5b-ud-q3_k_xl` | only when Riley asks for it | add `-64k` `-128k` |
 
 Flint is **not** retired. It is served and works. Older notes that say "Flint is retired" are wrong.
 

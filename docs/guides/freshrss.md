@@ -15,7 +15,7 @@ FreshRSS is one feed reader for news, blogs, YouTube channels and subreddits, re
 | Secrets | none in this repo. The API password is set by you in the web page |
 
 ## How it's set up
-Sources: `modules/apps/freshrss.nix`, `modules/network/tailscale.nix`, `modules/cassini/cassini-hub/cassini-hub.nix` (shared Postgres note).
+Sources: `modules/apps/freshrss.nix`, `modules/network/tailscale.nix`.
 
 - nginx listens on `127.0.0.1:8095` only. Tailscale Serve gives HTTPS on 8095 of the tailnet name. `baseUrl` is `https://nixos.taile9f484.ts.net:8095`.
 - Sign-in: none (`authType = "none"`). The tailnet is the lock: anyone on it lands in the `admin` user. Riley's pick.
@@ -113,7 +113,7 @@ my.apps.freshrss.enable = true; # FreshRSS: feed reader, HTTPS on :8095 through 
    Check: GitHub, Actions, `check` goes green.
 4. Within about 60 s Comin switches. Check: `systemctl is-active phpfpm-freshrss.service`.
 
-The first deploy that adds the `freshrss` database and role restarts Postgres, Immich and the Cassini hub for a few seconds.
+The first deploy that adds the `freshrss` database and role restarts Postgres and Immich for a few seconds.
 
 ## Change its settings
 - **Port:** `my.apps.freshrss.port` (default 8095). Its Tailscale route (in `freshrss.nix`) uses 8095 directly, so change it there too.

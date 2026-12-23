@@ -2,7 +2,7 @@
 
 **Devices:** NixOS desktop (`nixos`), Minty, Raspberry Pi, Phone (Z Fold 7) · **Module:** `modules/network/tailscale.nix` (desktop) · **Last checked:** 2026-12-06
 
-Tailscale is the private network (the "tailnet", `taile9f484.ts.net`) that joins Riley's devices wherever they are. On the desktop it also publishes each web service as an HTTPS address on the tailnet (Tailscale Serve), and one file on the public internet (Tailscale Funnel) for Cassini's passkeys.
+Tailscale is the private network (the "tailnet", `taile9f484.ts.net`) that joins Riley's devices wherever they are. On the desktop it also publishes each web service as an HTTPS address on the tailnet (Tailscale Serve). Nothing on the desktop is on the public internet.
 
 ## At a glance
 | | |
@@ -18,13 +18,12 @@ Tailscale is the private network (the "tailnet", `taile9f484.ts.net`) that joins
 
 ### How it's set up
 
-Sources: `modules/network/tailscale.nix`, `modules/network/dnsproxy.nix`, `modules/cassini/cassini-hub/cassini-hub.nix`, `hosts/nixos/default.nix`, README "System configuration".
+Sources: `modules/network/tailscale.nix`, `modules/network/dnsproxy.nix`, `hosts/nixos/default.nix`, README "System configuration".
 
 - `services.tailscale.enable = true`, with manual login and no automatically provisioned auth key (README).
 - `extraSetFlags = [ "--accept-dns=false" ]`: Tailscale never replaces the desktop's resolver, [dnsproxy](dnsproxy.md). MagicDNS still answers at `100.100.100.100`, and dnsproxy asks it for names under `taile9f484.ts.net`.
 - `tailscale-serve.service` (oneshot, runs once at boot and stays "active"): waits up to 120 s for the node to be `Running`, then runs `tailscale serve --bg --yes --https=PORT http://127.0.0.1:TARGET` for each active route, runs `serve off` for retired ports, and fails if any active port is missing from `tailscale serve status`. It retries every 10 s on failure (up to 6 starts in 15 minutes).
-- `tailscale-funnel.service` (oneshot, after `tailscale-serve`): publishes port 443 to the internet, but only after checking that `127.0.0.1:8097/.well-known/assetlinks.json` really is Cassini's passkey file for app `dev.riley.cassini`. If the check fails it turns Funnel off and fails. When passkeys are off it makes sure Funnel is off.
-- Funnel is on now, because the Cassini hub is on and `my.cassini.cassini-hub.passkey.rpId` and `appCertSha256` are set in `hosts/nixos/default.nix`. Funnel also needs the `funnel` attribute for this machine in the tailnet policy (Tailscale admin console).
+- `tailscale-funnel.service` (oneshot, after `tailscale-serve`): makes sure port 443 is not public, and fails if it still is. Until Dec 2026 Funnel published one file of the Cassini app's there, and tailscaled keeps a public route until it is turned off.
 
 Every Serve route. Each module declares its own (`my.network.tailscale.routes = lib.mkOrder N [ { port = PORT; on = cfg.enable; } ];`, outside its `mkIf`); `tailscale.nix` turns them into one Serve script, so serve, serve-off and the status check cannot drift:
 
@@ -36,26 +35,15 @@ Every Serve route. Each module declares its own (`my.network.tailscale.routes = 
 | https://nixos.taile9f484.ts.net:11011 | 127.0.0.1:11011 | Cleanuparr | yes |
 | https://nixos.taile9f484.ts.net:8222 | 127.0.0.1:8222 | [Vaultwarden](vaultwarden.md) | yes |
 | https://nixos.taile9f484.ts.net:8095 | 127.0.0.1:8095 | [FreshRSS](freshrss.md) | yes |
-| https://nixos.taile9f484.ts.net:8443 | 127.0.0.1:8093 | [Cassini hub](cassini-hub.md) | yes |
 | https://nixos.taile9f484.ts.net:3010 | 127.0.0.1:3010 | [Homepage](homepage.md) | yes |
 | https://nixos.taile9f484.ts.net:9100 | 127.0.0.1:9100 | Node exporter, `/metrics` (no sign-in) | yes, since Dec 7 |
 | https://nixos.taile9f484.ts.net:19531 | 127.0.0.1:19531 | [Journal gateway](journal-gateway-desktop.md), `/browse` (no sign-in) | yes, since Dec 7 |
 | https://nixos.taile9f484.ts.net:8888 | 127.0.0.1:8888 | [SearXNG](searxng.md) (no sign-in) | yes, since Dec 8 |
-| https://nixos.taile9f484.ts.net:8086 | 127.0.0.1:8086 | [Cassini knowledge](cassini-knowledge.md) Harrier embeddings (no sign-in) | yes, since Dec 17 |
-| https://nixos.taile9f484.ts.net:8110 | 127.0.0.1:8110 | [Cassini knowledge](cassini-knowledge.md) Qwen3 reranker (no sign-in) | yes, since Dec 17 |
 | https://nixos.taile9f484.ts.net:11235 | 127.0.0.1:11235 | [Crawl4AI](crawl4ai.md) (token on every call but `/health`) | yes, since Dec 8 |
-| https://nixos.taile9f484.ts.net:8112 | 127.0.0.1:8112 | [MiniCPM-OCR](minicpm-ocr.md) recognition (llama-server) | no (`my.cassini.minicpm-ocr.enable` false) |
-| https://nixos.taile9f484.ts.net:8113 | 127.0.0.1:8113 | [MiniCPM-OCR](minicpm-ocr.md) parse API | no (`my.cassini.minicpm-ocr.enable` false) |
 
 A route is "on" when its module's `enable` line is `true`; when a module is turned off, its port moves to the retired list and `serve off` removes it.
 
-Retired ports that are switched off at every boot: 19999 (Netdata), 7575 (homarr), 8081, 8082 (llama.cpp), 8084, 8085 (breeze-tts), 8087 (kokoro), 8088 (open-webui), 8083 (Spark), 4310 (Nod), 8100, 8101 (OpenHands).
-
-The one public address (Funnel):
-
-| Public address | Goes to | What |
-|---|---|---|
-| https://nixos.taile9f484.ts.net/.well-known/assetlinks.json | 127.0.0.1:8097 (`cassini-assetlinks.service`) | Cassini's passkey file, nothing else |
+Retired ports that are switched off at every boot: 19999 (Netdata), 7575 (homarr), 8081, 8082 (llama.cpp), 8084, 8085 (breeze-tts), 8087 (kokoro), 8088 (open-webui), 8083 (Spark), 4310 (Nod), 8100, 8101 (OpenHands), 3001 (Uptime Kuma), 3000 (Grafana), 9443 (Portainer), 9090 (Prometheus), 3100 (Loki), 8443 (Cassini hub), 8086, 8110 (Cassini's embeddings and re-ranker), 8112, 8113 (MiniCPM-OCR).
 
 Not through Serve: Jellyfin is plain HTTP on `http://nixos.taile9f484.ts.net:8096`, and the *arr pages, SSH (22) and RustDesk (21118) are reached on the tailnet IP directly through firewall rules on `tailscale0` (see [Firewall](firewall.md)).
 
@@ -78,10 +66,6 @@ Not through Serve: Jellyfin is plain HTTP on `http://nixos.taile9f484.ts.net:809
    Open `https://nixos.taile9f484.ts.net:3010` in the phone's browser (Tailscale app connected).
    Check: the Homepage page loads with a valid padlock.
 
-3. Allow Funnel in the tailnet policy (only if `tailscale-funnel` fails with "Funnel isn't allowed for this machine yet").
-   In the Tailscale admin console (login.tailscale.com, Access controls), add the `funnel` node attribute for this machine. The exact policy text is not in this repo.
-   Check: `sudo systemctl restart tailscale-funnel`, then `systemctl is-active tailscale-funnel` prints `active`.
-
 ### Use it
 
 1. See every device on the tailnet.
@@ -103,13 +87,7 @@ Not through Serve: Jellyfin is plain HTTP on `http://nixos.taile9f484.ts.net:809
    ```sh
    tailscale funnel status
    ```
-   Check: only port 443 is marked as Funnel (public).
-5. Check the public file locally.
-   ```sh
-   curl -fsS http://127.0.0.1:8097/.well-known/assetlinks.json
-   ```
-   Check: JSON that names `dev.riley.cassini`.
-
+   Check: nothing is marked as Funnel (public).
 ### Start, stop, restart
 
 These ask for your password.
@@ -122,7 +100,7 @@ sudo systemctl restart tailscale-serve
 ```sh
 sudo systemctl restart tailscale-funnel
 ```
-Restarting `tailscale-serve` re-applies every route; restarting `tailscale-funnel` re-checks the passkey file and re-publishes port 443. Stopping `tailscaled` takes every service page and SSH off the tailnet:
+Restarting `tailscale-serve` re-applies every route; restarting `tailscale-funnel` checks again that port 443 is not public. Stopping `tailscaled` takes every service page and SSH off the tailnet:
 ```sh
 sudo systemctl stop tailscaled
 ```
@@ -212,7 +190,7 @@ Routes are in each service's module; Funnel, the retired ports and the Serve scr
   ```
   The service should listen on `127.0.0.1`. Check after deploy: `tailscale serve status` lists `:1234`.
 - Stop publishing one: turn its module off; the route goes to the retired list automatically. For a route whose module was deleted, move its port to `retiredPortsExplicit`.
-- Funnel: controlled by the Cassini hub's passkey settings in `hosts/nixos/default.nix`. Emptying `appCertSha256` turns Funnel off. Never point Funnel at anything but the passkey file.
+- Funnel: off. `tailscale-funnel.service` turns port 443 off if it finds it public. To publish something on purpose, change that unit in `modules/network/tailscale.nix` first, or the next deploy turns it off again.
 
 ### Troubleshooting
 
@@ -237,9 +215,9 @@ Routes are in each service's module; Funnel, the retired ports and the Serve scr
 - Check: `journalctl -u tailscale-serve -b --no-pager -n 50`.
 - Fix: `sudo systemctl restart tailscale-serve`.
 
-**`tailscale-funnel` failed**
-- "does not serve Cassini's passkey file; Funnel stays off": `cassini-assetlinks.service` is down or something else is on port 8097. Check `systemctl status cassini-assetlinks` and the `curl` line above.
-- "Funnel isn't allowed for this machine yet": add the `funnel` attribute in the tailnet policy (Hook it up, step 3).
+**`tailscale-funnel` failed with "Funnel is still on for port 443"**
+- Check: `tailscale funnel status`.
+- Fix: `pkexec tailscale funnel --https=443 off`, then `pkexec systemctl restart tailscale-funnel`.
 
 **Tailnet names do not resolve on the desktop**
 - See [dnsproxy](dnsproxy.md); Tailscale itself does not set DNS here.

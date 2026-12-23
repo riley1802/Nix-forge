@@ -1,6 +1,6 @@
 ---
 name: "pr-merge-flow"
-description: "Riley's Git and GitHub flow - work branches, pull requests with descriptions, waiting for green checks, merging only when he says \"merge\", deploy checks and rollback. Read it before any commit, push, pull request, merge or revert in his repos (Nix-forge, Cassini, Ledger Rush or any other)."
+description: "Riley's Git and GitHub flow - work branches, pull requests with descriptions, waiting for green checks, merging only when he says \"merge\", deploy checks and rollback. Read it before any commit, push, pull request, merge or revert in his repos (Nix-forge, Ledger Rush or any other)."
 ---
 
 # PR and merge flow

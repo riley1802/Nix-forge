@@ -1,6 +1,6 @@
 ---
 name: android-ui-testing
-description: Test and debug Riley's Android apps (Cassini, Ledger Rush) through the real UI on the emulator or his Fold 7 on USB - install, launch, look, tap, type, read logs and crashes, and save working steps as Maestro flows. Use whenever an Android app change needs checking beyond unit tests.
+description: Test and debug Riley's Android apps (Ledger Rush and any other) through the real UI on the emulator or his Fold 7 on USB - install, launch, look, tap, type, read logs and crashes, and save working steps as Maestro flows. Use whenever an Android app change needs checking beyond unit tests.
 ---
 
 # Android UI testing on the NixOS desktop

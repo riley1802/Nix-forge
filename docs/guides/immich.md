@@ -20,9 +20,9 @@ Sources: `modules/apps/immich.nix`, `modules/system/overlays.nix`, `modules/netw
 - Server: Immich 3.3.5 from the nixpkgs-unstable pin, because nixos-26.05 packages 2.7.5, which is marked insecure.
 - The server listens on `127.0.0.1:2283`. Tailscale Serve gives HTTPS on 2283 of the tailnet name. The firewall accepts 2283 on `tailscale0` only; the home network and the VPN cannot reach it. `openFirewall` stays false.
 - Library: `/vault/immich` on the vault disk. A small unit, `immich-media-directory.service`, creates that folder after `vault.mount` and before the server starts; if `/vault` is not mounted, the server stays down instead of writing to the wrong disk.
-- Database: the NixOS Immich module's own Postgres database in the desktop's shared Postgres (the same server FreshRSS and the Cassini hub use). Its name and role come from the module's defaults and are not set in this repo. See [PostgreSQL](postgresql.md).
+- Database: the NixOS Immich module's own Postgres database in the desktop's shared Postgres (the same server FreshRSS uses). Its name and role come from the module's defaults and are not set in this repo. See [PostgreSQL](postgresql.md).
 - Redis: the module's local unix socket (`redis-immich.service`).
-- Machine learning (faces, smart search) runs on the CPU with one worker. No GPU is given to it: the RTX 3050 runs the desktop and the GTX 1660 SUPER runs Cassini's voice.
+- Machine learning (faces, smart search) runs on the CPU with one worker. No GPU is given to it: the RTX 3050 runs the desktop.
 - Admin account: the config does not create one. The first visit creates it.
 - Needs `system/disks` on (for `/vault`).
 - **There is no off-site backup.** The nightly backup module was removed on Dec 21, 2026 (it had never run). Your photos exist only in `/vault/immich` on this desktop, plus whatever is still on your phone.
@@ -126,7 +126,7 @@ my.apps.immich.enable = true; # Immich: self-hosted photo/video backup and galle
 - Version: `modules/system/overlays.nix` (Immich comes from the unstable pin). After a server update, update the phone app to the same minor version.
 - In-app settings (storage template, machine learning models, users) are in Immich's Administration page and stored in its database, not in this repo.
 - Flow: edit on `staging`, commit, push, wait for the check and Comin, then `systemctl is-active immich-server.service` and the ping above.
-- Careful: a change to another module's Postgres databases or roles (FreshRSS, Cassini hub) restarts Postgres, and Immich with it, for a few seconds on that deploy.
+- Careful: a change to another module's Postgres databases or roles (FreshRSS) restarts Postgres, and Immich with it, for a few seconds on that deploy.
 
 ## Troubleshooting
 | Symptom | Cause | Check | Fix |

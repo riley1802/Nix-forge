@@ -29,11 +29,11 @@ Qwen Code and opencode on Minty read them from links into your Nix-forge clone, 
 | `nix-forge-changes` | changing the desktop from any machine: PR flow, the new-service checklist, lint, deploy check, rollback |
 | `nixos-managing` | the `nixctl` command, on the desktop only |
 | `android-tooling` | emulator and Fold: adb, Maestro, the mobile tools, the phone gate from Minty |
-| `desktop-ai-services` | Cassini hub, voice, speech, router, SearXNG, Crawl4AI, n8n |
+| `desktop-ai-services` | SearXNG, Crawl4AI, n8n |
 | `monitoring-alerts` | health checks, logs, What's running and its phone alerts, ntfy |
 | `desktop-core` | disks, Postgres, Podman, Tailscale Serve, firewall, DNS, GPUs, Vaultwarden, runners, Homepage |
 | `media-stack` | Jellyfin, Immich, the *arr apps, qBittorrent, the PIA VPN |
-| `cassini-and-ledger-rush` | working in the two app repos: what to read, how to test, what never to touch |
+| `ledger-rush` | working in the game's repo: what to read, how to test, what never to touch |
 | `working-with-riley` | who you are and your rules (the long one) |
 | `task-workflow` | from your ask to a verified result |
 | `pr-merge-flow` | branches, PRs, merging only on your "merge" |
@@ -43,7 +43,7 @@ Each is about 600 to 1,100 tokens, except `working-with-riley` (about 6,600). On
 ## How it's set up
 
 - Every skill is a folder with a `SKILL.md`: a `name`, a `description` that says when to use it, then the facts. The description is what the model sees first, so it lists the words a task would use (port numbers, unit names, "Flint", "emulator").
-- Facts in the skills come from the master guide, the service guides, `docs/agents/nix-agent.md`, the host config and the Cassini and Ledger Rush repos' own rules, as of Dec 8 2026.
+- Facts in the skills come from the master guide, the service guides, `docs/agents/nix-agent.md`, the host config and the Ledger Rush repo's own rules, as of Dec 8 2026.
 - `link-skills.sh` makes one link per skill in each agent's skill folder (Qwen Code, opencode, and `~/.claude/skills` for Claude Code and Cursor). It never deletes a skill or a real folder (it says SKIP); the only thing it removes is a link into this clone whose skill no longer exists (it says PRUNED).
 - Your other ~200 skills in `~/.agents/skills` stay as they are. Your skills' names are distinct so they don't collide.
 
@@ -68,9 +68,9 @@ Nothing to do: ask Qwen Code or opencode as usual and it loads the skill that fi
 bash -lc 'qwen -p "List the names of the skills you can load, names only." --max-wall-time 5m'
 ```
 
-Examples that should pull in a skill: "Is Flint still in use?" (`local-models`), "Add a service to the desktop" (`nix-forge-changes`), "Run Cassini on the emulator" (`android-tooling`).
+Examples that should pull in a skill: "Is Flint still in use?" (`local-models`), "Add a service to the desktop" (`nix-forge-changes`), "Run the game on the emulator" (`android-tooling`).
 
-After a pull that adds, moves or removes a skill, run the link command again. It adds what is missing and clears links whose skill is gone from the repo. Dec 21, 2026: `nixos-managing` moved from `pi/skills/` to `agent-skills/skills/` and `overnight-agent` was removed, so run it once after pulling that change.
+After a pull that adds, moves or removes a skill, run the link command again. It adds what is missing and clears links whose skill is gone from the repo. Dec 21, 2026: `nixos-managing` moved from `pi/skills/` to `agent-skills/skills/` and `overnight-agent` was removed, so run it once after pulling that change. Dec 22, 2026: `cassini-feature-add` was removed and `cassini-and-ledger-rush` became `ledger-rush`, so run it once more.
 
 ## Start, stop
 

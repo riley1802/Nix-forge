@@ -18,12 +18,11 @@ Since Dec 8 2026 the setup skills below each cover one area of Riley's machines 
 | `skills/local-models/SKILL.md` | Qwen4, Qwen3.6, Flint on PolyStrata: names, context sizes, pictures, unload | on demand | ~860 |
 | `skills/nix-forge-changes/SKILL.md` | Changing the desktop from any machine: PRs, new-service checklist, lint, deploy check | on demand | ~1,040 |
 | `skills/android-tooling/SKILL.md` | Emulator and Fold: adb, Maestro, mobile tools, the phone gate from Minty | on demand | ~1,020 |
-| `skills/desktop-ai-services/SKILL.md` | Cassini hub, voice, speech, router, SearXNG, Crawl4AI, n8n | on demand | ~900 |
+| `skills/desktop-ai-services/SKILL.md` | SearXNG, Crawl4AI, n8n | on demand | ~500 |
 | `skills/monitoring-alerts/SKILL.md` | Health checks, logs, What's running and its phone alerts, ntfy | on demand | ~880 |
 | `skills/desktop-core/SKILL.md` | Disks, Postgres, Podman, Tailscale Serve, firewall, DNS, GPUs, runners, Homepage | on demand | ~1,000 |
 | `skills/media-stack/SKILL.md` | Jellyfin, Immich, *arr apps, qBittorrent, PIA VPN | on demand | ~800 |
-| `skills/cassini-and-ledger-rush/SKILL.md` | The two app repos: what to read, how to test, what never to touch | on demand | ~940 |
-| `skills/cassini-feature-add/SKILL.md` | One Cassini feature from idea to the Fold, with Riley at the computer: questions, job file, hub/app/Nix-forge PRs, merge, hub pin, deploy, release, install. Three reference files load as needed | when he asks for a Cassini feature | ~3,434 (+ ~3,385 in references) |
+| `skills/ledger-rush/SKILL.md` | The game's repo: what to read, how to test, what never to touch | on demand | ~600 |
 
 The skills follow the Agent Skills format (`SKILL.md` with `name` and `description` front matter). Where each runtime reads them, checked in each project's source on Dec 4-5 2026:
 

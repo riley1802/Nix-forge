@@ -1,6 +1,6 @@
 ---
 name: "android-tooling"
-description: "Use when an Android app (Cassini, Ledger Rush) needs to be installed, run, tapped through, screenshotted or debugged on the emulator or Riley's Fold, from Minty or the desktop: android-emu, adb, Maestro flows, mobile-mcp tools (mobile_*), phone-tools or the phone gate key ~/.ssh/overnight-phone, logcat, no devices found, or which device to use."
+description: "Use when an Android app (Ledger Rush or any other) needs to be installed, run, tapped through, screenshotted or debugged on the emulator or Riley's Fold, from Minty or the desktop: android-emu, adb, Maestro flows, mobile-mcp tools (mobile_*), phone-tools or the phone gate key ~/.ssh/overnight-phone, logcat, no devices found, or which device to use."
 ---
 
 # Android tooling: emulator and Fold
@@ -50,7 +50,7 @@ The full desktop loop is the skill `android-ui-testing` (`/etc/android-testing/G
 
 ## The test loop (fast and reliable)
 
-1. Build: `./gradlew assembleDebug` (Cassini) or the CI APK (Ledger Rush is Godot; skill `cassini-and-ledger-rush`).
+1. Build: the CI APK (Ledger Rush is Godot; skill `ledger-rush`), or `./gradlew assembleDebug` for a Gradle app.
 2. Install: `adb -s SERIAL install -r app.apk` on the desktop; from Minty `phone-tools put-apk`, then `mobile_install_app` with the path it printed.
 3. `adb -s SERIAL logcat -c`, then launch (`mobile` tools, or `adb shell monkey -p PACKAGE 1`).
 4. Look with `mobile_list_elements_on_screen` first and tap by element. Take a screenshot only when the layout itself is the question; pictures are slow on the local model.
@@ -62,7 +62,7 @@ The full desktop loop is the skill `android-ui-testing` (`/etc/android-testing/G
    - A value with no real source yet: say so in the result. Never count it as passed.
 8. Stop the emulator. Report what ran, what passed and what was only compiled. Never claim it works without a run.
 
-Packages: Cassini `dev.riley.cassini`. Compose elements without text or `contentDescription` have no name: suggest a `testTag`, don't save coordinate taps in a flow.
+Compose elements without text or `contentDescription` have no name: suggest a `testTag`, don't save coordinate taps in a flow.
 
 ## Gotchas
 

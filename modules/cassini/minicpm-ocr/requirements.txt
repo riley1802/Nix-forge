@@ -1,4 +1,0 @@
-minicpm-ocr==1.0.6
-paddlex==3.8.0
-paddlepaddle==3.2.1
-pypdfium2==5.15.2
