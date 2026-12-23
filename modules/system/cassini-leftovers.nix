@@ -85,6 +85,7 @@ in
       unitConfig.RequiresMountsFor = [ "/data" ];
       path = [
         pg.package
+        pkgs.bash
         pkgs.coreutils
         pkgs.findutils
         pkgs.gawk
@@ -100,7 +101,11 @@ in
       script = ''
         set -euo pipefail
         say() { echo "cassini-wipe: $*"; }
-        refuse() { say "refusing: $*. Nothing was erased."; exit 1; }
+        told=
+        erased="Nothing was erased."
+        refuse() { say "refusing: $*. Nothing was erased."; told=1; exit 1; }
+        # No silent stop: a command that fails anywhere below ends up here.
+        trap 'rc=$?; [ "$rc" = 0 ] || [ -n "$told" ] || say "stopped by an error (code $rc). $erased"' EXIT
         q() { runuser -u postgres -- psql -h /run/postgresql -X -q -tA -v ON_ERROR_STOP=1 -d "''${2:-postgres}" -c "$1"; }
         as_owner() { runuser -u ${config.my.user} -- "$@"; }
         others() { q "SELECT datname FROM pg_database WHERE datname <> '${db}' ORDER BY 1"; }
@@ -187,8 +192,8 @@ in
           if [ ! -e "$keep" ]; then
             as_owner sh -c 'umask 077; cat > "$1"' sh "$keep.part" < <(
               q "SELECT json_build_object('id', id, 'chat', chat_id, 'channel', channel_id, 'at', created_at, 'text', text)
-                FROM messages WHERE author = 'riley' ORDER BY created_at, id" ${db}
-              echo end
+                FROM messages WHERE author = 'riley' ORDER BY created_at, id" ${db} \
+                && echo end
             )
             # The last line proves the copy was not cut short.
             [ "$(as_owner tail -n 1 -- "$keep.part")" = end ] || refuse "the copy of the messages was cut short"
@@ -199,14 +204,16 @@ in
           [ "$(stat -c '%U %a' -- "$keep")" = "${config.my.user} 600" ] || refuse "$keep is not private to ${config.my.user}"
           want=$(q "SELECT count(*) FROM messages WHERE author = 'riley'" ${db})
           lines=$(wc -l < "$keep")
+          # An error here would quote a message, so neither psql nor the server
+          # may write it to the journal.
           same=$(
-            runuser -u postgres -- psql -h /run/postgresql -X -q -tA -v ON_ERROR_STOP=1 -d ${db} -c "
-              CREATE TEMP TABLE kept (j json);
-              COPY kept FROM STDIN WITH (FORMAT csv, QUOTE E'\x01', DELIMITER E'\x02');" -c "
+            runuser -u postgres -- env PGOPTIONS="-c log_min_messages=fatal" psql -h /run/postgresql -X -q -tA -v ON_ERROR_STOP=1 -d ${db} -c "
+              CREATE TEMP TABLE kept (j json)" -c "
+              COPY kept FROM STDIN WITH (FORMAT csv, QUOTE E'\x01', DELIMITER E'\x02')" -c "
               SELECT count(DISTINCT m.id) FROM kept k JOIN messages m
                 ON m.id = (k.j->>'id')::uuid AND m.text = k.j->>'text' AND m.created_at = (k.j->>'at')::timestamptz
-              WHERE m.author = 'riley'" < "$keep"
-          )
+              WHERE m.author = 'riley'" < "$keep" 2>/dev/null
+          ) || refuse "$keep could not be read back and compared"
           [ "$lines" = "$want" ] && [ "$same" = "$want" ] \
             || refuse "$keep has $lines message(s), $same the same as in the database, which has $want"
           say "copied and checked: $want message(s) in $keep"
@@ -217,6 +224,7 @@ in
         say "all checks passed"
 
         # ---- Postgres ----
+        erased="Part of it may be erased; the next start carries on."
         if [ "$has_db" = 1 ]; then
           size=$(q "SELECT pg_size_pretty(pg_database_size('${db}'))")
           q "DROP DATABASE ${db}"
