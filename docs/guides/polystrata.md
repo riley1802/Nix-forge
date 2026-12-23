@@ -24,7 +24,7 @@ PolyStrata is the one local model server on Minty. It serves Qwen4 (coding), Qwe
 
   | Model name | Use | Context | Idle unload (`idle_unload_s`) |
   |---|---|---|---|
-  | `qwen4-35b-a3b-ista-iq3xxs-q8t` (old name `qwen4-35b-a3b-ud-q3_k_xl` still works as an alias) | coding, developer work | 262,144 | 240 s (4 min, since Dec 9; every Qwen4 size) |
+  | `qwen4-35b-a3b-ista-iq3xxs-q8t` (old name `qwen4-35b-a3b-ud-q3_k_xl` still works as an alias) | coding, developer work | 262,144 | 120 s (2 min; every Qwen4 size) |
   | `qwen3.6-35b-a3b-ud-q3_k_m` | prose: reports, emails, explanations | 131,072 (since Dec 6) | 300 s (5 min) |
   | `flint-40b-a2.5b-ud-q3_k_xl` | general, on request | 262,144 | 300 s (5 min) |
 
@@ -38,8 +38,8 @@ PolyStrata is the one local model server on Minty. It serves Qwen4 (coding), Qwe
 
   Example: `qwen4-35b-a3b-ista-iq3xxs-q8t-64k`. The Qwen3.6 ones read pictures too. Each counts as its own model, so going from one size to another reloads the model (same wait as a swap). See [Context-size names](#context-size-names) below.
 
-  Idle values as read from the three configs on Dec 6, 2026; Qwen4 changed to 240 s on Dec 9 (below). At startup the server log printed "unloads after 120.0 s", which matches Qwen4's line, so check the journal if you want to see which value it's using. Only one model is in GPU memory at a time. Requests for another model wait in a queue, then PolyStrata swaps (about 7 s from idle, 14 s from a loaded model).
-- **Qwen4 idle unload, 240 s (your pick, Dec 9, 2026):** set in every live `strata-qwen4*.json` by `bash ~/Nix-forge/minty/polystrata/set-qwen4-idle-unload.sh` (from the repo, after the merge and a `git pull`). It copies each file to `~/polystrata/config-backup/<file>.pre-idle240-<date>` first, changes only `idle_unload_s`, refuses to run while the overnight agent is running, restarts PolyStrata, and ends with `RESULT: OK, Qwen4 unloads after 240 s idle (N configs)`. Another value: add it, e.g. `… set-qwen4-idle-unload.sh 600`. Undo: copy the backups back and `systemctl --user restart polystrata`. Why: a coding agent's turns can wait longer than 2 minutes on a slow command, and an unload in between means a reload (about 7 s) plus a full re-read of the conversation. Cost: Qwen4 holds about 7.7 GB of GPU memory for 4 minutes after its last request instead of 2.
+  Idle values as read from the live configs on Dec 23, 2026. At startup the server log prints "unloads after 120.0 s", which is Qwen4's value. Only one model is in GPU memory at a time. Requests for another model wait in a queue, then PolyStrata swaps (about 7 s from idle, 14 s from a loaded model).
+- **Qwen4 idle unload, 120 s (your pick, confirmed Dec 23, 2026; it replaces the 240 s of Dec 9):** already set in every live `strata-qwen4*.json`. To set it again, run `bash ~/Nix-forge/minty/polystrata/set-qwen4-idle-unload.sh` (from the repo). It copies each file to `~/polystrata/config-backup/<file>.pre-idle120-<date>` first, changes only `idle_unload_s`, refuses to run while the overnight agent is running, restarts PolyStrata, and ends with `RESULT: OK, Qwen4 unloads after 120 s idle (N configs)`. Another value: add it, e.g. `… set-qwen4-idle-unload.sh 600`. Undo: copy the backups back and `systemctl --user restart polystrata`. Why 2 minutes: Qwen4 gives back about 7.7 GB of GPU memory sooner. Cost: if a coding agent waits longer than 2 minutes on a slow command, the model unloads, which means a reload (about 7 s) plus a full re-read of the conversation.
 - Sampling defaults (from `/props`): temperature 1.0, top_p 0.95, top_k 20, min_p 0.
 - Tailscale Serve publishes port 8090 on the tailnet with HTTPS. Funnel is off, so the internet can't reach it. See [Tailscale](tailscale.md).
 - The old Flint servers (`flint.service`, `unsloth-flint.service`) are off; see [Unsloth Studio and old Flint](unsloth-studio-and-flint.md).
