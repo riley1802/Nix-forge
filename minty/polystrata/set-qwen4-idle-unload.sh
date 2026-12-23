@@ -3,12 +3,12 @@
 # ("idle_unload_s") in every live Qwen4 config, keeps a copy of each file
 # first, then restarts PolyStrata so the new value is used. Other models
 # (Qwen3.6, Flint) are not touched. Run it on Minty, as yourself:
-#   bash ~/Nix-forge/minty/polystrata/set-qwen4-idle-unload.sh        # 240 s
+#   bash ~/Nix-forge/minty/polystrata/set-qwen4-idle-unload.sh        # 120 s
 #   bash ~/Nix-forge/minty/polystrata/set-qwen4-idle-unload.sh 600    # another value
-# Riley's pick, Dec 9 2026: 240 s (it was 120 s).
+# Riley's pick, confirmed Dec 23 2026: 120 s (2 min). It replaces the 240 s of Dec 9.
 set -euo pipefail
 
-secs="${1:-240}"
+secs="${1:-120}"
 [[ "$secs" =~ ^[0-9]+$ ]] || { echo "RESULT: failed: seconds must be a whole number, got '$secs'"; exit 1; }
 dir="$HOME/polystrata/PolyStrata/terminal"
 backup="$HOME/polystrata/config-backup"
