@@ -2,7 +2,7 @@
 
 **Device:** NixOS desktop (`nixos`) · **Removed:** 2026-12-22, on your ask · **Last checked:** 2026-12-22
 
-Cassini was your assistant: an Android app and its services on this desktop. Nothing of it runs here any more. This page says what it left behind, where that is, and how to get any of it back.
+Cassini was your assistant: an Android app and its services on this desktop. Nothing of it runs here any more, and its saved data was deleted. This page says what was kept and how to get the code back.
 
 ## What was taken off
 
@@ -21,22 +21,50 @@ Its Homepage cards, phone alerts, firewall ports, guides and agent skills went w
 
 SearXNG, Crawl4AI and FreshRSS stay: Cassini used them, but they are their own services.
 
-## What it left on this desktop
+## The messages you sent it
 
-Nothing uses these. **There is no backup of any of them.**
+Before anything was deleted, every message **you** sent Cassini was copied into one file, as test questions for a later assistant:
+
+`~/cassini-my-messages.jsonl` on the desktop, readable only by you.
+
+One message per line, oldest first, in JSON: `id`, `chat`, `channel` (`everything` or `health`), `at` (when you sent it) and `text`. None of Cassini's replies are in it. It is the only copy, and it is private: keep it out of every repo.
+
+How many there are:
+```sh
+wc -l ~/cassini-my-messages.jsonl
+```
+The first five, as plain text:
+```sh
+head -5 ~/cassini-my-messages.jsonl | nix shell nixpkgs#jq -c jq -r '.at + "  " + .text'
+```
+
+## What was deleted
+
+A one-time unit, `cassini-wipe`, does this on the deploy that adds it. **It can't be undone.**
+
+| What | Held |
+|---|---|
+| Postgres database and role `cassini` | chats, tasks, schedule, health logs, cards, sign-in, and Cassini's memory files |
+| Postgres tablespace `cassini_index` and `/data/postgres-index` | the place for its search index |
+| `/data/knowledge`, `/data/cache` | nothing: folders made for it |
+| `/var/lib/cassini-voice`, `/var/lib/cassini-knowledge`, `/var/lib/message-router`, `/var/lib/minicpm-ocr` | downloaded models, Python packages, logs, router corrections |
+| `/var/lib/cassini-move` | the copy of the database from the Dec 22 rename |
+| `/var/lib/github-runner/cassini`, `/var/log/github-runner/cassini` | the release runner's own files |
+
+It first copies your messages, reads the file back, and compares every one with the database. It stops, with nothing erased and a red deploy, if the copy differs, if `/data/knowledge` or `/data/cache` holds a file, if something still uses the database or a folder, or if anything other than Cassini depends on what it would drop.
+
+See what it did, with sizes:
+```sh
+journalctl -u cassini-wipe --no-pager -o cat
+```
+
+## Still here
 
 | Where | What |
 |---|---|
-| Postgres database and role `cassini` | chats, tasks, schedule, health logs, cards, sign-in, and Cassini's memory files |
-| Postgres tablespace `cassini_index`, in `/data/postgres-index` | the place for its search index. Part of the live Postgres server: never move or delete the folder by hand |
-| `/data/knowledge`, `/data/cache` | folders made for it |
-| `/var/lib/cassini-voice`, `/var/lib/cassini-knowledge`, `/var/lib/message-router`, `/var/lib/minicpm-ocr` | downloaded models, Python packages, logs |
-| `/var/lib/cassini-move` | a copy of the database from the Dec 22 rename, root only |
-| `/var/lib/github-runner/cassini`, `/var/log/github-runner/cassini` | the release runner's own files |
-| `/var/lib/github-runner-auth/cassini-token` | the runner's GitHub token, root only |
-| Postgres role `rileyt` | the read-only sign-in agents used on the `cassini` database |
-
-`my.system.cassini-leftovers` (`modules/system/cassini-leftovers.nix`) is the one piece of config left. It lets Postgres write to `/data/postgres-index`, so the server Immich and FreshRSS share stays healthy while the tablespace exists.
+| `/var/lib/github-runner-auth/cassini-token` | the runner's GitHub token, root only. It works until you revoke it (below) |
+| Postgres role `rileyt` | the read-only sign-in agents used on the `cassini` database. It can read nothing now |
+| `my.system.cassini-leftovers` | the one-time wipe's own config. A later pull request removes it |
 
 ## Where the secrets stand
 
@@ -52,22 +80,11 @@ They open with your desktop key, the desktop's own key, or Minty's spare key (`s
 
 The GitHub token above still works until you revoke it: on github.com, your profile picture, **Settings**, **Developer settings**, **Personal access tokens**, **Fine-grained tokens**, then **Delete** on Cassini's. The runner's entry is under the Cassini repo's **Settings**, **Actions**, **Runners** (`nixos-cassini`, Offline).
 
-## Look at what is there
-
-See the database's size, and the tablespace (asks for your password):
-```sh
-pkexec runuser -u postgres -- psql -c '\l+ cassini' -c '\db+'
-```
-See the folders' sizes:
-```sh
-pkexec du -sh /var/lib/cassini-voice /var/lib/cassini-knowledge /var/lib/message-router /var/lib/minicpm-ocr /var/lib/cassini-move /data/knowledge /data/cache /data/postgres-index
-```
-
 ## Get Cassini back
 
 - **The app and the hub's code:** the repo `riley1802/cassini`, commit `da94cd3`. The signed apps are under that repo's Releases.
-- **The desktop's part:** the last Nix-forge commit with all of it is `319dca9`. Revert the pull request that removed it, or look at one file with `git show 319dca9:modules/cassini/cassini-hub/cassini-hub.nix`. Services start on whatever is still on disk and download the rest again.
+- **The desktop's part:** the last Nix-forge commit with all of it is `319dca9`. Revert the pull request that removed it, or look at one file with `git show 319dca9:modules/cassini/cassini-hub/cassini-hub.nix`. It starts empty and downloads its models again.
 
 ## Tested
 
-In a test machine, not on the desktop: the switch from the old config to this one, with a real Cassini hub database, Immich and FreshRSS in one Postgres. See the pull request for the results.
+In a test machine, not on the desktop: the switch from the old config, the copy, every refusal, the wipe, and a second run, with a real Cassini hub database, Immich and FreshRSS in one Postgres. See the two pull requests for the results.
