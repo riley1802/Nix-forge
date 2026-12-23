@@ -28,7 +28,7 @@ curl -s http://127.0.0.1:8090/v1/chat/completions -H "Authorization: Bearer $K" 
   -d '{"model":"qwen3.6-35b-a3b-ud-q3_k_m","messages":[{"role":"user","content":"Say hi in five words."}]}'
 ```
 
-- Pictures: Qwen3.6 only, as an `image_url` part with a base64 `data:image/jpeg;base64,...` URL. About 20 to 25 s per picture.
+- Pictures: Qwen3.6 and Qwen4 (not Flint), as an `image_url` part with a base64 `data:image/jpeg;base64,...` URL. About 20 to 25 s per picture.
 - Qwen Code and opencode on Minty are already pointed at PolyStrata. In Qwen Code `/model` switches models; in opencode `/models`.
 
 ## Checking and freeing it (on Minty)
