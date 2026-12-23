@@ -26,22 +26,16 @@ modules/system/                   the base: nix, boot, system, settings, users, 
 modules/media/                    Sonarr, Radarr, Lidarr, Bazarr, Prowlarr, Seerr,
                                   qBittorrent, Cleanuparr, Jellyfin, lidarr-drive,
                                   and the shared media directories
-modules/cassini/                  the Cassini hub (cassini-hub), Cassini's voice, knowledge
-                                  models, data, signing key, release runner, message
-                                  router, MiniCPM-OCR
 modules/monitoring/               Homepage, What's running, status-pages
 modules/apps/                     Immich, FreshRSS, Vaultwarden, n8n, n8n-export, ntfy
-modules/agents/                   Claude Remote Control, Crawl4AI, SearXNG, agent-access
+modules/agents/                   Claude Remote Control, Crawl4AI, SearXNG
 modules/dev/                      Android testing, the `nix dev` shell, the GitHub runner,
                                   Ledger Rush's signing key and release runner
 modules/desktop/                  Plasma, Chrome DNS policy, KDE Connect, RustDesk, OpenLogi
 modules/network/                  Tailscale, DNS, SSH, NetworkManager, PIA, firewall
 modules/gaming/                   the Rust server
 agent-skills/                     skills for Riley's local agents, linked in on Minty
-packages/                         Lidarr build, agy, setfit,
-                                  gpu-vram-guard, llama-cpp-cpu, llama-cpp-upstream,
-                                  llama-cpp (only as the base of llama-cpp-upstream)
-packages/agy.nix
+packages/                         Lidarr build, agy
 .github/workflows/check.yml       lint, build, promote on the nix-forge runner
 tools/nixctl.sh                   the nixctl command
 AGENTS.md                         short nixctl loader for agents
@@ -84,9 +78,9 @@ by `nixos-generate-config` and should not be edited by hand.
   unit turns off retired Serve ports: 19999 (Netdata),
   7575 (homarr), 8081, 8082, 8084, 8085, 8087, 8088, 8083 (Spark),
   4310 (Nod), 8100 and 8101 (OpenHands), and, since the Dec 2026 cleanup,
-  3001 (Uptime Kuma), 3000 (Grafana), 9443 (Portainer), 9090 (Prometheus)
-  and 3100 (Loki). The active Serve ports are listed in
-  `docs/guides/tailscale.md`.
+  3001 (Uptime Kuma), 3000 (Grafana), 9443 (Portainer), 9090 (Prometheus),
+  3100 (Loki), and Cassini's 8443, 8086, 8110, 8112 and 8113. The active
+  Serve ports are listed in `docs/guides/tailscale.md`.
 - Jellyfin, lidarr-drive, and the other arr apps live in
   `modules/media/`. With `lidarr-drive` enabled, the nightly copy
   timer is installed and uses the desktop user's rclone config at
@@ -99,11 +93,9 @@ by `nixos-generate-config` and should not be edited by hand.
   `/run/agenix/pia-credentials` and is not in git. `secrets/ntfy-auth.age`
   and `secrets/ntfy-passwords.age` are the ntfy credentials. Decrypted
   copies are `/run/agenix/ntfy-auth` and `/run/agenix/ntfy-passwords`.
-  `secrets/cassini-keystore.age` and `secrets/cassini-keystore-password.age`
-  are the Cassini app's signing key and its password, decrypted root-only
-  (`0400`) to `/run/agenix/`. Every release of the app must be signed with
-  this key. `cassini-signing-key-check` checks at boot that it opens and
-  matches `modules/cassini/cassini-signing-key/cert.pem`.
+- Cassini was taken off this desktop in Dec 2026. Four of its secret files are
+  still in `secrets/`, encrypted and read by nothing; see
+  `docs/guides/cassini-removed.md`.
 - `secrets/ledger-rush-keystore.age` and
   `secrets/ledger-rush-keystore-password.age` are the Ledger Rush game's
   signing key and its password, decrypted to `/run/agenix/` (`0440`, readable
@@ -126,7 +118,7 @@ The workstation uses:
 - unfree packages and redistributable firmware
 - the proprietary stable NVIDIA driver with modesetting
 - two NVIDIA GPUs, 6 GiB each. The RTX 3050 is the display card. The GTX
-  1660 SUPER runs Cassini's voice (Chatterbox Turbo) and document OCR.
+  1660 SUPER is free: nothing runs on it since Cassini was removed.
 - KDE Plasma 6 on Wayland with SDDM. KWin is pinned to the RTX 3050 through
   `/run/display-gpu`, because `KWIN_DRM_DEVICES` is split on `:` and the PCI
   path contains colons. Plasma (X11) stays in the SDDM menu. Discover, the
@@ -337,8 +329,7 @@ The first visit creates the admin account. Do that on this computer at
 and leave open registration disabled.
 
 Machine learning for faces and search runs on CPU. The module default
-is one worker. The RTX 3050 is left to the desktop. The GTX 1660 SUPER
-runs Cassini's voice.
+is one worker. The RTX 3050 is left to the desktop.
 
 On the phone:
 
@@ -372,110 +363,6 @@ MCP node list still resolves.
 Spotify OAuth must be started from a browser on this PC. The editor base
 URL stays on loopback HTTP because Spotify only allows that for
 `127.0.0.1`.
-
-## Document OCR (cassini/minicpm-ocr)
-
-MiniCPM-OCR 1.0 for Cassini: llama.cpp recognition on the GTX 1660 SUPER
-(`packages/llama-cpp-upstream.nix`, unit `minicpm-ocr`, default
-<http://127.0.0.1:8112>) plus a CPU layout step (`minicpm-ocr-parse` on
-<http://127.0.0.1:8113>). It runs on the GTX 1660 SUPER next to
-cassini-voice (Q6_K, everything on the GPU, context 4096, unload after 5 idle
-minutes), set in `hosts/nixos/default.nix`.
-Tailnet Serve uses ports 8112 and 8113 when it is on. Full guide:
-`docs/guides/minicpm-ocr.md`.
-
-## Message router (cassini/message-router)
-
-Decides, for each message to the voice assistant, whether the phone's own
-model answers (`phone`) or Flint on Minty is woken (`flint`). It is a SetFit
-classifier (Riley's pick over d1-2B, Dec 1, 2026): a small sentence-embedding
-model fine-tuned on example messages, with a logistic-regression head, on the
-CPU only. Unit `message-router` on <http://127.0.0.1:8091> (loopback only):
-
-```sh
-curl http://127.0.0.1:8091/route -d '{"text": "what time is it in tokyo"}'
-# {"route": "phone"|"flint", "confidence": 0-1, "ms": ..., "model": "models/<id>"}
-curl http://127.0.0.1:8091/feedback -d '{"text": "...", "route": "flint"}'  # a correction
-curl http://127.0.0.1:8091/health
-```
-
-All example messages live in `modules/cassini/message-router/examples.toml`:
-`[train]` to learn from and a held-out `[test]` to score with. Corrections
-sent to `/feedback` (for the future thumbs-up/down toast) land in
-`/var/lib/message-router/corrections.jsonl` and are trained on, never tested
-on. `message-router-train` runs nightly at 04:30 and after each deploy that
-changes the examples or code; it skips if nothing is new, and swaps a new
-model in only if it scores at least as well on `[test]` as the running one.
-`message-router-compare` scored three base models once, for picking
-`my.cassini.message-router.baseModel`. The `router-report` workflow prints
-all of it from the desktop.
-
-## Agent access (agents/agent-access)
-
-A narrow polkit rule lets `rileyt` start, stop, restart and reset-failed a
-fixed list of units (the Cassini services) with no
-password, and a read-only Postgres role lets him run `psql -d cassini` checks.
-No passwordless sudo; `pkexec` and every other action still ask. Run
-`systemctl ...` directly (not through pkexec) for the listed units.
-Guide: [docs/guides/agent-access.md](docs/guides/agent-access.md).
-
-## Cassini /data layout (cassini/cassini-data)
-
-`/data` is Cassini's home for non-default data: `/data/knowledge` (the
-knowledge-base folder), `/data/postgres-index` (the Postgres tablespace
-`cassini_index` for the search-index tables), and `/data/cache`.
-Core records stay in the shared Postgres on `/`. Nothing backs `/data` up.
-Guide: [docs/guides/cassini-data.md](docs/guides/cassini-data.md).
-
-## Cassini knowledge models (cassini/cassini-knowledge)
-
-Harrier OSS embeddings and Qwen3-Reranker-0.6B on the CPU via llama.cpp
-(`packages/llama-cpp-cpu.nix`). Loopback `127.0.0.1:8086` and `:8110`, tailnet
-HTTPS on the same ports through Tailscale Serve, no API key. Units
-`cassini-harrier` and `cassini-reranker` (Cassini job 5, Dec 17 2026).
-
-```sh
-curl -s http://127.0.0.1:8086/health
-curl -s http://127.0.0.1:8110/health
-```
-
-Guide: [docs/guides/cassini-knowledge.md](docs/guides/cassini-knowledge.md).
-
-## Cassini's voice (cassini/cassini-voice)
-
-Chatterbox Turbo text-to-speech on the GTX 1660 SUPER, picked by Riley by
-ear on Dec 1, 2026 over Qwen3-TTS and Kokoro. Unit `cassini-voice`, an
-OpenAI-style API on <http://127.0.0.1:8092> (loopback only, no key yet):
-
-```sh
-curl http://127.0.0.1:8092/v1/audio/speech -H 'Content-Type: application/json' \
-  -d '{"input": "Good evening, Riley.", "response_format": "mp3"}' -o hello.mp3
-```
-
-Formats: mp3 (default), wav, flac, opus, aac, pcm (raw 24 kHz 16-bit mono).
-`model` and `voice` are ignored, and `speed` is not supported. Replies carry
-`X-Generation-Seconds` and `X-Audio-Seconds`. `GET /health` is 503 until the
-model is loaded. Input up to 4,096 characters is spoken in pieces of whole
-sentences of up to 350 characters, one request at a time.
-
-The voice is `modules/cassini/cassini-voice/voice.flac`: a 6.6 s clip that
-Qwen3-TTS VoiceDesign made from a text description ("Male voice, low and
-steady, a touch of warmth, unhurried, crisp consonants, no robotic effect",
-seed 7103, no real person's voice), picked by Riley by ear on Dec 17, 2026.
-Chatterbox copies its timbre on start-up. The earlier clip (a calm British AI
-butler, picked Dec 1) is in git history.
-Python packages are pinned in `requirements.txt` and installed into a uv
-venv in `/var/lib/cassini-voice` (rebuilt only when that file changes); the
-weights come from Hugging Face at a pinned revision, once. So the first
-start takes a few minutes. `packages/gpu-vram-guard.nix` runs it on the 1660
-SUPER by UUID, capped at 5,000 MiB; the RTX 3050 is never used. Each start
-logs to `/var/lib/cassini-voice/service.log` (the one before is
-`service.log.1`), readable without sudo.
-
-`.github/workflows/tts-check.yml` (run by hand) speaks a test script on the
-desktop, prints the timings, and prints the clip as base64. The voice samples that led to the pick
-(Kokoro George, Qwen3-TTS, Chatterbox Turbo, CPU and GPU) were made by a
-one-off job, since removed; they are in the project files, `cassini-voice/`.
 
 ## RustDesk
 
@@ -560,7 +447,7 @@ Turn the command off with `nixctl disable dev/shell`, then
 
 ## Android app testing (dev/android-testing)
 
-Lets Claude Code, Cursor and `agy` test Cassini and other apps through the
+Lets Claude Code, Cursor and `agy` test his Android apps through the
 real UI, the way a developer would: install, launch, look, tap, type, read
 logs and crashes, and save the steps as tests that rerun. Riley's picks
 (Dec 3 2026): both test tools, both devices, Studio on the Nix SDK.

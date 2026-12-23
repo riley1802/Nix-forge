@@ -502,7 +502,7 @@ cmd_logs() {
 # A module is modules/GROUP/NAME.nix, or modules/GROUP/NAME/NAME.nix when it
 # has files of its own. Either way its name is GROUP/NAME and its option is
 # my.GROUP.NAME.
-module_name() { # modules/media/sonarr.nix or modules/cassini/cassini-hub/cassini-hub.nix -> GROUP/NAME
+module_name() { # modules/media/sonarr.nix or modules/dev/ledger-rush-release/ledger-rush-release.nix -> GROUP/NAME
   local p=${1#modules/}
   p=${p%.nix}
   if [[ $p == */*/* && ${p##*/} == "$(basename "$(dirname "$p")")" ]]; then p=${p%/*}; fi

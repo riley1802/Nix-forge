@@ -1,6 +1,6 @@
 # Ledger Rush's signing key: the one key every release build of the Ledger
 # Rush game is signed with, for as long as the game exists (Riley's pick,
-# Dec 2 2026: "Same as Cassini", kept in Nix-forge, encrypted). Android only
+# Dec 2 2026: kept in Nix-forge, encrypted). Android only
 # installs an update signed with the same key as the app already on the
 # phone, so this key never changes.
 #

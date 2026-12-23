@@ -1,6 +1,6 @@
 ---
 name: "desktop-ai-services"
-description: "Use when a task involves the AI and automation services on Riley's NixOS desktop: the Cassini hub (cassini-hub), Chatterbox voice, the message router, SearXNG search, Crawl4AI, n8n, or the desktop's GPUs running out of memory."
+description: "Use when a task involves the AI and automation services on Riley's NixOS desktop: SearXNG search, Crawl4AI or n8n."
 ---
 
 # AI and automation services on the desktop
@@ -9,24 +9,18 @@ All run on `nixos`, listen on `127.0.0.1`, and are reachable from the tailnet at
 
 | Service | Unit | Port | Health / use |
 | --- | --- | --- | --- |
-| Cassini hub | `cassini-hub` | 8443 HTTPS; app uses `wss://nixos.taile9f484.ts.net:8443/v1/ws` | `systemctl status cassini-hub --no-pager`. FastAPI + Postgres with pgvector. Protocol: Cassini repo `backend/hub/PROTOCOL.md`. "Jarvis" in names means Cassini. |
-| Chatterbox voice (TTS) | `cassini-voice` | 8092 loopback | `curl -s http://127.0.0.1:8092/health`; OpenAI-style `POST /v1/audio/speech`. GTX 1660 SUPER, capped at 5,000 MiB. |
-| Message router | `message-router` | 8091 loopback | `curl -s http://127.0.0.1:8091/health`; `POST /route` answers `phone` or `flint`; `POST /feedback` stores a correction. Retrains 04:30 nightly. |
 | SearXNG search | `searx` | 8888 HTTPS | `curl -s http://127.0.0.1:8888/healthz`; JSON on, no sign-in: `/search?q=WORDS&format=json`. |
 | Crawl4AI (page to Markdown) | `podman-crawl4ai` | 11235 HTTPS | `curl -s http://127.0.0.1:11235/health`. Every other call needs the token in `/var/lib/crawl4ai/env` (root-only; never print it). |
 | n8n | `n8n` | 5678 HTTPS | Editor at the loopback URL. Workflows exported nightly at 04:00 (`n8n-export`), kept 30 nights. |
 
-Removed on purpose (Dec 21, 2026): Nod, OpenHands, Nemotron and Fluid speech-to-text, Spark (llama.cpp, 8083), the Pi coding agent; and in the Dec 2026 cleanup nixctl-bridge, homelab-ask-bot and the desktop's Qwen Code (Minty's Qwen Code stays). Speech-to-text runs on the phone. Don't bring them back or start any other llama.cpp server on the desktop: the GPUs are small (6 GB each, and the RTX 3050 drives the screen). The local models live on Minty (skill `local-models`).
+Removed on purpose (Dec 21, 2026): Nod, OpenHands, Nemotron and Fluid speech-to-text, Spark (llama.cpp, 8083), the Pi coding agent; and in the Dec 2026 cleanup nixctl-bridge, homelab-ask-bot and the desktop's Qwen Code (Minty's Qwen Code stays). Dec 22, 2026: Cassini and everything that was only its own (hub, Chatterbox voice, message router, MiniCPM-OCR, Harrier embeddings, Qwen3 re-ranker). Don't bring them back or start any other llama.cpp server on the desktop: the GPUs are small (6 GB each, and the RTX 3050 drives the screen). The local models live on Minty (skill `local-models`).
 
 ## Who uses what
 
-- Search and reading pages for an agent: SearXNG first, then Crawl4AI for the pages worth reading. The hub's research job uses both.
-- The Cassini app talks only to the hub. The hub uses the router to decide phone model or Flint.
+- Search and reading pages for an agent: SearXNG first, then Crawl4AI for the pages worth reading.
 
 ## Gotchas
 
-- GPU guards stop a service rather than starve the screen: if voice or speech won't start, check `nvidia-smi` for what holds the memory.
 - n8n's editor base URL stays the loopback address on purpose (Spotify sign-in rejects the tailnet name).
-- Changing the hub's protocol needs the hub, the app and both sides' tests in one PR (Cassini repo rules).
 
 Details: `~/Nix-forge/docs/master-user-guide.md` (each service's section) and `docs/guides/<service>.md`.

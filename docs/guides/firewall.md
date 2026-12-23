@@ -43,16 +43,13 @@ Ports open right now (from the modules that are on in `hosts/nixos/default.nix`)
 | tailscale0 | 8686 | TCP | Lidarr | `media/lidarr.nix` |
 | tailscale0 | 8989 | TCP | Sonarr | `media/sonarr.nix` |
 | tailscale0 | 9696 | TCP | Prowlarr | `media/prowlarr.nix` |
-| tailscale0 | 8086 | TCP | Cassini Harrier embeddings | `cassini/cassini-knowledge.nix` |
-| tailscale0 | 8110 | TCP | Cassini Qwen3 reranker | `cassini/cassini-knowledge.nix` |
 | enp132s0 | 1714–1764 | TCP and UDP | KDE Connect | `desktop/kdeconnect.nix` |
 | enp132s0 | 8096 | TCP | Jellyfin on home Wi-Fi | `media/jellyfin.nix` |
 | pia | the forwarded torrent port | TCP and UDP | qBittorrent | `network/pia.nix` (added at run time) |
 
 Notes:
-- Ports 8112 (MiniCPM-OCR recognition) and 8113 (parse API) are in `cassini/minicpm-ocr` (its routes and firewall ports) but stay off while `my.cassini.minicpm-ocr.enable` is false. When it is on, both open on `tailscale0` only.
 - The torrent port is not fixed. `pia.nix` asks PIA for a forwarded port and adds a rule to the `nixos-fw` chain with the comment `pia-port-forward-tcp` / `pia-port-forward-udp`, on interface `pia` only.
-- Vaultwarden (8222), FreshRSS (8095), the Cassini hub (8443), SearXNG (8888) and Crawl4AI (11235) add no firewall line in their modules. They are reached through Tailscale Serve (see [Tailscale](tailscale.md)).
+- Vaultwarden (8222), FreshRSS (8095), SearXNG (8888) and Crawl4AI (11235) add no firewall line in their modules. They are reached through Tailscale Serve (see [Tailscale](tailscale.md)).
 
 ## Hook it up
 

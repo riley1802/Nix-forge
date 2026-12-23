@@ -16,7 +16,7 @@ in
         fsType = "ext4";
       };
 
-      # Samsung 256 GB NVMe. Cassini's data lives here (cassini/cassini-data).
+      # Samsung 256 GB NVMe. Holds only what Cassini left (docs/guides/cassini-removed.md).
       "/data" = {
         device = "/dev/disk/by-uuid/b4205a07-a02d-4812-90bc-827d72a56683";
         fsType = "ext4";

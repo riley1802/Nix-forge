@@ -41,7 +41,6 @@ Sources: `modules/monitoring/homepage.nix`, `modules/network/tailscale.nix`, the
 | Infra | Vaultwarden | https://nixos.taile9f484.ts.net:8222 | `127.0.0.1:8222/alive` |
 | Infra | FreshRSS | https://nixos.taile9f484.ts.net:8095 | `127.0.0.1:8095` |
 | Infra | n8n | https://nixos.taile9f484.ts.net:5678 | `127.0.0.1:5678/healthz` |
-| Infra | Cassini hub | https://nixos.taile9f484.ts.net:8443 | `127.0.0.1:8093/v1/health` |
 | Infra | RustDesk | (no web page: 100.84.132.3, port 21118 in the RustDesk app) | none |
 | Infra | Rust server | (no web page: in Rust press F1, `client.connect 100.84.132.3:28015`) | none |
 | Infra | Desktop metrics (node exporter) | https://nixos.taile9f484.ts.net:9100/metrics | `127.0.0.1:9100/metrics` |
@@ -52,10 +51,7 @@ Sources: `modules/monitoring/homepage.nix`, `modules/network/tailscale.nix`, the
 | AI | Qwen Code (phone; open your phone link, the card's link has no token) | https://rileys-minty.taile9f484.ts.net:4170 | `/` |
 | AI | Open WebUI | http://100.117.150.108:3000 | `/health` |
 | AI | SearXNG | https://nixos.taile9f484.ts.net:8888 | `127.0.0.1:8888/healthz` |
-| AI | Harrier embeddings | https://nixos.taile9f484.ts.net:8086 | `127.0.0.1:8086/health` |
-| AI | Qwen3 reranker | https://nixos.taile9f484.ts.net:8110 | `127.0.0.1:8110/health` |
 | AI | Crawl4AI (playground; token needed) | https://nixos.taile9f484.ts.net:11235/playground | `127.0.0.1:11235/health` |
-| AI | MiniCPM-OCR (document OCR for Cassini) | https://nixos.taile9f484.ts.net:8113 | `127.0.0.1:8113/health` |
 | GitHub | Nix-forge, Pull requests, Deploys | github.com links | none |
 | Devices | Minty, Raspberry Pi | (no link) | ping 100.117.150.108, 100.96.188.54 |
 
@@ -65,13 +61,11 @@ Added Dec 8, 2026: Qwen Code (phone), see [qwen serve](qwen-serve.md).
 
 Added Dec 8, 2026: SearXNG and Crawl4AI (the local research tools you picked for the brain-dump planner and the overnight agent).
 
-Added Dec 17, 2026: Harrier embeddings and Qwen3 reranker ([cassini-knowledge](cassini-knowledge.md)).
-
-Added Dec 17, 2026: MiniCPM-OCR (document OCR for Cassini). The card lived in `modules/monitoring/homepage.nix` inside `lib.optionals config.my.cassini.minicpm-ocr.enable` and only appears after you turn the service on.
-
 Removed Dec 21, 2026, with the services: Nod, OpenHands, OpenHands Night.
 
 Removed Dec 2026 (the cleanup): Grafana, Prometheus, Loki, Uptime Kuma and Portainer, with their cards and the icons only they used.
+
+Removed Dec 22, 2026, with Cassini: Cassini hub, Harrier embeddings, Qwen3 reranker, MiniCPM-OCR.
 
 Added Dec 7, 2026 (your picks): qBittorrent; Prometheus and Loki (removed again in Dec 2026); desktop metrics and journal. Prometheus, Loki, the node exporter and the journal gateway went on Tailscale Serve for this, with no sign-in, like Minty's.
 

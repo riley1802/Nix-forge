@@ -2,7 +2,7 @@
 
 **Device:** NixOS desktop (`nixos`) · **Module:** `modules/dev/android-testing.nix` · **Last checked:** 2026-12-06
 
-A full Android testing kit on the desktop: one Android SDK, a test emulator (`cassini-test`), Android Studio, Maestro, mobile-mcp and scrcpy. It lets you and the coding agents (Claude Code, Cursor and `agy`) build, install, tap through and debug Cassini, Ledger Rush or any app on the emulator or the Fold 7 on a USB cable.
+A full Android testing kit on the desktop: one Android SDK, a test emulator (`cassini-test`), Android Studio, Maestro, mobile-mcp and scrcpy. It lets you and the coding agents (Claude Code, Cursor and `agy`) build, install, tap through and debug Ledger Rush or any app on the emulator or the Fold 7 on a USB cable.
 
 ## At a glance
 | | |

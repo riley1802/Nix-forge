@@ -125,7 +125,7 @@ Edit `tools/nixctl.sh` (the script) or `modules/system/nixctl.nix` (install, sud
 | `files in secrets/ were changed` | Guard | `git -C /etc/nixos status` | Secrets change only by hand with agenix; `nixctl undo` if accidental |
 | `rollback needs a clean tree` | Unsaved edits | `nixctl status` | `nixctl undo` first |
 | `sudo: a password is required` | Old system without the sudo rule | `sudo -l` | Run the bootstrap once: `pkexec nixos-rebuild switch --flake /etc/nixos` |
-| `map` shows a module `off` that is running; `disable` says OK but nothing changes; `enable` adds a line that then fails `nixctl check` | The module file sits in a subfolder (e.g. `modules/cassini/cassini-voice/cassini-voice.nix`). nixctl builds the option name from the path (`my.cassini.cassini-voice.cassini-voice`), which doesn't match the real line (`my.cassini.cassini-voice.enable`) | `grep -n 'cassini-voice' /etc/nixos/hosts/nixos/default.nix` | Edit the `enable` line in `hosts/nixos/default.nix` by hand |
+| `map` shows a module `off` that is running; `disable` says OK but nothing changes; `enable` adds a line that then fails `nixctl check` | The module file sits in a subfolder (e.g. `modules/dev/ledger-rush-release/ledger-rush-release.nix`). nixctl builds the option name from the path (`my.dev.ledger-rush-release.ledger-rush-release`), which doesn't match the real line (`my.dev.ledger-rush-release.enable`) | `grep -n 'ledger-rush-release' /etc/nixos/hosts/nixos/default.nix` | Edit the `enable` line in `hosts/nixos/default.nix` by hand |
 | After `apply`, Comin later undoes it | `main` doesn't have the change | `git -C /etc/nixos status` | Push the change to `staging` |
 
 ## Remove it

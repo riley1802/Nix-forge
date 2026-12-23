@@ -11,7 +11,7 @@
 #   published Nov 20 2026). The image is about 2.3 GB.
 # - Published on 127.0.0.1 only. Tailscale Serve gives HTTPS on the same port
 #   of the tailnet name (modules/network/tailscale.nix), so Minty's agents can
-#   use it; the Cassini hub reaches it on loopback.
+#   use it.
 # - Since 0.9.0 the server needs a token: every request except GET /health
 #   must send "Authorization: Bearer <token>". Without a token it refuses to
 #   listen outside the container. The token is made once on this desktop and

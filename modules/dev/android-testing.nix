@@ -1,6 +1,6 @@
 # Android app testing for Riley and his coding agents (Claude Code, Cursor
 # and Google's Antigravity CLI, `agy`): build, install, look at, tap through
-# and debug Cassini (and any other app) like a developer, not only unit tests.
+# and debug any of his apps like a developer, not only unit tests.
 #
 # Riley's picks, Dec 3 2026:
 # - Both test tools: mobile-mcp to explore and debug, Maestro to save the
@@ -82,7 +82,7 @@ let
       pkgs.gnugrep
     ];
     text = ''
-      # Test emulator for Cassini and other apps.
+      # Test emulator for his apps (its name is from the first one).
       #   android-emu start [--window]   boot it (headless unless --window)
       #   android-emu stop               shut it down
       #   android-emu status             is it running and booted

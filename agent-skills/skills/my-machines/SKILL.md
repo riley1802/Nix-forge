@@ -22,7 +22,7 @@ Hardware: the desktop has two 6 GB GPUs (RTX 3050 drives the screen, GTX 1660 SU
 
 - Desktop from Minty: `ssh rileyt@nixos` (tailnet).
 - Minty from the desktop: `ssh laptop` (alias for `riley@rileys-minty`).
-- Everything is on the tailnet `taile9f484.ts.net`. Nothing is opened to the internet except the Cassini passkey file on Funnel.
+- Everything is on the tailnet `taile9f484.ts.net`. Nothing on the desktop is opened to the internet.
 - Web pages: Chrome forces HTTPS on `*.ts.net`, so plain `http://name.ts.net:PORT` fails. Use `https://nixos.taile9f484.ts.net:PORT` (Tailscale Serve gives the certificate) or the tailnet IP.
 
 ## Keys on Minty (never print or copy a key)

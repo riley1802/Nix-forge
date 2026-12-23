@@ -71,7 +71,7 @@ opencode is a terminal (and web) coding agent. On Minty it talks to your own mod
 
 Check: the model name in the UI (or the `> build · <model>` line of `opencode run`) shows Flint.
 
-PolyStrata keeps one model in GPU memory. Switching swaps models, so the first reply after a switch waits for the load. Anything else using PolyStrata (Hermes, Cassini) also triggers swaps.
+PolyStrata keeps one model in GPU memory. Switching swaps models, so the first reply after a switch waits for the load. Anything else using PolyStrata (Hermes) also triggers swaps.
 
 ## Use Qwen3.6 for writing
 - **Inside the terminal UI:** `/models`, pick **Qwen3.6 (prose)**.

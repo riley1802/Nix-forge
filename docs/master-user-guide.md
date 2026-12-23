@@ -96,15 +96,12 @@ Bazarr finds and downloads subtitles for the shows in Sonarr and the movies in R
 - **Key file:** none in the repo; subtitle-site logins and the Sonarr/Radarr API keys live in Bazarr's settings
 - **Full guide:** [guides/bazarr.md](guides/bazarr.md)
 
-### Cassini release and signing
-Two modules that keep the Cassini app's signing key on this desktop and sign its releases here.
+### Cassini (removed)
+Cassini was taken off the desktop in Dec 2026: nothing of it runs here any more.
 
-- **Where:** NixOS desktop (`nixos`)
-- **Unit:** `cassini-signing-key-check.service` (key check), `github-runner-cassini.service` (the runner), `github-runner-cassini-token.path` (starts the runner when the token appears)
-- **Restart:** `sudo systemctl restart github-runner-cassini.service`
-- **Health:** `systemctl status cassini-signing-key-check.service --no-pager`
-- **Key file:** `secrets/cassini-keystore.age` -> `/run/agenix/cassini-keystore`; `secrets/cassini-keystore-password.age` -> `/run/agenix/cassini-keystore-password`; runner token `/var/lib/github-runner-auth/cassini-token`
-- **Full guide:** [guides/cassini-release-and-signing.md](guides/cassini-release-and-signing.md)
+- **Where:** NixOS desktop (`nixos`): only what it left behind
+- **Unit:** none
+- **What is left, where it is, and how to get Cassini back:** [guides/cassini-removed.md](guides/cassini-removed.md)
 
 ### Cleanuparr
 Cleanuparr watches the download queues of Sonarr, Radarr, Lidarr and qBittorrent and removes downloads that are stalled, failed or blocked, so a replacement can be grabbed.
@@ -167,13 +164,13 @@ FreshRSS is one feed reader for news, blogs, YouTube channels and subreddits, re
 - **Full guide:** [guides/freshrss.md](guides/freshrss.md)
 
 ### GitHub runners
-Three self-hosted GitHub Actions runners live on the desktop.
+Two self-hosted GitHub Actions runners live on the desktop.
 
 - **Where:** NixOS desktop (`nixos`)
-- **Unit:** `github-runner-nix-forge.service`, `github-runner-cassini.service` (+ `github-runner-cassini-token.path`), `github-runner-ledger-rush.service` (+ `github-runner-ledger-rush-token.path`)
+- **Unit:** `github-runner-nix-forge.service`, `github-runner-ledger-rush.service` (+ `github-runner-ledger-rush-token.path`)
 - **Restart:** `sudo systemctl restart github-runner-nix-forge.service`
 - **Health:** `systemctl status github-runner-nix-forge.service --no-pager`
-- **Key file:** `/var/lib/github-runner-auth/token`, `/var/lib/github-runner-auth/cassini-token`, `/var/lib/github-runner-auth/ledger-rush-token` (root-only, made by hand, not in git)
+- **Key file:** `/var/lib/github-runner-auth/token`, `/var/lib/github-runner-auth/ledger-rush-token` (root-only, made by hand, not in git)
 - **Full guide:** [guides/github-runners.md](guides/github-runners.md)
 
 ### GitOps and deploys
@@ -205,74 +202,6 @@ Immich is the self-hosted photo and video backup and gallery.
 - **Health:** `systemctl status immich-server.service --no-pager`
 - **Key file:** none in this repo
 - **Full guide:** [guides/immich.md](guides/immich.md)
-
-### Cassini hub (cassini-hub)
-The Cassini hub is the one service the Cassini app on your phone talks to.
-
-- **Where:** NixOS desktop (`nixos`); `https://nixos.taile9f484.ts.net:8443` (tailnet only). The app's live connection is `wss://nixos.taile9f484.ts.net:8443/v1/ws`
-- **Unit:** `cassini-hub.service`, `cassini-assetlinks.service`; helpers `tailscale-serve.service`, `tailscale-funnel.service`
-- **Restart:** `sudo systemctl restart cassini-hub.service`
-- **Health:** `systemctl status cassini-hub.service --no-pager`
-- **Key file:** `secrets/cassini-hub-polystrata.age`, the hub's own PolyStrata key. Models: Auto and Fast Qwen3.6, Smart Qwen4, Flint Flint (PolyStrata on Minty). Code: Cassini's `backend/hub`, pinned in the module
-- **Full guide:** [guides/cassini-hub.md](guides/cassini-hub.md)
-
-### Cassini cards
-Hourly cards from your FreshRSS feeds, written by Qwen3.6, from 10 AM to midnight Central. They show in the Cassini app once the Cards tab is placed. A missing card is a skipped slot, not a made-up story.
-
-- **Where:** Cassini hub on the NixOS desktop; FreshRSS at `127.0.0.1:8095`
-- **Turn off:** leave `secrets/freshrss-api-password.age` unset, or stop the hub. Without that secret the hub reports FreshRSS isn't set up and writes no cards
-- **When a card is missing:** `journalctl -u cassini-hub -n 80 --no-pager` and look for `Cards slot` or `skipped:`
-- **Full guide:** [guides/cassini-cards.md](guides/cassini-cards.md)
-
-### Agent access (password-free service control)
-Lets the user `rileyt` (and so agents working as him) start, stop, restart and reset-failed a fixed list of units with no password, and run read-only `psql -d cassini` checks. No passwordless sudo or root; `pkexec` still asks, and every other unit and action still prompts.
-
-- **Where:** NixOS desktop (`nixos`)
-- **Unit:** `cassini-db-readonly.service` and `.timer` (the read-only database role)
-- **Restart:** `systemctl restart cassini-db-readonly.service` (no password)
-- **Health:** `systemctl status cassini-db-readonly.service --no-pager`
-- **Key file:** none
-- **Full guide:** [guides/agent-access.md](guides/agent-access.md)
-
-### Cassini /data layout
-`/data` (the Samsung NVMe) is Cassini's home for non-default data: `/data/knowledge` (the knowledge-base folder), `/data/postgres-index` (a Postgres tablespace for the search-index tables), and `/data/cache`. Core records stay in the shared Postgres on `/`. Nothing backs `/data` up.
-
-- **Where:** NixOS desktop (`nixos`), `/data`
-- **Unit:** `cassini-index-tablespace.service` (one-shot, creates the tablespace)
-- **Restart:** `pkexec systemctl restart cassini-index-tablespace.service`
-- **Health:** `systemctl status cassini-index-tablespace.service --no-pager`
-- **Key file:** none
-- **Full guide:** [guides/cassini-data.md](guides/cassini-data.md)
-
-### Cassini knowledge models
-Harrier embeddings and a Qwen3 re-ranker for Cassini's knowledge base, both on the CPU only.
-
-- **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:8086 (embeddings) and https://nixos.taile9f484.ts.net:8110 (re-ranker), tailnet only
-- **Unit:** `cassini-harrier.service`, `cassini-reranker.service`
-- **Restart:** `pkexec systemctl restart cassini-harrier.service` (or `cassini-reranker.service`)
-- **Health:** `curl -s http://127.0.0.1:8086/health`, `curl -s http://127.0.0.1:8110/health`
-- **Key file:** none
-- **Full guide:** [guides/cassini-knowledge.md](guides/cassini-knowledge.md)
-
-### Voice (tap to talk)
-Tap the orb in Cassini. The phone turns what you say into text on the phone itself (Moonshine), sends the text to the hub, and the reply is spoken on the phone that tapped last.
-
-- **Where:** NixOS desktop (`nixos`). Voice `http://127.0.0.1:8092`, hub `http://127.0.0.1:8093`
-- **Unit:** `cassini-voice.service`, `cassini-hub.service`. The hub starts after the voice and still starts if it is down
-- **Restart:** `pkexec systemctl restart cassini-hub.service` (and the same for `cassini-voice`)
-- **Health:** `curl -s http://127.0.0.1:8092/health` (503 while the voice is loading), `curl -s http://127.0.0.1:8093/v1/health`
-- **Key file:** none
-- **Full guide:** [guides/cassini-voice.md](guides/cassini-voice.md)
-
-### Cassini's voice (Chatterbox TTS)
-Text-to-speech for Cassini: Chatterbox Turbo on the GTX 1660 SUPER, with an OpenAI-style speech API.
-
-- **Where:** NixOS desktop (`nixos`)
-- **Unit:** `cassini-voice.service`
-- **Restart:** `sudo systemctl restart cassini-voice.service`
-- **Health:** `curl -s http://127.0.0.1:8092/health`
-- **Key file:** none (no API key yet)
-- **Full guide:** [guides/cassini-voice-tts.md](guides/cassini-voice-tts.md)
 
 ### Jellyfin
 Jellyfin is the home media server: it plays the TV shows, movies and music that Sonarr, Radarr and Lidarr put in the library.
@@ -324,16 +253,6 @@ This is the shared storage under the whole media stack: where downloads and the 
 - **Key file:** none
 - **Full guide:** [guides/media-layout.md](guides/media-layout.md)
 
-### Message router
-A small classifier on the CPU that reads each message you send the voice assistant and answers `phone` (the small model on your phone answers) or `flint` (wake Flint on Minty).
-
-- **Where:** NixOS desktop (`nixos`)
-- **Unit:** `message-router.service`; training `message-router-train.service` + `message-router-train.timer`; `message-router-train-on-deploy.service`; one-off `message-router-compare.service`
-- **Restart:** `sudo systemctl restart message-router.service`
-- **Health:** `curl -s http://127.0.0.1:8091/health`
-- **Key file:** none
-- **Full guide:** [guides/message-router.md](guides/message-router.md)
-
 ### n8n
 n8n is the workflow automation editor: you build workflows out of boxes ("nodes") that fetch, transform and send data.
 
@@ -353,16 +272,6 @@ Every night at 4 AM, a JSON copy of every n8n workflow, 30 nights kept: the safe
 - **Health:** `systemctl status n8n-export.service --no-pager`
 - **Key file:** none. Credentials are not in the export. Read a night with `n8n-export-copy`
 - **Full guide:** [guides/n8n-export.md](guides/n8n-export.md)
-
-### MiniCPM-OCR (document OCR)
-**Status: ON after the next deploy.** Recognition runs on the GTX 1660 SUPER next to Cassini's voice (Q6_K, context 4,096, VRAM cap 1,900 MiB) and unloads the model after 5 idle minutes.
-
-- **Where:** NixOS desktop (`nixos`); parse API on the tailnet at `https://nixos.taile9f484.ts.net:8113` once on
-- **Units:** `minicpm-ocr.service` (recognition), `minicpm-ocr-parse.service` (layout + markdown)
-- **Restart:** `pkexec systemctl restart minicpm-ocr.service minicpm-ocr-parse.service`
-- **Health:** `curl -s http://127.0.0.1:8113/health` (parse API; does not wake a sleeping model)
-- **Key file:** none
-- **Full guide:** [guides/minicpm-ocr.md](guides/minicpm-ocr.md)
 
 ### NetworkManager
 NetworkManager brings up the desktop's wired (and any Wi-Fi) connection and keeps it up.
@@ -409,7 +318,7 @@ The desktop has two NVIDIA cards (6 GB each) plus Intel's built-in graphics.
 
 - **Where:** NixOS desktop (`nixos`)
 - **Unit:** none of its own (kernel driver, loaded at boot because the desktop's X server setting uses `nvidia`)
-- **Restart:** `sudo systemctl restart cassini-voice.service`
+- **Restart:** nothing to restart; a driver change needs a reboot
 - **Health:** `nvidia-smi`
 - **Key file:** none
 - **Full guide:** [guides/nvidia-and-gpus.md](guides/nvidia-and-gpus.md)
@@ -445,7 +354,7 @@ Podman is the container engine on the desktop (Riley's call, Dec 2: "Podman only
 - **Full guide:** [guides/podman.md](guides/podman.md)
 
 ### PostgreSQL (the shared database server)
-One PostgreSQL server holds the databases of Immich, FreshRSS and the Cassini hub.
+One PostgreSQL server holds the databases of Immich and FreshRSS.
 
 - **Where:** NixOS desktop (`nixos`)
 - **Unit:** `postgresql.service`, `postgresql-setup.service` (makes databases and roles), both part of `postgresql.target`
@@ -550,7 +459,7 @@ A read-only page of every service, container and listening program, who started 
 ## Minty
 
 ### Agent skills (Qwen Code, opencode, Claude Code, Cursor)
-Short skills that teach your local agents your setup, one area each (machines, local models, desktop changes, phone tools, services, the app repos), with `my-setup` as the index. Qwen Code and opencode load only the one a task needs. `cassini-feature-add` takes one Cassini feature from your idea to the Fold while you're at the computer.
+Short skills that teach your local agents your setup, one area each (machines, local models, desktop changes, phone tools, services, the app repos), with `my-setup` as the index. Qwen Code and opencode load only the one a task needs.
 
 - **Where:** Minty; files in `~/Nix-forge/agent-skills/skills/`, linked into `~/.qwen/skills/`, `~/.config/opencode/skills/` and `~/.claude/skills/` (Claude Code and Cursor)
 - **Use:** nothing to do; ask as usual. Update with `git -C ~/Nix-forge pull`; after a pull that adds a skill, `bash ~/Nix-forge/minty/agent-skills/link-skills.sh`

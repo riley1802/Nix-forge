@@ -16,9 +16,6 @@ Control the desktop or Minty from the phone. More: [rustdesk](rustdesk.md).
 ## ntfy
 Alerts from the desktop arrive here (deploy failures and others). More: [ntfy](ntfy.md).
 
-## Cassini app
-Your assistant app, built from the Cassini repo and talking to the hub on the desktop. Install and signing: [cassini-release-and-signing](cassini-release-and-signing.md). Hub: [cassini-hub](cassini-hub.md).
-
 ## Ledger Rush
 Your game, built from the ledger-rush repo. Install and signing: [ledger-rush-release-and-signing](ledger-rush-release-and-signing.md). Export your save before reinstalling.
 

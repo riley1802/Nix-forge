@@ -203,7 +203,7 @@ The goal is a config where every common change is one line in a predictable file
 Rules, and why each one exists:
 
 1. **One feature, one file.** `modules/GROUP/NAME.nix` holds everything that feature needs: service settings, firewall ports, users and groups, systemd overrides, tmpfiles, its `age.secrets` entries, its Tailscale route, its desktop entry. Why: an agent finds everything about a feature in one place, and deleting the file removes the feature completely.
-2. **The path is the name.** `modules/media/jellyfin.nix` declares exactly `options.my.media.jellyfin.enable`; `modules/cassini/cassini-hub/cassini-hub.nix` declares `options.my.cassini.cassini-hub`. `nixctl map/enable/disable` depend on this. A module with no enable option is always on, in whatever group it sits.
+2. **The path is the name.** `modules/media/jellyfin.nix` declares exactly `options.my.media.jellyfin.enable`; `modules/dev/ledger-rush-release/ledger-rush-release.nix` declares `options.my.dev.ledger-rush-release`. `nixctl map/enable/disable` depend on this. A module with no enable option is always on, in whatever group it sits.
 3. **Modules talk only through options.** A module never edits another module's file and never hardcodes another module's port, path or user. Shared values are `my.*` options declared in `modules/system/settings.nix` and set in the host file. Cross-feature wiring uses the hub pattern (R2). Why: this is what "fits together with no glue" means in Nix. It's the same way NixOS's own `networking.firewall.allowedTCPPorts` collects ports from every module.
 4. **Explicit dependencies.** If a feature truly needs another, it asserts it:
    `assertions = [ { assertion = config.my.network.tailscale.enable; message = "apps/n8n needs network/tailscale (nixctl enable network/tailscale)"; } ];`
@@ -211,7 +211,7 @@ Rules, and why each one exists:
 5. **A stack is one feature only if its parts are never used apart.** Sonarr, Radarr and the shared media directories can be `media/media.nix`. Jellyfin, which is useful alone, gets its own file.
 6. **The host file is a control panel, not a config.** It holds hostname, `my.*` values, the sorted `# nixctl: modules` block, and `system.stateVersion`. No feature settings.
 7. **`packages.nix` holds plain names only.** Anything with arguments (`makeDesktopItem`, overrides) belongs to a module.
-8. **Groups stay few and obvious, by purpose:** `media`, `cassini`, `monitoring`, `apps`, `agents`, `dev`, `desktop`, `network`, `system`, `gaming`. A group with one file is fine.
+8. **Groups stay few and obvious, by purpose:** `media`, `monitoring`, `apps`, `agents`, `dev`, `desktop`, `network`, `system`, `gaming`. A group with one file is fine.
 9. **Comments explain why, with a source.** Line 1 is a one-line description (`nixctl map` prints it). Keep Riley's existing style: say why a non-obvious setting exists, plus a URL to the module source or docs. Don't write comments that restate the code. Comments move with the code they explain.
 10. **Style.** No `rec`. Use `with pkgs;` only inside a list. Use `lib.mkIf` for conditions. Every `lib.mkForce` gets a comment saying why. Format with the flake's `formatter` (`nixctl` runs it on changed files).
 
@@ -274,14 +274,14 @@ systemd.services = lib.genAttrs [ "qbittorrent" "sonarr" "radarr" "lidarr" "jell
 **Custom packages:** add one overlay in `modules/system/overlays.nix` and one file per package.
 
 ```nix
-# packages/llama-cpp.nix is a normal callPackage file. A directory with
+# packages/lidarr.nix is a normal callPackage file. A directory with
 # package.nix inside works too (packages/NAME/package.nix + its patch).
 nixpkgs.overlays = [
   (final: prev: lib.packagesFromDirectoryRecursive { inherit (prev) callPackage; directory = ../../packages; })
 ];
 ```
 
-A file named after an existing attribute (`llama-cpp`, `lidarr`) replaces the nixpkgs version.
+A file named after an existing attribute (`lidarr`) replaces the nixpkgs version.
 
 **Packages from unstable:** create one instance, in one place, and reuse it. Every `import nixpkgs-unstable { ... }` evaluates a second nixpkgs.
 
@@ -1144,7 +1144,7 @@ cmd_logs() {
 # A module is modules/GROUP/NAME.nix, or modules/GROUP/NAME/NAME.nix when it
 # has files of its own. Either way its name is GROUP/NAME and its option is
 # my.GROUP.NAME.
-module_name() { # modules/media/sonarr.nix or modules/cassini/cassini-hub/cassini-hub.nix -> GROUP/NAME
+module_name() { # modules/media/sonarr.nix or modules/dev/ledger-rush-release/ledger-rush-release.nix -> GROUP/NAME
   local p=${1#modules/}
   p=${p%.nix}
   if [[ $p == */*/* && ${p##*/} == "$(basename "$(dirname "$p")")" ]]; then p=${p%/*}; fi

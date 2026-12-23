@@ -2,7 +2,7 @@
 
 **Device:** NixOS desktop (`nixos`) · **Module:** `modules/system/nvidia.nix` · **Last checked:** 2026-12-06
 
-The desktop has two NVIDIA cards (6 GB each) plus Intel's built-in graphics. This module installs NVIDIA's proprietary driver. This guide also says which service uses which card and how to see what is using VRAM.
+The desktop has two NVIDIA cards (6 GB each) plus Intel's built-in graphics. This module installs NVIDIA's proprietary driver. This guide also says what uses which card and how to see what is using VRAM.
 
 ## At a glance
 | | |
@@ -15,7 +15,7 @@ The desktop has two NVIDIA cards (6 GB each) plus Intel's built-in graphics. Thi
 | Secrets | none |
 
 ## How it's set up
-Source files: `modules/system/nvidia.nix`, `modules/desktop/plasma.nix`, `modules/cassini/cassini-voice/cassini-voice.nix`, `modules/cassini/minicpm-ocr/minicpm-ocr.nix`, `modules/apps/immich.nix`, `modules/cassini/message-router/message-router.nix`, `modules/media/jellyfin.nix`, `modules/dev/github-runner.nix`, `packages/gpu-vram-guard.nix`, `README.md`, `docs/agents/nix-agent.md`.
+Source files: `modules/system/nvidia.nix`, `modules/desktop/plasma.nix`, `modules/apps/immich.nix`, `modules/media/jellyfin.nix`, `modules/dev/github-runner.nix`, `README.md`, `docs/agents/nix-agent.md`.
 
 Driver settings (`modules/system/nvidia.nix`):
 - On/off line: `my.system.nvidia.enable = true;`.
@@ -29,15 +29,13 @@ Which card does what:
 | Card | How it is picked | Used by | Limit |
 |---|---|---|---|
 | **RTX 3050** (PCI `0000:02:00.0`) | Display card. KWin is pinned to it through `/run/display-gpu` (a symlink to `/dev/dri/by-path/pci-0000:02:00.0-card`) | Plasma desktop and both monitors. No service runs on it | none |
-| **GTX 1660 SUPER** (UUID `GPU-f2ae9716-6783-f900-4fed-c05b9cb3a6aa`) | By UUID | [`cassini-voice`](cassini-voice-tts.md) (Chatterbox Turbo TTS, 127.0.0.1:8092) and [`minicpm-ocr`](minicpm-ocr.md) (document OCR, 127.0.0.1:8112) | gpu-vram-guard: voice cap 5,000 MiB, reserve 256 MiB, floor 128 MiB; OCR cap 1,900 MiB, reserve 256 MiB, floor 384 MiB |
+| **GTX 1660 SUPER** (UUID `GPU-f2ae9716-6783-f900-4fed-c05b9cb3a6aa`) | By UUID | Nothing. It ran Cassini's voice and document OCR until Dec 2026 | none |
 | **Intel iGPU** (`/dev/dri/by-path/pci-0000:00:02.0-render`) | By PCI path | [Jellyfin](jellyfin.md) transcoding (its VA-API driver pinned to `iHD`, so NVIDIA's VA-API doesn't affect it) | none |
-| CPU only, no GPU | | Immich machine learning (`accelerationDevices` left empty), the message router (`CUDA_VISIBLE_DEVICES = ""`) | |
+| CPU only, no GPU | | Immich machine learning (`accelerationDevices` left empty) | |
 | Both NVIDIA cards visible | Device allow-list | the `nix-forge` GitHub runner, for one-off model tests ([GitHub runners](github-runners.md)) | none |
 
-**gpu-vram-guard** (`packages/gpu-vram-guard.nix`) runs each GPU service on one card: it checks the card's name, refuses to start without enough free VRAM, sets `CUDA_VISIBLE_DEVICES` to that card only, and every 2 seconds kills the program if it goes over its cap or if free VRAM on the card falls under the floor. A refusal or kill exits with code 75; the unit then stays failed (no restart loop) and the deploy report lists it. The driver itself has no hard VRAM limit on GeForce cards, so the cap is enforced by watching.
-
 ## Hook it up
-A new GPU service should do what the existing ones do: run under `gpu-vram-guard` with `--gpu` (PCI bus id or UUID from `nvidia-smi`), `--expect` (part of the card's name), `--cap`, `--reserve`, `--floor`, and allow the NVIDIA device nodes (`/dev/nvidiactl`, `/dev/nvidia0` or `1`, `/dev/nvidia-uvm`, `/dev/nvidia-uvm-tools`), because the default sandbox hides them. Copy the pattern from `modules/cassini/minicpm-ocr/minicpm-ocr.nix`. Keep heavy jobs off the RTX 3050; it drives the screens.
+No service runs on a card now. A new one has to name its card (the UUID from `nvidia-smi -L`) and allow the NVIDIA device nodes (`/dev/nvidiactl`, `/dev/nvidia0` or `1`, `/dev/nvidia-uvm`, `/dev/nvidia-uvm-tools`), because the default sandbox hides them. Keep heavy jobs off the RTX 3050; it drives the screens. The driver has no hard VRAM limit on GeForce cards: Cassini's services ran under a small watcher that enforced one, `packages/gpu-vram-guard.nix` at commit `319dca9`, worth taking back for the next GPU service.
 
 ## Use it
 1. **See both cards and their VRAM.** Why: the first look when anything GPU-related acts up.
@@ -57,29 +55,14 @@ nvidia-smi --query-gpu=index,name,pci.bus_id,memory.used,memory.total,temperatur
 ```sh
 nvidia-smi --query-compute-apps=gpu_bus_id,pid,process_name,used_memory --format=csv
 ```
-Check: when both are running, one entry each for the cassini-voice program (a Python process) and the OCR server (`llama-server`, only while its model is loaded). The exact process names are not confirmed from the config. The first column is the card's PCI id; `00000000:02:00.0` is the RTX 3050.
+Check: the first column is the card's PCI id; `00000000:02:00.0` is the RTX 3050.
 5. **Driver version actually loaded.**
 ```sh
 cat /proc/driver/nvidia/version
 ```
-6. **Did the guard stop a service?** Why: a guard stop looks like a plain failure.
-```sh
-journalctl -u minicpm-ocr.service -n 30 --no-pager
-```
-```sh
-journalctl -u cassini-voice.service -n 30 --no-pager
-```
-Look for the guard's lines about VRAM and exit code 75.
 
 ## Start, stop, restart
-The driver has no service. A driver change takes effect after a reboot (or at least logging out and back in, per `docs/agents/lessons.md`). Restart a GPU service instead (asks for your password):
-```sh
-sudo systemctl restart cassini-voice.service
-```
-```sh
-pkexec systemctl restart minicpm-ocr.service
-```
-A unit stopped by the guard stays failed until you start it again.
+The driver has no service. A driver change takes effect after a reboot (or at least logging out and back in, per `docs/agents/lessons.md`).
 
 ## Health and logs
 ```sh
@@ -97,27 +80,24 @@ journalctl -k -b --no-pager | grep -i nvrm | tail -n 20
 `NVRM` lines are the driver's own kernel messages; `Xid` errors there mean the card or driver hit a fault.
 
 ## Turn it on or off for good
-Not practical: Plasma, `cassini-voice` and `minicpm-ocr` all refuse to build without `system/nvidia`. Turning it off means turning those off first. Through GitOps ([GitOps and deploys](gitops-and-deploys.md)).
+Not practical: Plasma refuses to build without `system/nvidia`. Turning it off means turning that off first. Through GitOps ([GitOps and deploys](gitops-and-deploys.md)).
 
 ## Change its settings
 In `modules/system/nvidia.nix`, commit, push `staging`, reboot after the deploy:
 - **Driver branch:** `package = config.boot.kernelPackages.nvidiaPackages.stable;` (nixpkgs also offers other branches such as `beta`; not used here).
 - **Video decode on NVIDIA:** `videoAcceleration` (`true`/`false`).
 - **Suspend support:** `powerManagement.enable`.
-- **A service's card or cap:** in that service's module (`capMiB`, `gpu` lines), not here.
 
 ## Troubleshooting
 | Symptom | Cause | Check | Fix |
 |---|---|---|---|
 | `nvidia-smi` says it can't talk to the driver | Kernel and driver out of step after an update, before reboot | `cat /proc/driver/nvidia/version` | Reboot |
-| `minicpm-ocr` failed, exit 75 | Guard: not enough free VRAM on the 1660 to start, or over 1,900 MiB | `journalctl -u minicpm-ocr.service -n 30 --no-pager` | Find what else is on the 1660, then `systemctl start minicpm-ocr.service` |
-| `cassini-voice` failed, exit 75 | Over 5,000 MiB or the 1660 ran short | `nvidia-smi` | Find what else is on the 1660, start it again |
 | Black screen at login | KWin not on the 3050 | `ls -l /run/display-gpu` | The symlink must point at `pci-0000:02:00.0-card` (`modules/desktop/plasma.nix`) |
 | Choppy video in Chrome | Decode and compositor are separate issues (`docs/agents/lessons.md`) | `nvidia-smi` | Log out and back in after a driver change; check monitor refresh rates |
 | Desktop stutters with a GPU service running | Display card short on VRAM | `nvidia-smi --query-gpu=index,name,memory.used,memory.total --format=csv` | Keep the 3050's free VRAM up; no service should be on it |
 
 ## Remove it
-Not removable while the desktop and GPU services need it. If ever removed, nothing is stored by the driver, so nothing is left behind.
+Not removable while the desktop needs it. If ever removed, nothing is stored by the driver, so nothing is left behind.
 
 ## Tested
 Not test-run. Riley asked on Dec 6, 2026 to skip running each command, so the commands above come from the config and haven't been run on the desktop yet. The read-only ones (status, logs, health checks) are safe to try first.
