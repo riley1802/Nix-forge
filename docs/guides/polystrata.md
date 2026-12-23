@@ -1,8 +1,8 @@
 # PolyStrata
 
-**Device:** Minty (`rileys-minty`, user `riley`) · **Installed by hand** (not Nix) · **Last checked:** 2026-12-06
+**Device:** Minty (`rileys-minty`, user `riley`) · **Installed by hand** (not Nix) · **Last checked:** 2026-12-23
 
-PolyStrata is the one local model server on Minty. It serves Qwen4 (coding), Qwen3.6 (prose: anything a person reads; it also reads pictures) and Flint, one loaded at a time, through an OpenAI-style API that your other machines call over Tailscale.
+PolyStrata is the one local model server on Minty. It serves Qwen4 (coding), Qwen3.6 (prose: anything a person reads) and Flint. Qwen4 and Qwen3.6 also read pictures. One model is loaded at a time, through an OpenAI-style API that your other machines call over Tailscale.
 
 ## At a glance
 | | |
@@ -11,10 +11,10 @@ PolyStrata is the one local model server on Minty. It serves Qwen4 (coding), Qwe
 | Local port | 127.0.0.1:8090 |
 | Unit | `polystrata.service` (user unit: use `systemctl --user`) |
 | Unit file | `~/.config/systemd/user/polystrata.service` → runs `~/polystrata/start-polystrata.sh` |
-| App | `~/polystrata/PolyStrata/terminal` (git clone at commit df2c3ff, PolyStrata 0.2.20, engine 0.1.66) |
+| App | `~/polystrata/PolyStrata/terminal` (git clone at tag `v0.2.20-poly.17`, commit bac6c1c, engine 0.1.66; updated Dec 23, 2026, see [Updated to poly.17](#updated-to-poly17-dec-23-2026)) |
 | Model configs | `strata-qwen4-ista-iq3xxs-q8t.json` (Qwen4, live since Dec 6; the old `strata-qwen4-ud-q3_k_xl.json.off` is kept for rollback), `strata-flint-ud-q3_k_xl.json`, `strata-qwen36-ud-q3_k_m.json` (Qwen3.6, live since Dec 6) |
 | Models | `~/models/qwen4-ista/` (live Qwen4: ISTA main file + Unsloth Q8_0 table), `~/polystrata/models` (hardlinks to Flint and the old Qwen4 Q3, kept), `~/polystrata/data` (Qwen3.6: `data/models/qwen36-UD-Q3_K_M/`, 17.1 GB model + 0.9 GB `mmproj-F16.gguf` image reader) |
-| Image reader | `~/polystrata/PolyStrata/terminal/engine-poly/strata-vision`, runs on the CPU (no GPU memory); Qwen3.6 only; picture limit 1024 tokens (about 1,000 prompt tokens per picture) |
+| Image reader | `~/polystrata/PolyStrata/terminal/engine-poly/strata-vision`, runs on the CPU (no GPU memory); Qwen3.6 and Qwen4; picture limit 1024 tokens (about 1,000 prompt tokens per picture) |
 | Settings | `~/.config/polystrata/settings.json`; saved configs in `~/polystrata/config-backup/` |
 | Secret | `~/.config/polystrata/api-key` (mode 600) |
 
@@ -91,7 +91,7 @@ Any OpenAI-compatible app takes three things:
 - **API key:** the contents of `~/.config/polystrata/api-key`, copied from Minty. Paste it into the app's key field; never commit it.
 - **Model:** `qwen4-35b-a3b-ista-iq3xxs-q8t` (or the old name `qwen4-35b-a3b-ud-q3_k_xl`), `qwen3.6-35b-a3b-ud-q3_k_m` or `flint-40b-a2.5b-ud-q3_k_xl`
 - **Qwen3.6 only:** add `"chat_template_kwargs": {"enable_thinking": false}` to the request body so it answers straight away without a thinking section.
-- **Pictures (Qwen3.6 only):** send them the OpenAI way, as an `image_url` content part with a `data:image/jpeg;base64,...` URI. Qwen4 and Flint don't read pictures. In AnythingLLM pick the model `qwen3.6-35b-a3b-ud-q3_k_m` and attach the picture in the chat. If it asks for a context window, enter 131072 (Qwen3.6 runs at 128K). Each picture uses about 1,000 of those tokens.
+- **Pictures (Qwen3.6 and Qwen4):** send them the OpenAI way, as an `image_url` content part with a `data:image/jpeg;base64,...` URI. Flint doesn't read pictures. In AnythingLLM pick the model `qwen3.6-35b-a3b-ud-q3_k_m` and attach the picture in the chat. If it asks for a context window, enter 131072 (Qwen3.6 runs at 128K). Each picture uses about 1,000 of those tokens.
 
 
 ## Use it
@@ -177,7 +177,7 @@ PolyStrata has no per-name context setting (`aliases` only adds names), so each 
      systemctl --user restart polystrata
      ```
   4. Task: add it to opencode (see [opencode](opencode.md)).
-- **Qwen4 at 512K and 1M (added Dec 8, 2026):** `strata-qwen4-ista-iq3xxs-q8t-512k.json` and `strata-qwen4-ista-iq3xxs-q8t-1m.json`, made the same way (only the three fields changed from the 256K file; no YaRN or other setting added). They are not in opencode or Qwen Code. Measured on Minty, Dec 8:
+- **Qwen4 at 512K and 1M (added Dec 8, 2026):** `strata-qwen4-ista-iq3xxs-q8t-512k.json` and `strata-qwen4-ista-iq3xxs-q8t-1m.json`, made the same way (only the three fields changed from the 256K file; no YaRN or other setting added). 512K is in the model lists of opencode, Qwen Code (and its phone page) and Zed since Dec 23, as an extra choice; the defaults didn't change. 1M is in none of them. Measured on Minty, Dec 8:
 
   | Size | Test | Result |
   |---|---|---|
@@ -312,3 +312,11 @@ Ran read-only on Minty on Dec 6, 2026: `status`, `is-enabled`, the journal, `/he
 - 8 new configs; base configs and `start-polystrata.sh` unchanged. Fingerprints (first 8): Qwen3.6 32K `045ac8aa`, 64K `b8ae8511`, 128K `782bca3e`; Qwen4 64K `ca3f5a6a`, 128K `1e730e20`, 256K `b6e967b7`; Flint 64K `e7bca838`, 128K `014731ad`; opencode.json `73d847a4`. No root needed.
 - **Tested:** all 12 names (8 new + 3 base + the old Qwen4 alias) answered a short prompt with HTTP 200, and after each request the engine reported the matching context (32768, 65536, 131072 or 262144). Flint at 128K loaded fine. The old alias loads the new Qwen4 at 262144.
 - **Not tested (skipped at your ask, to save usage):** speed, long prompts on the new sizes, pictures on the Qwen3.6 sizes.
+
+### Updated to poly.17, Dec 23, 2026
+- **Why:** on poly.10, Qwen4 chats past about 75,000 tokens could turn into one repeated symbol or crash the engine (PolyStrata issue #444, fixed in poly.11).
+- **How:** the clone sits on a release tag, so `./setup.sh --update` alone stops with "This folder is on a fixed release". The `v0.2.20-poly.17` tag was fetched from GitHub and checked out, then `STRATA_UPDATE_PULLED=1 ./setup.sh --update` (skips its own `git pull`) installed the new engine.
+- **Settings:** all 13 model configs have the same content as before.
+- **Tested:** all 14 names answered a short prompt. Three growing Qwen4 chats (two on the base name, one on `-256k`) reached about 117,000 tokens with normal replies, no crash, and recalled a code from the first message. Qwen3.6 and Qwen4 each described a simple test picture correctly. One short message on 512K worked from opencode and from Qwen Code.
+- **Not tested:** long chats on Flint, Qwen3.6 or Qwen4's 512K and 1M names; 512K from Zed; the rollback script. The bug wasn't reproduced on poly.10 first.
+- **Back to poly.10:** `~/polystrata/backup-poly10-2026-12-23/rollback-to-poly10.sh` (works while that backup folder exists). App settings from before 512K was added: `~/polystrata/config-backup/*.pre-512k-2026-12-23`.
