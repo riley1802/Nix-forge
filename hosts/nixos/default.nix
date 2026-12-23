@@ -28,7 +28,6 @@
   my.desktop.kdeconnect.enable = true; # KDE Connect: link phone and desktop (SMS, notifications, etc.)
   my.desktop.plasma.enable = true; # KDE Plasma desktop session and related defaults
   my.system.disks.enable = true; # Mount vault, data disk, and game drive
-  my.system.cassini-leftovers.enable = true; # One-time wipe of Cassini's saved data, after copying his own messages to a file; remove it once done (docs/guides/cassini-removed.md)
   my.system.nvidia.enable = true; # Proprietary NVIDIA graphics driver stack
   my.network.dnsproxy.enable = true; # Encrypted DNS forwarder (e.g. DoH/DoT upstream)
   my.network.firewall.enable = true; # Keep global port ranges empty; each service opens its own interface

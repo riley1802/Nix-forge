@@ -40,7 +40,7 @@ head -5 ~/cassini-my-messages.jsonl | nix shell nixpkgs#jq -c jq -r '.at + "  " 
 
 ## What was deleted
 
-A one-time unit, `cassini-wipe`, does this on the deploy that adds it. **It can't be undone.**
+A one-time unit, `cassini-wipe`, did this on Dec 22 2026 at 11:34 PM. **It can't be undone.** The unit has since been removed; its code is in Nix-forge pull request #166.
 
 | What | Held |
 |---|---|
@@ -51,9 +51,9 @@ A one-time unit, `cassini-wipe`, does this on the deploy that adds it. **It can'
 | `/var/lib/cassini-move` | the copy of the database from the Dec 22 rename |
 | `/var/lib/github-runner/cassini`, `/var/log/github-runner/cassini` | the release runner's own files |
 
-It first copies your messages, reads the file back, and compares every one with the database. It stops, with nothing erased and a red deploy, if the copy differs, if `/data/knowledge` or `/data/cache` holds a file, if something still uses the database or a folder, or if anything other than Cassini depends on what it would drop.
+It first copied your messages, read the file back, and compared every one with the database: all matched. Then it erased the rest. Immich's and FreshRSS's databases were still there afterwards, and both answered.
 
-See what it did, with sizes:
+See what it did, with sizes, for as long as the system log keeps it:
 ```sh
 journalctl -u cassini-wipe --no-pager -o cat
 ```
@@ -64,7 +64,7 @@ journalctl -u cassini-wipe --no-pager -o cat
 |---|---|
 | `/var/lib/github-runner-auth/cassini-token` | the runner's GitHub token, root only. It works until you revoke it (below) |
 | Postgres role `rileyt` | the read-only sign-in agents used on the `cassini` database. It can read nothing now |
-| `my.system.cassini-leftovers` | the one-time wipe's own config. A later pull request removes it |
+| `/var/lib/cassini-wipe` | one empty file, the wipe's "done" mark. Nothing reads it |
 
 ## Where the secrets stand
 
@@ -87,4 +87,4 @@ The GitHub token above still works until you revoke it: on github.com, your prof
 
 ## Tested
 
-In a test machine, not on the desktop: the switch from the old config, the copy, every refusal, the wipe, and a second run, with a real Cassini hub database, Immich and FreshRSS in one Postgres. See the two pull requests for the results.
+In a test machine first: the switch from the old config, the copy, every refusal, the wipe, a second run, and the switch that removed the unit, with a real Cassini hub database, Immich and FreshRSS in one Postgres. Then on the desktop, right after the real wipe: the log, the message file, the folders, the list of databases, and Immich and FreshRSS answering. The pull requests (#165, #166) have the test results.
