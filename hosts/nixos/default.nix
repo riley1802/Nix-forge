@@ -62,6 +62,7 @@
   my.monitoring.whats-running.checks."Pi-hole (home network)".url = "http://192.168.50.112/admin/";
   my.monitoring.whats-running.checks."Pi-hole (Tailscale)".url = "http://100.96.188.54/admin/";
   my.monitoring.homepage.enable = true; # Homepage: start page for every tailnet service, HTTPS on :3010 through Tailscale Serve
+  my.agents.t3code.enable = true; # T3 Code: agents control plane for phone and voice, Qwen4 from PolyStrata through OpenCode, HTTPS on :3773 through Tailscale Serve, pairing sign-in
   my.agents.searxng.enable = true; # SearXNG: private search for agents, HTTPS on :8888 through Tailscale Serve, JSON on
   my.agents.crawl4ai.enable = true; # Crawl4AI: web pages to Markdown for agents, Podman, HTTPS on :11235 through Tailscale Serve, token sign-in
 

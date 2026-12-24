@@ -52,6 +52,7 @@ Sources: `modules/monitoring/homepage.nix`, `modules/network/tailscale.nix`, the
 | AI | Open WebUI | http://100.117.150.108:3000 | `/health` |
 | AI | SearXNG | https://nixos.taile9f484.ts.net:8888 | `127.0.0.1:8888/healthz` |
 | AI | Crawl4AI (playground; token needed) | https://nixos.taile9f484.ts.net:11235/playground | `127.0.0.1:11235/health` |
+| AI | T3 Code (pair with `t3code-pair`) | https://nixos.taile9f484.ts.net:3773 | `127.0.0.1:3773/.well-known/t3/environment` |
 | GitHub | Nix-forge, Pull requests, Deploys | github.com links | none |
 | Devices | Minty, Raspberry Pi | (no link) | ping 100.117.150.108, 100.96.188.54 |
 
@@ -60,6 +61,8 @@ Bookmarks: My Buff Portal (https://mybuff.wtamu.edu/), your GitHub profile, Pi-h
 Added Dec 8, 2026: Qwen Code (phone), see [qwen serve](qwen-serve.md).
 
 Added Dec 8, 2026: SearXNG and Crawl4AI (the local research tools you picked for the brain-dump planner and the overnight agent).
+
+Added Dec 23, 2026: T3 Code (the agents control plane for phone and voice), see [T3 Code](t3code.md).
 
 Removed Dec 21, 2026, with the services: Nod, OpenHands, OpenHands Night.
 

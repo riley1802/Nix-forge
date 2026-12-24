@@ -68,12 +68,12 @@ journalctl -u cassini-wipe --no-pager -o cat
 
 ## Where the secrets stand
 
-Four files stay in `secrets/`, encrypted, and no service reads them:
+Four files stay in `secrets/`, encrypted. No service reads them, except that T3 Code reads the PolyStrata key (second row):
 
 | File | What |
 |---|---|
 | `cassini-keystore.age`, `cassini-keystore-password.age` | the app's signing key and its password. Without them the installed app can never be updated |
-| `cassini-hub-polystrata.age` | the hub's PolyStrata key |
+| `cassini-hub-polystrata.age` | the hub's PolyStrata key. Still accepted by PolyStrata (checked Dec 23, 2026), and since then read by [T3 Code](t3code.md) through agenix. Rename it to `polystrata-key.age` when you next edit `secrets/` |
 | `freshrss-api-password.age` | the FreshRSS API password it used |
 
 They open with your desktop key, the desktop's own key, or Minty's spare key (`secrets/secrets.nix`).
