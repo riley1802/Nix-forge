@@ -523,6 +523,16 @@ The coding agents and helpers in your terminal.
 - **Health:** `systemctl status bluetooth-unblock --no-pager`
 - **Full guide:** [guides/minty-misc.md](guides/minty-misc.md)
 
+### Muse Glimmer 1.5 30B
+A slow but capable thinking model you start by hand. It is separate from PolyStrata and needs the GPU to itself.
+
+- **Where:** Minty (`rileys-minty`, user `riley`); everything in `~/muse-bench`
+- **Use:** free the GPU, then paste the terminal chat command from the guide; `/exit` quits
+- **Restart:** nothing to restart, it only runs while you use it
+- **Health:** `curl -s http://127.0.0.1:8097/health` (only while its server is running)
+- **Key file:** none
+- **Full guide:** [guides/muse-glimmer.md](guides/muse-glimmer.md)
+
 ### MX Bikes mods (mxb-install and mxb-mcp)
 MX Bikes runs through Steam with Proton on Minty.
 
