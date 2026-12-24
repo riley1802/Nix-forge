@@ -4,6 +4,8 @@
 
 opencode is a terminal (and web) coding agent. On Minty it talks to your own models on [PolyStrata](polystrata.md): **Qwen4** for coding (the default), **Qwen3.6** for prose and **Flint**. Nothing leaves your tailnet.
 
+**On the desktop** (since Dec 23, 2026) opencode 2.1.4 comes from Nix, with its config set by `OPENCODE_CONFIG` and limited to PolyStrata. It is the agent behind [T3 Code](t3code.md). Nothing below applies to it, except the model names.
+
 ## At a glance
 | | |
 |---|---|

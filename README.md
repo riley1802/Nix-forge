@@ -28,7 +28,7 @@ modules/media/                    Sonarr, Radarr, Lidarr, Bazarr, Prowlarr, Seer
                                   and the shared media directories
 modules/monitoring/               Homepage, What's running, status-pages
 modules/apps/                     Immich, FreshRSS, Vaultwarden, n8n, n8n-export, ntfy
-modules/agents/                   Claude Remote Control, Crawl4AI, SearXNG
+modules/agents/                   Claude Remote Control, Crawl4AI, SearXNG, T3 Code
 modules/dev/                      Android testing, the `nix dev` shell, the GitHub runner,
                                   Ledger Rush's signing key and release runner
 modules/desktop/                  Plasma, Chrome DNS policy, KDE Connect, RustDesk, OpenLogi

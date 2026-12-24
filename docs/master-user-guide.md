@@ -435,6 +435,18 @@ A Rust dedicated server with Carbon: everything 10000x, 500,000,000 stacks for a
 - **Key file:** `/var/lib/rust-server/rcon-password` (made on first start, never in the repo)
 - **Full guide:** [guides/rust-server.md](guides/rust-server.md)
 
+### T3 Code
+T3 Code is the control plane for your coding agents: start threads, watch them, approve or deny commands, read diffs, from the desktop, a browser or the phone app. The agent is OpenCode, pointed at Qwen4 on PolyStrata (Minty). Tailnet only; T3's cloud relay is never signed in.
+
+- **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:3773 (tailnet only, sign in by pairing)
+- **Unit:** `t3code.service`, a user unit (`systemctl --user`), starts at boot
+- **Restart:** `systemctl --user restart t3code`
+- **Pair a device:** `t3code-pair` prints a QR code and a one-time link (valid 5 minutes)
+- **Health:** `curl -s http://127.0.0.1:3773/.well-known/t3/environment | head -c 120`
+- **Key file:** `/run/agenix/t3code-polystrata-key` (PolyStrata key, from `secrets/cassini-hub-polystrata.age`; never print it)
+- **Default permission mode:** Auto-accept edits (edits go through, commands ask). Change per thread, or in Settings → Threads
+- **Full guide:** [guides/t3code.md](guides/t3code.md)
+
 ### Vaultwarden
 Vaultwarden is a Bitwarden-compatible password server.
 

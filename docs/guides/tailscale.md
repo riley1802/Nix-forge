@@ -40,6 +40,7 @@ Every Serve route. Each module declares its own (`my.network.tailscale.routes = 
 | https://nixos.taile9f484.ts.net:19531 | 127.0.0.1:19531 | [Journal gateway](journal-gateway-desktop.md), `/browse` (no sign-in) | yes, since Dec 7 |
 | https://nixos.taile9f484.ts.net:8888 | 127.0.0.1:8888 | [SearXNG](searxng.md) (no sign-in) | yes, since Dec 8 |
 | https://nixos.taile9f484.ts.net:11235 | 127.0.0.1:11235 | [Crawl4AI](crawl4ai.md) (token on every call but `/health`) | yes, since Dec 8 |
+| https://nixos.taile9f484.ts.net:3773 | 127.0.0.1:3773 | [T3 Code](t3code.md) (sign in by pairing: `t3code-pair`) | yes, since Dec 23 |
 
 A route is "on" when its module's `enable` line is `true`; when a module is turned off, its port moves to the retired list and `serve off` removes it.
 

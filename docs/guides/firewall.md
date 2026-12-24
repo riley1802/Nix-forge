@@ -49,7 +49,7 @@ Ports open right now (from the modules that are on in `hosts/nixos/default.nix`)
 
 Notes:
 - The torrent port is not fixed. `pia.nix` asks PIA for a forwarded port and adds a rule to the `nixos-fw` chain with the comment `pia-port-forward-tcp` / `pia-port-forward-udp`, on interface `pia` only.
-- Vaultwarden (8222), FreshRSS (8095), SearXNG (8888) and Crawl4AI (11235) add no firewall line in their modules. They are reached through Tailscale Serve (see [Tailscale](tailscale.md)).
+- Vaultwarden (8222), FreshRSS (8095), SearXNG (8888), Crawl4AI (11235) and T3 Code (3773) add no firewall line in their modules. They are reached through Tailscale Serve (see [Tailscale](tailscale.md)).
 
 ## Hook it up
 

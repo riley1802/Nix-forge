@@ -25,6 +25,10 @@ in
   # this pin is 2.11.0.
   # claude-code: nixos-26.05 is 2.1.223; Remote Control sessions from Claude
   # chats need 2.1.302 or newer, and this pin is 2.1.311.
+  # t3code + opencode (agents/t3code): nixos-26.05 has t3code 0.0.24 and
+  # opencode 1.15.10. T3 Code's docs want OpenCode 2.0.18 or newer for full
+  # support, and its docs say to use pkgs.t3code from unstable: t3code 0.1.2,
+  # opencode 2.1.4 on this pin.
   nixpkgs.overlays = [
     (
       _final: prev:
@@ -40,6 +44,8 @@ in
           rustdesk-flutter
           maestro
           claude-code
+          t3code
+          opencode
           ;
         code-cursor = unstable.code-cursor.overrideAttrs (
           old:
