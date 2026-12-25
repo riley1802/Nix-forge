@@ -27,7 +27,8 @@ in
   # maestro (Android UI test flows + its MCP server): nixos-26.05 is 2.5.1;
   # this pin is 2.11.0.
   # claude-code: nixos-26.05 is 2.1.223; Remote Control sessions from Claude
-  # chats need 2.1.302 or newer, and this pin is 2.1.311.
+  # chats need 2.1.302 or newer. This pin is 2.1.311; the package below takes
+  # the pin's claude-code with a newer release manifest (see there).
   # t3code + opencode (agents/t3code): nixos-26.05 has t3code 0.0.24 and
   # opencode 1.15.10. T3 Code's docs want OpenCode 2.0.18 or newer for full
   # support, and its docs say to use pkgs.t3code from unstable: t3code 0.1.2,
@@ -47,10 +48,25 @@ in
           immich
           rustdesk-flutter
           maestro
-          claude-code
           t3code
           opencode
           ;
+        # claude-code: the pin's package (2.1.311) with the 2.1.358 release
+        # (Dec 24 2026; nixpkgs master has the same). The package reads only
+        # the version and this platform's file and checksum from the manifest.
+        # To bump: version from
+        # https://downloads.claude.ai/claude-code-releases/latest, then
+        # binary and checksum of platforms."linux-x64" in
+        # https://downloads.claude.ai/claude-code-releases/<version>/manifest.zst.json
+        claude-code = unstable.claude-code.override {
+          manifest = {
+            version = "2.1.358";
+            platforms."linux-x64" = {
+              binary = "claude.zst";
+              checksum = "b6c7bb2d1f4e027908d26d995486368c4e28b394a9f2534d3dadfbc1660b3612";
+            };
+          };
+        };
         # SearXNG (agents/searxng): nixos-26.05 is 0-unstable-2026-05-16, from
         # before upstream moved to curl_cffi browser impersonation, so
         # DuckDuckGo, Brave and Startpage answered it with CAPTCHAs and 429s.
