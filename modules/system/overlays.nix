@@ -5,6 +5,9 @@ let
     system = "x86_64-linux";
     config.allowUnfree = true;
   };
+  # github-runner: GitHub stops running jobs on 2.337.0 (the nixpkgs pin)
+  # on Dec 25 2026. This input is nixos-26.05 locked newer, 2.338.2.
+  runnerPkgs = import inputs.nixpkgs-github-runner { system = "x86_64-linux"; };
 in
 {
   # Cursor, Radarr, and Sonarr come from unstable. nixos-26.05 Sonarr is
@@ -37,6 +40,7 @@ in
         directory = ../../packages;
       }
       // {
+        inherit (runnerPkgs) github-runner;
         inherit (unstable)
           radarr
           sonarr

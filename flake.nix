@@ -5,6 +5,10 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
     # Cursor and Radarr are taken from here because nixos-26.05 lags behind.
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
+    # github-runner only (system/overlays.nix): the same branch as nixpkgs,
+    # locked newer, so the runner can move on its own when GitHub stops
+    # taking an old version, without updating every other package.
+    nixpkgs-github-runner.url = "github:NixOS/nixpkgs/nixos-26.05";
     agenix = {
       url = "github:ryantm/agenix";
       inputs.nixpkgs.follows = "nixpkgs";
