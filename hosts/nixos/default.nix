@@ -46,6 +46,7 @@
   my.media.radarr.enable = true; # Radarr: movie library automation
   my.media.seerr.enable = true; # Seerr (Jellyseerr): request UI for Jellyfin + *arr
   my.media.sonarr.enable = true; # Sonarr: TV library automation
+  my.system.app-controls.enable = true; # Start, stop and restart 21 apps' services without a password, for the app cards on Minty
   my.system.podman.enable = true; # Podman: container engine, with a Docker-compatible socket
   my.apps.immich.enable = true; # Immich: self-hosted photo/video backup and gallery
   my.apps.n8n.enable = true; # n8n: workflow automation editor on port 5678

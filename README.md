@@ -22,7 +22,7 @@ hosts/nixos/home.nix              Home Manager config for the login user
 hosts/nixos/hardware-configuration.nix
 modules/system/                   the base: nix, boot, system, settings, users, nixctl,
                                   overlays (always on), plus comin, deploy-report, home,
-                                  disks, nvidia, podman
+                                  disks, nvidia, podman, app-controls
 modules/media/                    Sonarr, Radarr, Lidarr, Bazarr, Prowlarr, Seerr,
                                   qBittorrent, Cleanuparr, Jellyfin, lidarr-drive,
                                   and the shared media directories

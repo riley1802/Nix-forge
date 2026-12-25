@@ -86,6 +86,16 @@ A full Android testing kit on the desktop: one Android SDK, a test emulator (`ca
 - **Key file:** none (the phone-tools key's public half is in `hosts/nixos/default.nix`)
 - **Full guide:** [guides/android-testing.md](guides/android-testing.md)
 
+### App controls
+Lets the user `rileyt` start, stop and restart 21 apps' services with no password, so the buttons on Minty's app cards work. It gives no root, and every other service and action still asks.
+
+- **Where:** NixOS desktop (`nixos`)
+- **Unit:** none (a polkit rule)
+- **Restart:** nothing to restart
+- **Health:** `systemctl restart sonarr.service` works with no password prompt (it does restart Sonarr)
+- **Key file:** none
+- **Full guide:** [guides/app-controls.md](guides/app-controls.md)
+
 ### Bazarr
 Bazarr finds and downloads subtitles for the shows in Sonarr and the movies in Radarr, and saves them next to the video files so Jellyfin shows them.
 
