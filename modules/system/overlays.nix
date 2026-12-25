@@ -47,6 +47,28 @@ in
           t3code
           opencode
           ;
+        # SearXNG (agents/searxng): nixos-26.05 is 0-unstable-2026-05-16, from
+        # before upstream moved to curl_cffi browser impersonation, so
+        # DuckDuckGo, Brave and Startpage answered it with CAPTCHAs and 429s.
+        # The unstable pin (2026-10-13) predates the Nov-Dec DuckDuckGo,
+        # Startpage, Google, Brave and Qwant fixes, so take its package with
+        # a newer source. requirements.txt pins newer patch releases than
+        # the pin has; the versions are dropped and the code is tested on
+        # the desktop (docs/guides/searxng.md, Tested).
+        # To bump: newest commit on https://github.com/searxng/searxng,
+        # nix run nixpkgs#nix-prefetch-github -- searxng searxng --rev <rev>
+        searxng = unstable.searxng.overridePythonAttrs (_old: {
+          version = "0-unstable-2026-12-23";
+          src = unstable.fetchFromGitHub {
+            owner = "searxng";
+            repo = "searxng";
+            rev = "83df62b08fba75f8bc54de31e44a105291cbd125";
+            hash = "sha256-aSwtzAW3k0dj9fqcWcPdJg8nHneKlYyjmaGOnK4FkAQ=";
+          };
+          postPatch = ''
+            sed -i -E 's/[<>=]=.*//' requirements.txt
+          '';
+        });
         code-cursor = unstable.code-cursor.overrideAttrs (
           old:
           let

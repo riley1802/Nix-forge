@@ -15,6 +15,15 @@
 #   and this server is not public.
 # - The secret key is made once on this desktop and kept out of git, in
 #   /var/lib/searxng-secret/env (searxng-secret.service).
+# - Engines (Dec 24 2026, tested one by one and 60 searches in a row from this
+#   desktop, docs/guides/searxng.md, Tested): SearXNG's defaults left only
+#   DuckDuckGo, Brave and Startpage for web results, and those refuse this
+#   desktop's IP (CAPTCHA, 429, "access denied"; a real Chrome gets the same).
+#   So the engines that answer from here are turned on, and the ones that
+#   always fail from here are turned off so searches don't wait on them. The
+#   package is a newer SearXNG than nixos-26.05's (system/overlays.nix).
+# - contact_url: Wikipedia and Wikidata refuse to load without one (Wikimedia
+#   wants a contact in the User-Agent). It's this public repo, not an email.
 #
 # https://github.com/NixOS/nixpkgs/blob/nixos-26.05/nixos/modules/services/networking/searx.nix
 # https://docs.searxng.org/admin/settings/settings_search.html
@@ -30,6 +39,49 @@ let
   hp = config.my.monitoring.homepage.link;
   secretDir = "/var/lib/searxng-secret";
   envFile = "${secretDir}/env";
+
+  # Off in SearXNG's defaults; each answered every test search from here.
+  # Name = weight. SearXNG ranks a result by its place in each engine's list
+  # times the engine's weight (default 1), so the big indexes count double and
+  # the small ones half; at 1 the small ones put off-topic pages on top.
+  # wiby and avalw also answered every search but were left out: their
+  # results were mostly off topic (an old-web index and a blog host).
+  enginesOn = {
+    # web (general): big indexes
+    bing = 2;
+    yandex = 2;
+    seznam = 2;
+    naver = 1.5;
+    keenable = 1.5;
+    # web (general): small indexes
+    mwmbl = 0.5;
+    rawweb = 0.5;
+    purili = 0.5;
+    fynd = 0.5;
+    encyclosearch = 0.5;
+    # images
+    artic = 1;
+    flickr = 1;
+    openverse = 1;
+    unsplash = 1;
+    pexels = 1;
+    deviantart = 1;
+  };
+  # On in SearXNG's defaults, but they fail every search from this desktop:
+  # the DuckDuckGo ones block this IP (CAPTCHA or timeout), plain Google gets
+  # "access denied" after a few searches (google cse stays on and gives
+  # Google's results), google scholar crashes, openairedatasets' API is gone
+  # (HTTP 405). Brave, Startpage, Mojeek and Qwant web search block this IP
+  # too; they are already off in the defaults.
+  enginesOff = [
+    "duckduckgo"
+    "duckduckgo images"
+    "duckduckgo news"
+    "duckduckgo videos"
+    "google"
+    "google scholar"
+    "openairedatasets"
+  ];
 in
 {
   options.my.agents.searxng = {
@@ -74,7 +126,10 @@ in
         package = pkgs.searxng;
         environmentFile = envFile;
         settings = {
-          general.instance_name = "Homelab search";
+          general = {
+            instance_name = "Homelab search";
+            contact_url = "https://github.com/riley1802/Nix-forge";
+          };
           server = {
             bind_address = "127.0.0.1";
             inherit (cfg) port;
@@ -93,6 +148,30 @@ in
             ];
           };
           ui.default_theme = "simple";
+          # The default is 3 s; some of the small engines above need longer.
+          outgoing = {
+            request_timeout = 6.0;
+            max_request_timeout = 12.0;
+          };
+          # Merged by name over SearXNG's own engine list.
+          engines =
+            lib.mapAttrsToList (name: weight: {
+              inherit name weight;
+              disabled = false;
+              inactive = false;
+            }) enginesOn
+            ++ [
+              # Google's results through its custom-search widget. On by
+              # default; it counts double like the other big indexes.
+              {
+                name = "google cse";
+                weight = 2;
+              }
+            ]
+            ++ map (name: {
+              inherit name;
+              disabled = true;
+            }) enginesOff;
         };
       };
 
