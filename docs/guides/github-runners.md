@@ -1,6 +1,6 @@
 # GitHub runners
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/dev/github-runner.nix`, `modules/dev/ledger-rush-release/ledger-rush-release.nix` · **Last checked:** 2026-12-06
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/dev/github-runner.nix`, `modules/dev/ledger-rush-release/ledger-rush-release.nix` · **Last checked:** 2026-12-24
 
 Two self-hosted GitHub Actions runners live on the desktop. A runner is a background program that picks up jobs from a GitHub repo and runs them on this machine. `nix-forge` runs the config's checks; `ledger-rush` only signs and publishes the game's release APKs, so the signing key never leaves the desktop. A third one, for Cassini, was removed in Dec 2026 ([what it left](cassini-removed.md)).
 
@@ -15,7 +15,7 @@ Two self-hosted GitHub Actions runners live on the desktop. A runner is a backgr
 | Secrets | `/var/lib/github-runner-auth/token`, `/var/lib/github-runner-auth/ledger-rush-token` (root-only, made by hand, not in git) |
 
 ## How it's set up
-Source files: `modules/dev/github-runner.nix`, `modules/dev/ledger-rush-release/ledger-rush-release.nix`, `.github/workflows/*.yml`, `hosts/nixos/default.nix`, `README.md`, `docs/agents/lessons.md`.
+Source files: `modules/dev/github-runner.nix`, `modules/system/overlays.nix`, `flake.nix`, `modules/dev/ledger-rush-release/ledger-rush-release.nix`, `.github/workflows/*.yml`, `hosts/nixos/default.nix`, `README.md`, `docs/agents/lessons.md`.
 
 | | nix-forge | ledger-rush |
 |---|---|---|
@@ -29,6 +29,7 @@ Source files: `modules/dev/github-runner.nix`, `modules/dev/ledger-rush-release/
 | On/off | always on (no on/off switch) | `my.dev.ledger-rush-release.enable = true;` |
 | Needs | nothing | `my.dev.ledger-rush-signing-key.enable` |
 
+- Both run the same runner version, `github-runner` 2.338.2 (Dec 24, 2026). It comes from its own flake input, `nixpkgs-github-runner` (nixos-26.05 locked newer than the rest of the system), set in `modules/system/overlays.nix`. That way the runner can move on its own when GitHub stops taking an old version, without updating every other package. The runner can't update itself here: the Nix store is read-only.
 - Both use `replace = true`: when the token, name, label or URL changes, the runner registers again and replaces the old entry on GitHub instead of failing on it.
 - The token file is read only when a runner registers.
 - **nix-forge** reuses the desktop's `/nix/store`, so checks take minutes and use no GitHub Actions minutes. It can see the NVIDIA cards (`/dev/nvidia0`, `/dev/nvidia1`, `/dev/nvidiactl`, `/dev/nvidia-uvm`, `/dev/nvidia-uvm-tools`) for one-off model tests (Riley's OK, Dec 1). Workflows on it: `check.yml` (see [GitOps and deploys](gitops-and-deploys.md)). It cannot read the system journal (`docs/agents/lessons.md`).
@@ -110,6 +111,15 @@ nixctl logs github-runner-ledger-rush
 - **Another tool on a runner:** add it to `extraPackages` in the module, push.
 - **New token:** overwrite the token file (Hook it up, step 3) and restart the runner; `replace = true` handles re-registration.
 - **GPU access for nix-forge:** `serviceOverrides` in `modules/dev/github-runner.nix`.
+- **Newer runner version** (GitHub warns "Runner Version X will no longer be able to run jobs on <date>"): move just the runner's input, on `staging`, then PR as usual:
+  ```sh
+  nix flake update nixpkgs-github-runner
+  ```
+  ```sh
+  nix eval --raw .#nixosConfigurations.nixos.config.services.github-runners.nix-forge.package.version
+  ```
+  Check: it prints the new version. Newest runner releases: https://github.com/actions/runner/releases. If nixos-26.05 doesn't have a new enough one yet, the unstable pin may (`unstable.github-runner` in the same file).
+  The deploy restarts both runners. A job running at that moment is cut off, so merge when no job is running on either one.
 
 ## Troubleshooting
 | Symptom | Cause | Check | Fix |
@@ -118,6 +128,7 @@ nixctl logs github-runner-ledger-rush
 | ledger-rush runner `inactive`, no error | Token file missing | `systemctl status github-runner-ledger-rush.service --no-pager` | Add the token (Hook it up) |
 | Registration error in the journal | Token expired or lacks Administration permission | `journalctl -u github-runner-ledger-rush.service -n 50 --no-pager` | Make a new token, overwrite the file, restart |
 | Runner Offline on GitHub but service active | Network or GitHub outage | `journalctl -u github-runner-nix-forge.service -n 50 --no-pager` | Restart the service |
+| Job annotation "Runner Version X will no longer be able to run jobs on <date>" | GitHub retires old runner versions; this runner can't update itself | `journalctl -u github-runner-nix-forge.service -b --no-pager \| grep 'Current runner version' \| tail -1` | Newer runner version, under Change its settings |
 | A job can't see logs (`journalctl` empty inside a job) | The runner can't read the journal (`docs/agents/lessons.md`) | none | Have the service write a world-readable log file |
 
 ## Remove it
@@ -131,3 +142,5 @@ sudo rm /var/lib/github-runner-auth/ledger-rush-token
 
 ## Tested
 Not test-run. Riley asked on Dec 6, 2026 to skip running each command, so the commands above come from the config and haven't been run on the desktop yet. The read-only ones (status, logs, health checks) are safe to try first.
+
+**Dec 24, 2026 (runner 2.337.0 → 2.338.2):** before the change, both runners logged `Current runner version: '2.337.0'`, and GitHub annotated every job with "Runner Version 2.337.0 will no longer be able to run jobs on December 25, 2026". Both runner options then evaluated to 2.338.2. A diff against the running system showed that only `github-runner`, its own runtime (dotnet 8.0.34, nodejs and libraries from the new input), the two runner units and their configure scripts changed. The repo's nixfmt, statix and deadnix checks and the full system build passed. Reading the version after the deploy: the `journalctl ... grep 'Current runner version'` line under Troubleshooting.
