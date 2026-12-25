@@ -1,6 +1,6 @@
 # Claude Code Remote Control
 
-**Devices:** NixOS desktop (`nixos`), Minty · **Module:** `modules/agents/claude-remote.nix` (desktop) · **Last checked:** 2026-12-06
+**Devices:** NixOS desktop (`nixos`), Minty · **Module:** `modules/agents/claude-remote.nix` (desktop) · **Last checked:** 2026-12-24
 
 An always-on `claude remote-control` server on the desktop, so Riley's Claude chats can open Claude Code sessions here at any time to read, edit, run and debug things. Sessions start in `~/duet-work`.
 
@@ -20,7 +20,7 @@ An always-on `claude remote-control` server on the desktop, so Riley's Claude ch
 
 Sources: `modules/agents/claude-remote.nix`, `modules/system/overlays.nix`, `hosts/nixos/default.nix`, README "Claude Code Remote Control (agents/claude-remote)".
 
-- `claude-code` 2.1.311 from the unstable pin. Remote Control from Claude chats needs 2.1.302 or newer; 26.05 has 2.1.223.
+- `claude-code` 2.1.358: the unstable pin's package (2.1.311 there) with a newer release manifest, in `modules/system/overlays.nix`. Remote Control from Claude chats needs 2.1.302 or newer; 26.05 has 2.1.223.
 - `~/duet-work` is made at boot (owner `rileyt`, mode 0755). The folder name is the option `my.agents.claude-remote.folder` (default `duet-work`, the same name Minty uses).
 - `users.users.rileyt.linger = true`: your user services start at boot, without a login.
 - User service `claude-remote-control`:
@@ -137,7 +137,7 @@ The line is `my.agents.claude-remote.enable = true;` in `hosts/nixos/default.nix
 
 In `modules/agents/claude-remote.nix` (or the host file), then the `staging` commit and push flow.
 - Different folder: set `my.agents.claude-remote.folder = "other-name";` in `hosts/nixos/default.nix`. Keep it the same as Minty's if both should match.
-- Claude Code version: comes from the unstable pin in `flake.lock` (`modules/system/overlays.nix`); updating `nixpkgs-unstable` updates it.
+- Claude Code version: set by hand in `modules/system/overlays.nix` (`claude-code = unstable.claude-code.override { manifest = ...; }`): the version, and the linux-x64 `binary` and `checksum`. The steps are in the comment there. Updating `nixpkgs-unstable` does not move it while the override is there; delete the override when the pin catches up. The deploy restarts `claude-remote-control`, which ends the Claude Code sessions running through it, so merge when none is working.
 
 ### Troubleshooting
 
@@ -187,3 +187,5 @@ systemctl --user restart claude-remote-control
 
 ## Tested
 Not test-run. Riley asked on Dec 6, 2026 to skip running each command, so the commands above come from the config and haven't been run on the desktop yet. The read-only ones (status, logs, health checks) are safe to try first.
+
+**Dec 24, 2026 (2.1.311 → 2.1.358):** the package built, and its built-in `claude --version` check passed (`2.1.358 (Claude Code)`). A diff against the running system showed only `claude-code: 2.1.311 → 2.1.358`. The `claude-remote-control` unit's start command points at the new package. Reading the version after the deploy: `claude --version`, and `systemctl --user show claude-remote-control -p ExecStart --value` (the store path names the version).
