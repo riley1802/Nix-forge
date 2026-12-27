@@ -17,6 +17,13 @@
 # that exists is complete. Folders older than keepDays are deleted; the
 # newest folder is never deleted.
 #
+# It waits until n8n itself says it is ready. After an n8n update both of them
+# upgrade the database at their start, and with SQLite nothing keeps them
+# apart: on Dec 27 2026 the export hung on a half-done upgrade and kept the
+# database locked, and n8n restarted 146 times until the export was killed.
+# "Ready" (/healthz/readiness) means connected and upgraded
+# (packages/cli/src/abstract-server.ts in n8n 2.39.6).
+#
 # When: daily at `time`, and once at each boot and at the deploy that adds
 # this unit. Persistent, so a night the desktop was off runs at next boot.
 # A failed run posts to ntfy (alertTopic); a good night sends nothing.
@@ -38,15 +45,27 @@ let
   n8nUnit = config.systemd.services.n8n;
   stateDir = "/var/lib/n8n-export"; # DynamicUser: really /var/lib/private/n8n-export
   rootDir = "/var/lib/private/n8n-export"; # what root sees, for n8n-export-copy
+  readyUrl = "http://127.0.0.1:${toString config.services.n8n.environment.N8N_PORT}/healthz/readiness";
 
   exportScript = pkgs.writeShellApplication {
     name = "n8n-export-run";
     runtimeInputs = [
       pkgs.coreutils
+      pkgs.curl
       pkgs.findutils
       pkgs.gnugrep
     ];
     text = ''
+      # Up to 5 minutes; normally a few seconds after a start, none at night.
+      deadline=$((SECONDS + 300))
+      until curl --silent --fail --max-time 5 --output /dev/null ${readyUrl}; do
+        if [ "$SECONDS" -ge "$deadline" ]; then
+          echo "n8n-export: n8n was not ready within 5 minutes; nothing was exported." >&2
+          exit 1
+        fi
+        sleep 2
+      done
+
       night="$(date +%Y-%m-%d_%H%M)"
       tmp="${stateDir}/.partial-$night"
       rm -rf "$tmp"
@@ -204,7 +223,10 @@ in
           # n8n.service loads any *_FILE secret this way; copy that list too.
           LoadCredential = n8nUnit.serviceConfig.LoadCredential or [ ];
           Nice = 10;
-          TimeoutStartSec = "15min";
+          # 5 minutes for n8n, the rest for the export (about 6 seconds with
+          # 42 workflows). Under 10, so a stuck run can't outlast the deploy
+          # watchdog.
+          TimeoutStartSec = "9min";
           NoNewPrivileges = true;
           PrivateTmp = true;
           PrivateDevices = true;

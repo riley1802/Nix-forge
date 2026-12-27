@@ -1,6 +1,6 @@
 # n8n workflow export
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/apps/n8n-export.nix` · **Last checked:** 2026-12-08
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/apps/n8n-export.nix` · **Last checked:** 2026-12-27
 
 Every night at 4 AM this saves a JSON copy of every n8n workflow, one file per workflow, and keeps 30 nights. It is the safety net for edits: if you (or an agent) break a workflow and nobody notices for a few days, the version from before is still here.
 
@@ -23,6 +23,7 @@ Sources: `modules/apps/n8n-export.nix`, `modules/apps/n8n.nix`, n8n's CLI docs (
 
 - Riley's pick (Dec 8, 2026): this nightly export as the safety net, kept 30 nights. The 4 AM time was my choice; change it any time (see Change its settings).
 - n8n runs as a systemd "dynamic user" called `n8n`, with its data in `/var/lib/private/n8n`. The export unit uses the same user name, the same data folder and n8n's own settings, so the export command opens n8n's own database. n8n keeps running while the export runs.
+- Before it exports, it waits up to 5 minutes for n8n to say it is ready (`/healthz/readiness`). n8n and the export command each upgrade the database when they start; at the first start after an n8n update they could do that at the same moment and block each other. That happened at the move to NixOS 26.11 (Dec 27, 2026): the export hung and n8n kept restarting until the export was killed.
 - `--backup` means: every workflow, pretty-printed, one file each. Archived workflows are included.
 - Each run writes into a hidden `.partial-…` folder first and renames it to the run's time only if the export worked. A folder with a time name is a complete night.
 - If n8n has no workflows yet, the run saves nothing and still counts as fine.
@@ -119,6 +120,7 @@ Each night is small (plain text, a few KB to a few hundred KB per workflow), so 
 | Symptom | Cause | Check | Fix |
 |---|---|---|---|
 | ntfy "n8n workflow export failed" | n8n's command failed (database locked, n8n mid-update) | `journalctl -u n8n-export.service -n 40 --no-pager` | Read the first error, then run it again with `pkexec systemctl start n8n-export.service` |
+| Log says "n8n was not ready within 5 minutes" | n8n is down or still starting | `systemctl status n8n.service --no-pager` | Get n8n running first, then `pkexec systemctl start n8n-export.service` |
 | No new night after 4 AM | The desktop was off or asleep | `systemctl list-timers n8n-export.timer --no-pager` | It runs at the next boot by itself |
 | Log says "n8n has no workflows yet" | n8n is empty | n8n's page | Nothing to fix; the next run with workflows saves them |
 | `n8n-export-copy` says "No night called" | Typo in the name | `n8n-export-copy` | Copy a name from the list exactly |
@@ -135,3 +137,5 @@ Each night is small (plain text, a few KB to a few hundred KB per workflow), so 
 
 ## Tested
 Checked before the pull request: the module evaluated against the pinned nixpkgs (nixos-26.05), and all three scripts passed shellcheck. Not run on the desktop yet; the first real run happens at the deploy that adds it.
+
+Dec 27, 2026 (waiting for n8n): run in the cloud, not on the desktop, with n8n 2.39.6 on a database made by 2.34.6 with 42 test workflows. Without the wait, 9 of 25 runs clashed and one of those hung. With it, all 5 runs saved 42 workflows on n8n's first start.

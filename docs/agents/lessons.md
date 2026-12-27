@@ -431,3 +431,23 @@ These were installed, broke or got in the way, and Riley had them taken out. Do 
 - **Next time:** compare the evaluated config before and after (packages,
   units, wrappers, firewall, users), not only whether it builds. Read each big
   app's own release notes for "can't go back".
+
+## The first switch to 26.11 counted as failed, because of the n8n export (Dec 27, 2026)
+
+- **What happened:** Comin switched the desktop to 26.11 and everything came
+  up, but `n8n-export.service` hung for its full 15 minutes, so the switch
+  ended with status 4 and the deploy went red. Meanwhile n8n crashed and
+  restarted every 6 seconds, 146 times. It recovered by itself seconds after
+  systemd killed the export.
+- **Why:** n8n's server and its command line both upgrade the database when
+  they start. With PostgreSQL n8n takes a lock for that; with SQLite (ours)
+  it doesn't. `After=n8n.service` only orders the starts, because the unit
+  counts as started right away. So after the version jump both upgraded the
+  database at once. Reproduced with n8n 2.34.6 data and 2.39.6: "duplicate
+  column name", "index already exists", and one run where a process hung on
+  the failed step and kept the database locked ("SQLITE_BUSY").
+- **Resolved:** the export waits for `/healthz/readiness`, which n8n answers
+  with 200 only once its database is connected and upgraded.
+- **Next time:** when a second unit opens an app's own database, wait until
+  the app says it is ready, not only until its unit has started. The VM
+  rehearsal for 26.11 left n8n out, so it couldn't catch this.
