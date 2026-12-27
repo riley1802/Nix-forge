@@ -60,7 +60,7 @@ let
   restore = pkgs.writeText "restore" ''
     #!/bin/sh
     # Puts app data from before NixOS 26.11 back. Only after going back to 26.05.
-    #   pkexec ${dir}/restore jellyfin bazarr
+    #   pkexec sh ${dir}/restore jellyfin bazarr
     # Name only the apps that broke: each one loses what it saved since the move.
     # The newer files are kept in ${dir}/newer.
     set -eu
@@ -143,6 +143,9 @@ let
             [ "$(head -c 15 "$db")" = "SQLite format 3" ] || continue
             rm -f "$copy" "$copy-wal" "$copy-shm"
             sqlite3 "$db" ".timeout 30000" ".backup '$copy'"
+            # sqlite3 made that file as root; the app has to own it after a restore.
+            chown --reference="$db" "$copy"
+            chmod --reference="$db" "$copy"
             result="$(sqlite3 "$copy" 'PRAGMA quick_check;')"
             if [ "$result" != ok ]; then
               echo "$name: $db: $result" >&2
@@ -167,8 +170,9 @@ let
 
   # Its own unit, and no "done" file: PostgreSQL reports the C library it is
   # running with, so this finds nothing to do until the 26.11 server is the one
-  # running. During a live switch the old server can stay up until the next
-  # restart (seen in the VM test: the FreshRSS timer started it mid-switch).
+  # running. After a live switch that is only the case from the next restart on:
+  # in the VM test the old server came back mid-switch every time, pulled up by
+  # the FreshRSS feed updater before systemd had read the new units.
   collation = pkgs.writeShellApplication {
     name = "postgres-indexes-2611";
     runtimeInputs = [ config.services.postgresql.package ];

@@ -8,7 +8,7 @@ NixOS 26.05 stops getting security updates after December 31, 2026. This guide c
 | | |
 |---|---|
 | Unit | `before-nixos-2611.service` (runs once, before the apps start on 26.11) |
-| Unit | `postgres-indexes-2611.service` (rebuilds the text indexes of the Immich and FreshRSS databases once; finds nothing to do after that) |
+| Unit | `postgres-indexes-2611.service` (rebuilds the text indexes of the Immich and FreshRSS databases once, at the first restart; finds nothing to do after that) |
 | Config | `flake.nix` (the version), `modules/system/upgrade-2611.nix` (the copy) |
 | Restore command | `/var/backup/before-nixos-26.11/restore`, for after going back; see [Put the old data back](#put-the-old-data-back) |
 | Data | the copy: `/var/backup/before-nixos-26.11` (root only) |
@@ -33,7 +33,7 @@ Kept working by a setting in this repo:
 - **OpenLogi:** 26.11 has its own module with the same name. `modules/desktop/openlogi.nix` turns that one off and keeps the one that starts the agent at login.
 
 ## Right after the switch
-1. **Restart the desktop** from the Plasma menu. Why: the new kernel only loads at a restart, and Podman's makers recommend one after this jump.
+1. **Restart the desktop** from the Plasma menu. Why: the new kernel only loads at a restart, the new PostgreSQL usually only starts then (and rebuilds its text indexes before Immich and FreshRSS start), and Podman's makers recommend one after this jump.
    Check:
    ```sh
    uname -r
@@ -70,28 +70,37 @@ Revert the pull request on `staging` (see [GitOps and deploys](gitops-and-deploy
 | Jellyfin | crashes and restarts over and over |
 | Bazarr | stops right after it starts |
 | ntfy | refuses to start, so no phone alerts |
-| qBittorrent | starts, but refuses Sonarr, Radarr and the other local apps (error 403) |
+| qBittorrent | worked in one run; in another it refused the local apps (error 403) after a messy start |
 | Vaultwarden, Seerr, Prowlarr, FreshRSS | answer as before |
 | n8n, Immich | not tested |
 
 Photos, media files and downloads are not touched by any of this.
 
 ### Put the old data back
-Do this once the desktop is on 26.05 again. One command, with the names of the apps that broke. What those apps saved since the move is gone from them (new watch history, new torrents); the newer files are kept in `/var/backup/before-nixos-26.11/newer`.
+Do this once the desktop is on 26.05 again and has been restarted. One command, with the names of the apps that broke. What those apps saved since the move is gone from them (Jellyfin watch history, for example); the newer files are kept in `/var/backup/before-nixos-26.11/newer`.
 ```sh
-pkexec /var/backup/before-nixos-26.11/restore jellyfin bazarr ntfy-sh qbittorrent
+pkexec sh /var/backup/before-nixos-26.11/restore jellyfin bazarr ntfy-sh
 ```
 It prints one line per app, ending in `data from before 26.11 is back`. Run it once per app: a second run would overwrite the kept newer files.
 
 Check: open Jellyfin and sign in, then:
 ```sh
-systemctl is-active jellyfin bazarr ntfy-sh qbittorrent
+systemctl is-active jellyfin bazarr ntfy-sh
 ```
-It prints `active` four times.
+It prints `active` three times.
 
-The same command knows `n8n`, `prowlarr`, `seerr` and `vaultwarden`. Restore those only if they really don't work. For Vaultwarden it means losing every password you saved since the move.
+The same command knows `qbittorrent`, `n8n`, `prowlarr`, `seerr` and `vaultwarden`. Restore those only if they really don't work. For Vaultwarden it means losing every password you saved since the move.
 
-Immich and FreshRSS keep their data in PostgreSQL. The copy of that is `postgres.sql.zst`, a text dump of every database. There is no one-line restore for it; read it with `zstd -d` and load it with `psql`.
+Immich and FreshRSS keep their data in PostgreSQL. PostgreSQL itself goes back without a restore, but it then warns about a "collation version mismatch", because its text indexes were sorted by the newer C library. Rebuild them after that restart:
+```sh
+pkexec runuser -u postgres -- reindexdb --all
+```
+```sh
+pkexec runuser -u postgres -- psql -d postgres -c 'alter database immich refresh collation version' -c 'alter database freshrss refresh collation version' -c 'alter database postgres refresh collation version' -c 'alter database template1 refresh collation version'
+```
+Check: the second command prints `ALTER DATABASE` four times.
+
+If Immich or FreshRSS still doesn't work, the copy of their data is `postgres.sql.zst`, a text dump of every database. There is no one-line restore for it; read it with `zstd -d` and load it with `psql`.
 
 ## Remove it
 Once 26.11 has run fine for a while: delete `modules/system/upgrade-2611.nix` in a pull request, then the copy:
