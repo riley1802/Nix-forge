@@ -2,19 +2,19 @@
   description = "Minimal NixOS desktop";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-    # Cursor and Radarr are taken from here because nixos-26.05 lags behind.
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
+    # Cursor, Radarr, Sonarr, Immich and a few more (system/overlays.nix).
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
     # github-runner only (system/overlays.nix): the same branch as nixpkgs,
     # locked newer, so the runner can move on its own when GitHub stops
     # taking an old version, without updating every other package.
-    nixpkgs-github-runner.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs-github-runner.url = "github:NixOS/nixpkgs/nixos-26.11";
     agenix = {
       url = "github:ryantm/agenix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     # Local Logitech manager for the MX Master 4. The module installs the

@@ -1,4 +1,4 @@
-# KDE Plasma 6 on Wayland, with SDDM. Plasma (X11) stays in the session menu.
+# KDE Plasma 6 on Wayland, with SDDM. Plasma 6.8 (NixOS 26.11) has no X11 session.
 {
   config,
   lib,
@@ -40,7 +40,7 @@ in
       desktopManager.plasma6.enable = true;
       displayManager = {
         sddm.enable = true;
-        # Wayland session. Plasma (X11) is still listed by SDDM.
+        # Wayland session, the only one Plasma 6.8 has.
         defaultSession = "plasma";
       };
 

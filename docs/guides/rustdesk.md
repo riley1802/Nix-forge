@@ -20,7 +20,7 @@ RustDesk is remote desktop: from the phone (Android RustDesk app) you see and co
 
 Sources: `modules/desktop/rustdesk.nix`, `modules/system/overlays.nix`, README "RustDesk" and "System configuration".
 
-- Package `rustdesk-flutter` 1.5.0 from the unstable pin: the Wayland Flutter client. The 26.05 `rustdesk` is the old Sciter client and must not be used on Plasma Wayland.
+- Package `rustdesk-flutter` 1.5.0 from the unstable pin: the Wayland Flutter client. The plain `rustdesk` package is the old Sciter client and must not be used on Plasma Wayland.
 - The module refuses to build unless Tailscale is on ("desktop/rustdesk needs network/tailscale").
 - Firewall: TCP 21118 open on `tailscale0` only. Not on the home network or the VPN.
 - `rustdesk-direct-access-seed.service` runs once at boot, as `rileyt`, before the login screen. It makes sure `~/.config/rustdesk/RustDesk2.toml` has, under `[options]`:

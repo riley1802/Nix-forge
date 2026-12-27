@@ -323,6 +323,15 @@ The node exporter publishes the desktop's live machine figures (CPU, memory, dis
 - **Key file:** none
 - **Full guide:** [guides/journal-gateway-desktop.md](guides/journal-gateway-desktop.md) (the node exporter and the journal gateway are one module, `monitoring/status-pages`)
 
+### NixOS 26.11 (the December 2026 move)
+The desktop moved from NixOS 26.05 to 26.11, because 26.05 stops getting security updates after December 31, 2026. On the first start of 26.11 one unit copies the apps' databases to the side, before the newer apps change them. Going back to 26.05 brings back the programs, not the old databases; the guide has the steps for putting those back.
+
+- **Where:** NixOS desktop (`nixos`); the copy is in `/var/backup/before-nixos-26.11` (root only)
+- **Unit:** `before-nixos-2611.service` (runs once)
+- **Restart:** only if the copy failed: `pkexec systemctl restart before-nixos-2611.service`
+- **Health:** `journalctl -u before-nixos-2611 --no-pager | tail -n 20`
+- **Full guide:** [guides/nixos-26-11.md](guides/nixos-26-11.md)
+
 ### NVIDIA driver and GPUs
 The desktop has two NVIDIA cards (6 GB each) plus Intel's built-in graphics.
 

@@ -26,7 +26,7 @@
 # `pkexec homepage-keys` once and pastes each key (docs/guides/homepage.md).
 # Until then those two cards show a key error; every status dot still works.
 #
-# https://github.com/NixOS/nixpkgs/blob/nixos-26.05/nixos/modules/services/misc/homepage-dashboard.nix
+# https://github.com/NixOS/nixpkgs/blob/nixos-26.11/nixos/modules/services/misc/homepage-dashboard.nix
 # https://gethomepage.dev/configs/services/
 {
   config,

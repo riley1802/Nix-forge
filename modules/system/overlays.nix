@@ -1,4 +1,10 @@
-# Local packages/ plus selected nixpkgs-unstable overrides (not only 26.05 replacements).
+# Local packages/ plus selected nixpkgs-unstable overrides.
+#
+# Most were picked while the system was on nixos-26.05. NixOS 26.11 has
+# caught up or passed them (Sonarr 5.0.0, Radarr 7.0.3, Immich 3.4.3, Maestro
+# 2.12.1, T3 Code 0.1.8, OpenCode 2.3.0). They stay on the pin through the
+# move to 26.11, so it changes no more databases than it has to; dropping
+# them is a separate step. "nixos-26.05" below is why each one started.
 { inputs, lib, ... }:
 let
   unstable = import inputs.nixpkgs-unstable {
@@ -6,7 +12,7 @@ let
     config.allowUnfree = true;
   };
   # github-runner: GitHub stops running jobs on 2.337.0 (the nixpkgs pin)
-  # on Dec 25 2026. This input is nixos-26.05 locked newer, 2.338.2.
+  # on Dec 25 2026. This input is nixos-26.11, 2.338.2.
   runnerPkgs = import inputs.nixpkgs-github-runner { system = "x86_64-linux"; };
 in
 {
@@ -96,7 +102,7 @@ in
             # Unstable's patchelf 0.19.2 rewrites this binary with overlapping
             # LOAD segments, so ld.so dies in dl_main (SEGV) before main.
             # Canvas compiles with this helper (`esbuild --service --ping`).
-            # patchelf 0.15.2 from nixos-26.05 leaves the ELF loadable.
+            # patchelf 0.15.2 from the system nixpkgs leaves the ELF loadable.
             nodeRpath = lib.makeLibraryPath [
               unstable.stdenv.cc.cc.lib
               unstable.stdenv.cc.cc.libgcc

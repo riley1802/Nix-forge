@@ -21,11 +21,11 @@
 #   desktop's IP (CAPTCHA, 429, "access denied"; a real Chrome gets the same).
 #   So the engines that answer from here are turned on, and the ones that
 #   always fail from here are turned off so searches don't wait on them. The
-#   package is a newer SearXNG than nixos-26.05's (system/overlays.nix).
+#   package is a newer SearXNG than nixos-26.11's (system/overlays.nix).
 # - contact_url: Wikipedia and Wikidata refuse to load without one (Wikimedia
 #   wants a contact in the User-Agent). It's this public repo, not an email.
 #
-# https://github.com/NixOS/nixpkgs/blob/nixos-26.05/nixos/modules/services/networking/searx.nix
+# https://github.com/NixOS/nixpkgs/blob/nixos-26.11/nixos/modules/services/networking/searx.nix
 # https://docs.searxng.org/admin/settings/settings_search.html
 # https://docs.searxng.org/admin/settings/settings_server.html
 {

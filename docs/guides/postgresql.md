@@ -25,7 +25,7 @@ Databases in it:
 | Immich's database | Immich's role | [Immich](immich.md) | the NixOS Immich module's own defaults; its name is not written in this repo (the list command below shows it) |
 
 - Connections: apps connect over the socket folder `/run/postgresql` as their own system user (`freshrss`, Immich's user). Postgres's peer auth lets a Linux user in as the database role with the same name. No passwords.
-- Version and data folder: not set in this repo, so they follow nixos-26.05's defaults. `psql --version` shows the version.
+- Version and data folder: not set in this repo. They follow `system.stateVersion` (26.05), which means PostgreSQL 17; the NixOS 26.11 move kept it there. `psql --version` shows the version.
 - `postgresql-setup.service` creates the databases and roles. **Any change to a module's `ensureDatabases` or `ensureUsers` restarts Postgres, and Immich and FreshRSS with it, for a few seconds** on that deploy (seen on Dec 2 2026). Say so before merging such a change.
 - Cassini's database, role and tablespace were dropped in Dec 2026 ([what was deleted](cassini-removed.md)). Every table is in the default tablespace on the root disk.
 - Not in this server: Vaultwarden, which uses SQLite.

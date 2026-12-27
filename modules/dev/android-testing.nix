@@ -17,7 +17,7 @@
 # - `android-agents-setup`: registers both MCP servers with Claude Code, Cursor
 #   and agy, and installs the testing guide as a skill for Claude Code.
 #
-# USB: NixOS 26.05 removed programs.adb; systemd 258's uaccess rules give the
+# USB: NixOS removed programs.adb; systemd 258's uaccess rules give the
 # logged-in user the phone. Nothing else is needed for the cable.
 # Licence: turning this on accepts Google's Android SDK licence
 # (android_sdk.accept_license below), the same terms Studio shows.

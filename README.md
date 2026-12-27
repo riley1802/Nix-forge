@@ -55,21 +55,22 @@ module is just a new file there; nothing else lists it by hand.
 module that owns them. `hosts/nixos/hardware-configuration.nix` is generated
 by `nixos-generate-config` and should not be edited by hand.
 
-- `flake.nix` pins NixOS to the `nixos-26.05` branch. Cursor, Radarr, Sonarr,
-  Immich, and `rustdesk-flutter` come from `nixpkgs-unstable`. Cursor, Radarr,
-  and Sonarr are there because 26.05 lags behind. Immich is 3.3.5 on that pin
-  because 26.05 has 2.7.5, which is marked insecure, and phone apps need 3.x.
+- `flake.nix` pins NixOS to the `nixos-26.11` branch (since Dec 2026; the
+  move, and going back, are in `docs/guides/nixos-26-11.md`). Cursor, Radarr,
+  Sonarr, Immich, and `rustdesk-flutter` come from `nixpkgs-unstable`, picked
+  when 26.05 lagged behind. 26.11 now has newer ones of its own (Sonarr 5,
+  Radarr 7, Immich 3.4); moving to those is a separate step.
   The overlays live in `modules/system/overlays.nix`.
 - `packages/lidarr.nix` is the official Lidarr 3.1.6.5079 release, because
   nixpkgs does not have it yet.
 - `modules/media/cleanuparr.nix` builds the official Cleanuparr
   2.10.12 linux-amd64 release and runs it. nixpkgs does not have it.
-- `modules/apps/ntfy.nix` runs ntfy 2.26.0 from the nixos-26.05 module
+- `modules/apps/ntfy.nix` runs ntfy 2.38.3 from the nixos-26.11 module
   and publishes it with Tailscale Serve. The phone password and the
   publisher token are age secrets. `secrets/ntfy-auth.age` is what the
   server reads. `secrets/ntfy-passwords.age` is the copy for the phone app.
-- `modules/apps/immich.nix` runs Immich 3.3.5 from nixpkgs-unstable
-  because 26.05 has 2.7.5. The nixos-26.05 `services.immich` module still
+- `modules/apps/immich.nix` runs Immich 3.3.5 from nixpkgs-unstable.
+  The nixos-26.11 `services.immich` module
   provides PostgreSQL, Redis, pgvector, and VectorChord. Photos are stored
   in `/vault/immich`.
 - Netdata was removed. `modules/network/tailscale.nix` still turns off a
@@ -121,7 +122,7 @@ The workstation uses:
   1660 SUPER is free: nothing runs on it since Cassini was removed.
 - KDE Plasma 6 on Wayland with SDDM. KWin is pinned to the RTX 3050 through
   `/run/display-gpu`, because `KWIN_DRM_DEVICES` is split on `:` and the PCI
-  path contains colons. Plasma (X11) stays in the SDDM menu. Discover, the
+  path contains colons. There is no Plasma (X11) session since Plasma 6.8 (NixOS 26.11). Discover, the
   Orca screen reader and speech-dispatcher are left out.
 - PipeWire for ALSA and PulseAudio clients
 - KDE Connect
@@ -147,8 +148,8 @@ htop, Spotify, uv, `agy` (Google Antigravity CLI, pinned in `packages/agy.nix`),
 installed system-wide from `hosts/nixos/packages.nix`. OpenLogi comes from `modules/desktop/openlogi.nix`
 and is the local manager for the MX Master 4; its agent starts with the
 graphical session. RustDesk is `rustdesk-flutter` from the unstable overlay,
-installed by `modules/desktop/rustdesk.nix`, because nixos-26.05 `rustdesk` is
-the old Sciter client. The `uinput` kernel module is loaded at boot so
+installed by `modules/desktop/rustdesk.nix`, because the plain `rustdesk`
+package is the old Sciter client. The `uinput` kernel module is loaded at boot so
 OpenLogi's device node receives a seat ACL. The menu also has a Chrome app
 entry for Cleanuparr that opens `http://127.0.0.1:11011`.
 
@@ -321,8 +322,7 @@ HTTPS for that hostname.
 The library is `/vault/immich`, mode `0700`, owned by user `immich` and
 group `immich`. The Postgres database stays on the root disk at the
 module default. Redis is a local unix socket. The server is Immich
-3.3.5 from the nixpkgs-unstable pin. nixos-26.05 packages 2.7.5, which
-is marked insecure.
+3.3.5 from the nixpkgs-unstable pin.
 
 The first visit creates the admin account. Do that on this computer at
 `http://127.0.0.1:2283`, before an untrusted device is on the tailnet,
@@ -356,8 +356,8 @@ On the phone:
 
 n8n is the workflow editor. On this computer it is
 `http://127.0.0.1:5678`. On the tailnet it is
-`https://nixos.taile9f484.ts.net:5678`. The package is n8n 2.34.6 from
-nixos-26.05. Each `*.schema.js` is hardlinked to a matching `*.ts` so the
+`https://nixos.taile9f484.ts.net:5678`. The package is n8n 2.39.6 from
+nixos-26.11. Each `*.schema.js` is hardlinked to a matching `*.ts` so the
 MCP node list still resolves.
 
 Spotify OAuth must be started from a browser on this PC. The editor base
@@ -432,7 +432,7 @@ new shell.
 
 The shell is its own flake, not an output of the system flake. It sits in
 `dev/` so `modules/default.nix` does not import it as a NixOS module. Its
-nixpkgs pin is `nixos-26.05`, locked in `dev/flake.lock`, separate from the
+nixpkgs pin is `nixos-26.11`, locked in `dev/flake.lock`, separate from the
 system `flake.lock`. The shell provides git, python3, uv, nodejs, rustc,
 cargo, go, gcc, and pkg-config.
 
@@ -460,7 +460,7 @@ logs and crashes, and save the steps as tests that rerun. Riley's picks
   it (read-only store); new SDK parts are added in the module.
 - Devices: the `cassini-test` emulator (`android-emu start|stop|status|reset`,
   headless and CPU-rendered so it takes no VRAM; `--window` to watch it) and
-  the Fold 7 on a USB cable. No wireless debugging. NixOS 26.05 removed
+  the Fold 7 on a USB cable. No wireless debugging. NixOS removed
   `programs.adb`; systemd's uaccess rules give the logged-in user the phone.
   The user is in `kvm` for the emulator.
 - Test tools: Maestro (unstable overlay, `maestro mcp` + YAML flows under
@@ -484,7 +484,7 @@ to read, edit, run or debug something (Riley's pick, Dec 4 2026; Minty runs
 the same server from its own unit file).
 
 - Claude Code comes from the unstable pin (Remote Control from Claude chats
-  needs 2.1.302 or newer; 26.05 has 2.1.223). Nix decides the version.
+  needs 2.1.302 or newer). Nix decides the version.
 - A user service, `claude-remote-control`, with lingering on: it starts at
   boot without a login and restarts if it stops (it exits after about 10
   minutes without network).

@@ -404,3 +404,30 @@ These were installed, broke or got in the way, and Riley had them taken out. Do 
 - **Next time:** open every Nix-forge PR with base `staging`, set by hand.
   If a promote fails with "staging is behind main", open a PR into `staging`
   that merges `origin/main`; never force-push either branch.
+
+## What NixOS 26.11 broke in this config (Dec 27, 2026)
+
+- **What happened:** moving the inputs from 26.05 to 26.11 stopped the
+  evaluation twice, and changed two things that evaluate fine and fail later.
+- **Stops the evaluation:** `services.journald.extraConfig` is gone (use
+  `services.journald.settings.Journal`). nixpkgs now declares
+  `programs.openlogi` too, so OpenLogi's own module clashes with it
+  (`disabledModules` in `modules/desktop/openlogi.nix`).
+- **Evaluates, then fails:** the `pkexec` wrapper is opt-in, and Plasma doesn't
+  turn it on, so every `pkexec` step in the guides would have stopped working
+  (`security.polkit.enablePkexecWrapper`). `nvidiaPackages.stable` jumped to
+  620.73.04, which has open reports of KDE on Wayland freezing with two
+  monitors, so the driver is held at 595.71.05.
+- **Going back needs the old data too:** in a VM, Jellyfin, Bazarr and ntfy
+  didn't start on 26.05 after they had run on 26.11.
+  `modules/system/upgrade-2611.nix` copies the data first and leaves a
+  `restore` command next to the copy.
+- **PostgreSQL comes back too early in a switch:** the FreshRSS feed updater
+  pulled the old server up again before systemd read the new units, so a step
+  that needs the new server can't trust the switch. Check what the running
+  server reports.
+- **`pkexec` can't run a script from a root-only folder:** it looks at the file
+  as the calling user first. `pkexec sh /path/to/script` works.
+- **Next time:** compare the evaluated config before and after (packages,
+  units, wrappers, firewall, users), not only whether it builds. Read each big
+  app's own release notes for "can't go back".

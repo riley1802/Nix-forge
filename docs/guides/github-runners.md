@@ -29,7 +29,7 @@ Source files: `modules/dev/github-runner.nix`, `modules/system/overlays.nix`, `f
 | On/off | always on (no on/off switch) | `my.dev.ledger-rush-release.enable = true;` |
 | Needs | nothing | `my.dev.ledger-rush-signing-key.enable` |
 
-- Both run the same runner version, `github-runner` 2.338.2 (Dec 24, 2026). It comes from its own flake input, `nixpkgs-github-runner` (nixos-26.05 locked newer than the rest of the system), set in `modules/system/overlays.nix`. That way the runner can move on its own when GitHub stops taking an old version, without updating every other package. The runner can't update itself here: the Nix store is read-only.
+- Both run the same runner version, `github-runner` 2.338.2 (Dec 24, 2026). It comes from its own flake input, `nixpkgs-github-runner` (nixos-26.11, locked on its own), set in `modules/system/overlays.nix`. That way the runner can move on its own when GitHub stops taking an old version, without updating every other package. The runner can't update itself here: the Nix store is read-only.
 - Both use `replace = true`: when the token, name, label or URL changes, the runner registers again and replaces the old entry on GitHub instead of failing on it.
 - The token file is read only when a runner registers.
 - **nix-forge** reuses the desktop's `/nix/store`, so checks take minutes and use no GitHub Actions minutes. It can see the NVIDIA cards (`/dev/nvidia0`, `/dev/nvidia1`, `/dev/nvidiactl`, `/dev/nvidia-uvm`, `/dev/nvidia-uvm-tools`) for one-off model tests (Riley's OK, Dec 1). Workflows on it: `check.yml` (see [GitOps and deploys](gitops-and-deploys.md)). It cannot read the system journal (`docs/agents/lessons.md`).
@@ -118,7 +118,7 @@ nixctl logs github-runner-ledger-rush
   ```sh
   nix eval --raw .#nixosConfigurations.nixos.config.services.github-runners.nix-forge.package.version
   ```
-  Check: it prints the new version. Newest runner releases: https://github.com/actions/runner/releases. If nixos-26.05 doesn't have a new enough one yet, the unstable pin may (`unstable.github-runner` in the same file).
+  Check: it prints the new version. Newest runner releases: https://github.com/actions/runner/releases. If nixos-26.11 doesn't have a new enough one yet, the unstable pin may (`unstable.github-runner` in the same file).
   The deploy restarts both runners. A job running at that moment is cut off, so merge when no job is running on either one.
 
 ## Troubleshooting

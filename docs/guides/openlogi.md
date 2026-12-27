@@ -18,7 +18,7 @@ OpenLogi is the local manager for the Logitech MX Master 4 mouse: it sets the ex
 
 Sources: `modules/desktop/openlogi.nix`, `flake.nix`, `flake.lock`, README "System configuration", `docs/agents/nix-agent.md`.
 
-- The package and NixOS module come from the flake input `openlogi` (GitHub `AprilNEA/OpenLogi`, folder `packaging`, pinned in `flake.lock` to rev `324acfed509924dc4214646d99c4645c8ec408be`). `flake.nix` imports `openlogi.nixosModules.default`.
+- The package and NixOS module come from the flake input `openlogi` (GitHub `AprilNEA/OpenLogi`, folder `packaging`, pinned in `flake.lock` to rev `324acfed509924dc4214646d99c4645c8ec408be`). `flake.nix` imports `openlogi.nixosModules.default`. NixOS 26.11 has its own `programs.openlogi`; the module turns that one off (`disabledModules`), because it doesn't start the agent at login.
 - `programs.openlogi.enable = true` installs the app and its udev rules.
 - `launchAtLogin = true`: the agent starts with the graphical session.
 - `boot.kernelModules = [ "uinput" ]`: OpenLogi's udev rule gives the logged-in user access to `/dev/uinput`, but only if the `uinput` module is loaded when that rule runs. Loading it at boot makes sure it is.
