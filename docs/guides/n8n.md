@@ -17,7 +17,7 @@ n8n is the workflow automation editor: you build workflows out of boxes ("nodes"
 ## How it's set up
 Sources: `modules/apps/n8n.nix`, `modules/network/tailscale.nix`, `README.md` (n8n section), `modules/monitoring/status-pages.nix`.
 
-- Version: n8n 2.34.6 from nixos-26.05. The module copies that package and adds a hard link from every `*.schema.js` to a matching `*.ts` file, because n8n's MCP part only reads `*.ts` files and the Nix package deletes them. Without this, node definitions such as Postgres disappear from n8n's MCP server. Nothing is rebuilt; it is the same n8n.
+- Version: n8n 2.39.6 from nixos-26.11. The module copies that package and adds a hard link from every `*.schema.js` to a matching `*.ts` file, because n8n's MCP part only reads `*.ts` files and the Nix package deletes them. Without this, node definitions such as Postgres disappear from n8n's MCP server. Nothing is rebuilt; it is the same n8n.
 - The process listens on `127.0.0.1:5678` only (`N8N_LISTEN_ADDRESS`, `N8N_PORT`).
 - Tailscale Serve gives HTTPS on port 5678 of the tailnet name and forwards to `127.0.0.1:5678`. The firewall accepts 5678 on `tailscale0` only, so the home Wi-Fi and the VPN cannot reach it. `openFirewall` stays false.
 - `N8N_HOST` is `nixos.taile9f484.ts.net`, `N8N_PROTOCOL` is `https`, `N8N_PROXY_HOPS` is 1 (Tailscale Serve is one proxy).

@@ -48,8 +48,8 @@ in
       # Both listen on loopback; n8n reads them there, and the tailnet reaches
       # them only through Tailscale Serve. Neither can change anything on the
       # system, but the journal shows every log line.
-      # https://github.com/NixOS/nixpkgs/blob/nixos-26.05/nixos/modules/services/monitoring/prometheus/exporters/node.nix
-      # https://github.com/NixOS/nixpkgs/blob/nixos-26.05/nixos/modules/system/boot/systemd/journald-gateway.nix
+      # https://github.com/NixOS/nixpkgs/blob/nixos-26.11/nixos/modules/services/monitoring/prometheus/exporters/node.nix
+      # https://github.com/NixOS/nixpkgs/blob/nixos-26.11/nixos/modules/system/boot/systemd/journald-gateway.nix
       services.prometheus.exporters.node = {
         enable = true;
         listenAddress = "127.0.0.1";

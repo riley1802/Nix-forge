@@ -19,7 +19,8 @@ Source files: `modules/system/nvidia.nix`, `modules/desktop/plasma.nix`, `module
 
 Driver settings (`modules/system/nvidia.nix`):
 - On/off line: `my.system.nvidia.enable = true;`.
-- Package: `nvidiaPackages.stable` for the running kernel. `open = false` (NVIDIA's closed kernel module). `modesetting.enable = true`.
+- Package: driver **595.71.05**, held there on purpose since the move to NixOS 26.11 (Dec 27, 2026). 26.11 ships 620.73.04, and people report KDE on Wayland freezing at login with it when two or more monitors are connected, on RTX 30 cards too ([NVIDIA forum](https://forums.developer.nvidia.com/t/620-release-feedback-discussion/388030?page=3)). It was not tried on this desktop. While it is held, NVIDIA's own security fixes don't arrive; go back to `nvidiaPackages.stable` once a fixed driver is in nixos-26.11.
+- `open = false` (NVIDIA's closed kernel module). `modesetting.enable = true`.
 - `powerManagement.enable = false` on purpose (Dec 4): it only saves GPU memory across suspend and hibernate, and nothing here sets up sleep.
 - `videoAcceleration = true` (Dec 4): adds the VA-API driver so browsers and players can decode video on the NVIDIA cards.
 - Redistributable firmware and `hardware.graphics` are on.

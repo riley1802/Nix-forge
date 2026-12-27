@@ -17,7 +17,7 @@ Immich is the self-hosted photo and video backup and gallery. The phone app uplo
 ## How it's set up
 Sources: `modules/apps/immich.nix`, `modules/system/overlays.nix`, `modules/network/tailscale.nix`, `README.md` (Immich section and firewall list).
 
-- Server: Immich 3.3.5 from the nixpkgs-unstable pin, because nixos-26.05 packages 2.7.5, which is marked insecure.
+- Server: Immich 3.3.5 from the nixpkgs-unstable pin.
 - The server listens on `127.0.0.1:2283`. Tailscale Serve gives HTTPS on 2283 of the tailnet name. The firewall accepts 2283 on `tailscale0` only; the home network and the VPN cannot reach it. `openFirewall` stays false.
 - Library: `/vault/immich` on the vault disk. A small unit, `immich-media-directory.service`, creates that folder after `vault.mount` and before the server starts; if `/vault` is not mounted, the server stays down instead of writing to the wrong disk.
 - Database: the NixOS Immich module's own Postgres database in the desktop's shared Postgres (the same server FreshRSS uses). Its name and role come from the module's defaults and are not set in this repo. See [PostgreSQL](postgresql.md).

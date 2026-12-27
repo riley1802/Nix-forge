@@ -18,6 +18,7 @@ Jellyfin is the home media server: it plays the TV shows, movies and music that 
 
 Source files: `modules/media/jellyfin.nix`, `modules/media/media.nix`, `hosts/nixos/default.nix`, `README.md` ("System configuration" and "Media stack").
 
+- Jellyfin 12.4 since the move to NixOS 26.11 (10.11.11 before). Version 12 rewrites the database on its first start and can't go back without the copy in `/var/backup/before-nixos-26.11`; see [The move to NixOS 26.11](nixos-26-11.md).
 - The stock NixOS `services.jellyfin` module runs it, as user `jellyfin` in group `media`, so it can read the library on the game drive. The user is also in the `render` and `video` groups so it can use the graphics chip.
 - Firewall: TCP 8096 is open on `tailscale0` (the tailnet) and on `enp132s0` (the home network) on purpose, so phones and TVs on the home Wi-Fi can play. It is not open on the VPN interface. There is no Tailscale Serve (HTTPS) route for Jellyfin.
 - Video conversion (transcoding) uses the Intel iGPU through QuickSync, never the NVIDIA card. Every time the service starts, a script rewrites `encoding.xml` to set: hardware acceleration `qsv`, device `/dev/dri/by-path/pci-0000:00:02.0-render` for both QuickSync and VA-API, hardware encoding on, AV1 encoding allowed, and hardware decoding for h264, hevc, vp9 and av1. It logs one line starting `jellyfin encoding:` when it does this.

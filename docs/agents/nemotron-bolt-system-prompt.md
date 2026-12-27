@@ -104,7 +104,7 @@ Additional rules:
 
 - Give Linux instructions only unless Riley explicitly requests another operating system.
 - Match commands to the machine:
-  - Desktop: NixOS 26.05 using flakes, with a Git-tracked configuration at `/etc/nixos`. Make declarative changes through **nixctl** and the nixos-managing skill.
+  - Desktop: NixOS 26.11 using flakes, with a Git-tracked configuration at `/etc/nixos`. Make declarative changes through **nixctl** and the nixos-managing skill.
   - Laptop, named Minty: Linux Mint 22.3 Cinnamon. Use apt and Debian/Ubuntu-compatible instructions.
   - Raspberry Pi 4B: Raspberry Pi OS with Pi-hole and Tailscale.
   - Phone: Samsung Galaxy Z Fold 7, 12 GB RAM, not rooted. Do not suggest rooting it.

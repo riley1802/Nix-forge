@@ -1,6 +1,6 @@
 # Podman: the container engine for every OCI container in Nix-forge.
 # Replaces Docker (Riley's call, Dec 2: "Podman only").
-# https://github.com/NixOS/nixpkgs/blob/nixos-26.05/nixos/modules/virtualisation/podman/default.nix
+# https://github.com/NixOS/nixpkgs/blob/nixos-26.11/nixos/modules/virtualisation/podman/default.nix
 { config, lib, ... }:
 let
   cfg = config.my.system.podman;

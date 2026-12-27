@@ -19,7 +19,7 @@
 # /var/backup/vaultwarden at 04:45. That copy is on this same computer;
 # nothing sends it anywhere else (the off-site backup module, which never ran,
 # was removed Dec 21 2026).
-# https://github.com/NixOS/nixpkgs/blob/nixos-26.05/nixos/modules/services/security/vaultwarden/default.nix
+# https://github.com/NixOS/nixpkgs/blob/nixos-26.11/nixos/modules/services/security/vaultwarden/default.nix
 # https://github.com/dani-garcia/vaultwarden/wiki/Backing-up-your-vault
 # https://github.com/dani-garcia/vaultwarden/blob/main/src/config.rs
 { config, lib, ... }:

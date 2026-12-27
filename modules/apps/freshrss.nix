@@ -17,8 +17,8 @@
 #   Self-hosting and Gaming feeds). Imported by freshrss-feeds. Changing
 #   the list below imports it again; FreshRSS skips feeds that already
 #   exist, and ones he deleted stay deleted until then.
-# https://github.com/NixOS/nixpkgs/blob/nixos-26.05/nixos/modules/services/web-apps/freshrss.nix
-# https://github.com/NixOS/nixpkgs/blob/nixos-26.05/nixos/tests/freshrss/pgsql.nix
+# https://github.com/NixOS/nixpkgs/blob/nixos-26.11/nixos/modules/services/web-apps/freshrss.nix
+# https://github.com/NixOS/nixpkgs/blob/nixos-26.11/nixos/tests/freshrss/pgsql.nix
 # https://freshrss.github.io/FreshRSS/en/admins/09_AccessControl.html
 {
   config,

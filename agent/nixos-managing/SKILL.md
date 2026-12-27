@@ -428,7 +428,7 @@ Replace `HOST` and the `my.*` values with the machine's real ones. Keep the inpu
   description = "NixOS config";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
   };
 
   outputs =

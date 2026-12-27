@@ -8,7 +8,7 @@
 let
   cfg = config.my.apps.n8n;
   hp = config.my.monitoring.homepage.link;
-  # n8n 2.34.6 generates Zod schemas as *.schema.js, then the Nix package
+  # n8n generates Zod schemas as *.schema.js, then the Nix package
   # deletes every *.ts file. The MCP resolver only opens *.ts, so node
   # definitions such as Postgres disappear. This copy keeps the same build
   # and adds a hard link for each schema. It does not rebuild n8n.
@@ -86,12 +86,12 @@ in
         }
       ];
 
-      # n8n 2.34.6 from the nixos-26.05 module. The editor listens on loopback.
+      # n8n 2.39.6 from the nixos-26.11 module. The editor listens on loopback.
       # Chrome's HSTS list upgrades http://*.ts.net to HTTPS on the same port,
       # so Tailscale Serve terminates TLS on 5678 and proxies here.
       # modules/network/tailscale.nix installs that route. openFirewall stays
       # false so 5678 is not opened on every interface.
-      # https://github.com/NixOS/nixpkgs/blob/nixos-26.05/nixos/modules/services/misc/n8n.nix
+      # https://github.com/NixOS/nixpkgs/blob/nixos-26.11/nixos/modules/services/misc/n8n.nix
       # https://docs.n8n.io/hosting/configuration/environment-variables/
       services.n8n = {
         enable = true;

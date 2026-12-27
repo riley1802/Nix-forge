@@ -11,7 +11,7 @@ First find out where you are: `hostname` prints `rileys-minty` (Minty) or `nixos
 
 | Device | Hostname | User | Tailnet | How it is managed |
 | --- | --- | --- | --- | --- |
-| Desktop (NixOS 26.05, KDE Plasma 6) | `nixos` | `rileyt` | 100.84.132.3, `nixos.taile9f484.ts.net` | Only through Nix-forge pull requests (skill `nix-forge-changes`). Never by hand. |
+| Desktop (NixOS 26.11, KDE Plasma 6) | `nixos` | `rileyt` | 100.84.132.3, `nixos.taile9f484.ts.net` | Only through Nix-forge pull requests (skill `nix-forge-changes`). Never by hand. |
 | Minty (Linux Mint laptop, his daily driver) | `rileys-minty` | `riley` | 100.117.150.108, `rileys-minty.taile9f484.ts.net` | Installed by hand. Hand-made files live in `~/Nix-forge/minty/`. |
 | Raspberry Pi (Pi-hole DNS) | `raspberrypi` | `rileyt` | 100.96.188.54 (LAN 192.168.50.112) | By hand. Not in the repo. Leave it alone unless asked. |
 | Phone, Galaxy Z Fold7 | `rileys-z-fold7` | | tailnet | His. App installs on it are his to do. |

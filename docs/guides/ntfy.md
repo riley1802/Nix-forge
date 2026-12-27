@@ -17,7 +17,7 @@ ntfy is the push-notification server for the phone. Radarr, Sonarr, Lidarr, What
 ## How it's set up
 Sources: `modules/apps/ntfy.nix`, `modules/network/tailscale.nix`, `README.md` (ntfy section), `modules/system/deploy-report.nix`, `modules/monitoring/whats-running/whats-running.nix`, `modules/apps/n8n-export.nix`.
 
-- ntfy 2.26.0 from nixos-26.05. Listens on `127.0.0.1:2586`; Tailscale Serve gives HTTPS on 2586 of the tailnet name (Chrome and the iOS app need HTTPS). `base-url` is `https://nixos.taile9f484.ts.net:2586`, `behind-proxy` is on. The firewall accepts 2586 on `tailscale0` only.
+- ntfy 2.38.3 from nixos-26.11. Listens on `127.0.0.1:2586`; Tailscale Serve gives HTTPS on 2586 of the tailnet name (Chrome and the iOS app need HTTPS). `base-url` is `https://nixos.taile9f484.ts.net:2586`, `behind-proxy` is on. The firewall accepts 2586 on `tailscale0` only.
 - Access: anonymous users are denied (`auth-default-access = deny-all`), login is on, sign-up is off.
 - Users (made at start from `/run/agenix/ntfy-auth`, so the password hashes are not in the Nix store):
 

@@ -29,7 +29,7 @@ in
         })
       ];
 
-      # ntfy 2.26.0 from the nixos-26.05 module. The phone, What's running's
+      # ntfy 2.38.3 from the nixos-26.11 module. The phone, What's running's
       # alerts and the arr apps all publish or subscribe here. The process listens on
       # loopback. Chrome's HSTS list upgrades http://*.ts.net to HTTPS, and the
       # iOS app requires the public URL to be HTTPS, so Tailscale Serve

@@ -5,7 +5,7 @@ description: "Use when a task touches the base of Riley's NixOS desktop rather t
 
 # The desktop's base
 
-`nixos`, NixOS 26.05, KDE Plasma 6 on Wayland, user `rileyt`. Everything here is set in Nix-forge; change it only by PR (skill `nix-forge-changes`). `nixctl status` on the desktop is the first look when something seems wrong.
+`nixos`, NixOS 26.11, KDE Plasma 6 on Wayland, user `rileyt`. Everything here is set in Nix-forge; change it only by PR (skill `nix-forge-changes`). `nixctl status` on the desktop is the first look when something seems wrong.
 
 ## Pieces
 
