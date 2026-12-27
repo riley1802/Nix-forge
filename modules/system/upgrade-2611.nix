@@ -11,8 +11,8 @@
 # - If the copy fails (disk full, bad database), those apps stay down and their
 #   data stays untouched. The deploy report then names the failed unit.
 # - The Postgres databases (Immich, FreshRSS) are dumped as text. They sort text
-#   with the system's C library, which also moves to a new version, so their
-#   indexes are rebuilt here once.
+#   with the system's C library, which also moves to a new version, so a second
+#   unit (postgres-indexes-2611) rebuilds their text indexes once.
 #   https://www.postgresql.org/docs/17/sql-alterdatabase.html (Notes)
 #
 # Restoring: docs/guides/nixos-26-11.md. Once 26.11 has run fine for a while,
@@ -112,28 +112,46 @@ let
 
       ${lib.concatStrings (lib.mapAttrsToList copyApp apps)}
       ${lib.optionalString config.services.postgresql.enable ''
-          pg() { runuser -u postgres -- "$@"; }
-          pg pg_dumpall | zstd -q -f -o ${dir}/postgres.sql.zst
-          zstd -q -t ${dir}/postgres.sql.zst
-          echo "postgres: every database dumped"
-
-          pg psql -d postgres -AtXc "
-            select datname from pg_database
-            where datallowconn
-              and datcollversion is distinct from pg_database_collation_actual_version(oid)" \
-            | while IFS= read -r db; do
-              pg psql -d "$db" -Xq -v ON_ERROR_STOP=1 -v db="$db" <<'SQL'
-        set client_min_messages = error;
-        reindex database :"db";
-        alter database :"db" refresh collation version;
-        SQL
-              echo "postgres: $db: indexes rebuilt for the new C library"
-            done
+        runuser -u postgres -- pg_dumpall | zstd -q -f -o ${dir}/postgres.sql.zst
+        zstd -q -t ${dir}/postgres.sql.zst
+        echo "postgres: every database dumped"
       ''}
       date --iso-8601=seconds > ${dir}/done
       echo "All copied to ${dir}"
     '';
   };
+
+  # Its own unit, and no "done" file: PostgreSQL reports the C library it is
+  # running with, so this finds nothing to do until the 26.11 server is the one
+  # running. During a live switch the old server can stay up until the next
+  # restart (seen in the VM test: the FreshRSS timer started it mid-switch).
+  collation = pkgs.writeShellApplication {
+    name = "postgres-indexes-2611";
+    runtimeInputs = [ config.services.postgresql.package ];
+    text = ''
+      psql -d postgres -AtXc "
+        select datname from pg_database
+        where datallowconn
+          and datcollversion is distinct from pg_database_collation_actual_version(oid)" \
+        | while IFS= read -r db; do
+          # Only indexes that sort text; Immich's vector indexes don't.
+          psql -d "$db" -Xq -v ON_ERROR_STOP=1 -v db="$db" <<'SQL'
+      set client_min_messages = error;
+      select format('reindex index %I.%I', n.nspname, c.relname)
+        from pg_index i
+        join pg_class c on c.oid = i.indexrelid
+        join pg_namespace n on n.oid = c.relnamespace
+        where c.relkind = 'i'
+          and n.nspname !~ '^pg_'
+          and i.indcollation::text ~ '[1-9]'
+      \gexec
+      alter database :"db" refresh collation version;
+      SQL
+          echo "$db: text indexes rebuilt for the new C library"
+        done
+    '';
+  };
+
   units = map (name: "${name}.service") (lib.attrNames apps);
   pgUsers =
     lib.optionals my.apps.immich.enable [
@@ -146,21 +164,46 @@ let
     ];
 in
 {
-  systemd.services.before-nixos-2611 = {
-    description = "One-time copy of app data before the first start on NixOS 26.11";
-    # A later deploy must not run it again; restarting it would also restart
-    # every app that requires it.
-    restartIfChanged = false;
-    after = lib.optional config.services.postgresql.enable "postgresql.target";
-    requires = lib.optional config.services.postgresql.enable "postgresql.target";
-    before = units ++ pgUsers;
-    requiredBy = units ++ pgUsers;
-    unitConfig.ConditionPathExists = "!${dir}/done";
-    serviceConfig = {
-      Type = "oneshot";
-      # A big library can take a while to copy.
-      TimeoutStartSec = "2h";
-      ExecStart = lib.getExe script;
+  systemd.services = {
+    before-nixos-2611 = {
+      description = "One-time copy of app data before the first start on NixOS 26.11";
+      # A later deploy must not run it again; restarting it would also restart
+      # every app that requires it.
+      restartIfChanged = false;
+      after = lib.optional config.services.postgresql.enable "postgresql.target";
+      requires = lib.optional config.services.postgresql.enable "postgresql.target";
+      before = units ++ pgUsers;
+      requiredBy = units ++ pgUsers;
+      unitConfig.ConditionPathExists = "!${dir}/done";
+      serviceConfig = {
+        Type = "oneshot";
+        # A big library can take a while to copy.
+        TimeoutStartSec = "2h";
+        ExecStart = lib.getExe script;
+      };
+    };
+
+    # It starts the media apps, so it waits for the copy too; 5 minutes may be short.
+    media-stack-boot = lib.mkIf my.media.media.enable {
+      serviceConfig.TimeoutStartSec = lib.mkForce "2h";
+    };
+
+    postgres-indexes-2611 = lib.mkIf (config.services.postgresql.enable && pgUsers != [ ]) {
+      description = "Rebuild PostgreSQL text indexes after the C library changed";
+      restartIfChanged = false;
+      after = [
+        "postgresql.target"
+        "before-nixos-2611.service"
+      ];
+      requires = [ "postgresql.target" ];
+      before = pgUsers;
+      requiredBy = pgUsers;
+      serviceConfig = {
+        Type = "oneshot";
+        User = "postgres";
+        TimeoutStartSec = "2h";
+        ExecStart = lib.getExe collation;
+      };
     };
   };
 }

@@ -8,6 +8,7 @@ NixOS 26.05 stops getting security updates after December 31, 2026. This guide c
 | | |
 |---|---|
 | Unit | `before-nixos-2611.service` (runs once, before the apps start on 26.11) |
+| Unit | `postgres-indexes-2611.service` (rebuilds the text indexes of the Immich and FreshRSS databases once; finds nothing to do after that) |
 | Config | `flake.nix` (the version), `modules/system/upgrade-2611.nix` (the copy) |
 | Data | the copy: `/var/backup/before-nixos-26.11` (root only) |
 | `system.stateVersion` | stays `26.05`. Never change it for an upgrade |
@@ -109,5 +110,3 @@ Once 26.11 has run fine for a while: delete `modules/system/upgrade-2611.nix` in
 ```sh
 pkexec rm -r /var/backup/before-nixos-26.11
 ```
-
-TESTED_SECTION
