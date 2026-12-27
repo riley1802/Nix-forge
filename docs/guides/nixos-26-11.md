@@ -107,3 +107,11 @@ Once 26.11 has run fine for a while: delete `modules/system/upgrade-2611.nix` in
 ```sh
 pkexec rm -r /var/backup/before-nixos-26.11
 ```
+
+## Tested
+Dec 27, 2026, before the merge:
+- The full 26.11 system built on the desktop's own runner.
+- A NixOS 26.05 virtual machine with this repo's modules was switched to 26.11 and back. Jellyfin, Bazarr, Seerr, Prowlarr, qBittorrent, Vaultwarden, ntfy, SearXNG, FreshRSS, Homepage and a stand-in for Crawl4AI answered before and after. The Jellyfin user could sign in, the ntfy user and the 105 FreshRSS feeds were still there, and `pkexec` worked.
+- Back on 26.05, Jellyfin, Bazarr and ntfy failed as in the table above. The `restore` command brought all three back, with the old Jellyfin user. The index commands ran clean too (without Immich, which wasn't in that machine).
+
+Not tested: the live desktop, free disk space, n8n, Immich, Sonarr, Radarr and Lidarr on 26.11, the NVIDIA driver and Plasma on real screens, RustDesk, the PIA tunnel, and Comin doing the switch.
