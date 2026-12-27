@@ -418,6 +418,14 @@ These were installed, broke or got in the way, and Riley had them taken out. Do 
   (`security.polkit.enablePkexecWrapper`). `nvidiaPackages.stable` jumped to
   620.73.04, which has open reports of KDE on Wayland freezing with two
   monitors, so the driver is held at 595.71.05.
+- **Going back needs the old data too:** in a VM, Jellyfin, Bazarr and ntfy
+  didn't start on 26.05 after they had run on 26.11, and qBittorrent refused
+  the local apps. `modules/system/upgrade-2611.nix` copies the data first and
+  leaves a `restore` command next to the copy.
+- **PostgreSQL can come back too early in a switch:** the FreshRSS feed timer
+  started the old server again before systemd read the new units, so a step
+  that needs the new server can't trust the switch. Check what the running
+  server reports.
 - **Next time:** compare the evaluated config before and after (packages,
   units, wrappers, firewall, users), not only whether it builds. Read each big
   app's own release notes for "can't go back".

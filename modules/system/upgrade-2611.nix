@@ -55,6 +55,49 @@ let
     copy_app ${name} ${app.path} ${lib.escapeShellArgs (map (s: "--exclude=${s}") (app.skip or [ ]))}
   '';
 
+  # Goes next to the copy, because this module is gone after a rollback. Plain sh
+  # and the system's own tools, so it doesn't depend on store paths either.
+  restore = pkgs.writeText "restore" ''
+    #!/bin/sh
+    # Puts app data from before NixOS 26.11 back. Only after going back to 26.05.
+    #   pkexec ${dir}/restore jellyfin bazarr
+    # Name only the apps that broke: each one loses what it saved since the move.
+    # The newer files are kept in ${dir}/newer.
+    set -eu
+    PATH=/run/current-system/sw/bin
+    here=${dir}
+    if nixos-version | grep -q '^26\.11'; then
+      echo "This desktop still runs NixOS 26.11. Go back to 26.05 first." >&2
+      exit 1
+    fi
+    if [ $# -eq 0 ]; then
+      echo "Name the apps to put back: ${lib.concatStringsSep " " (lib.attrNames apps)}" >&2
+      exit 1
+    fi
+    for app in "$@"; do
+      [ -d "$here/$app" ] || { echo "There is no copy of $app in $here." >&2; exit 1; }
+    done
+    for app in "$@"; do
+      case "$app" in
+    ${
+      lib.concatStrings (lib.mapAttrsToList (name: app: "    ${name}) data=${app.path} ;;\n") apps)
+    }  esac
+      systemctl stop "$app.service"
+      (cd "$here/$app" && find . -type f) | while IFS= read -r file; do
+        for f in "$file" "$file-wal" "$file-shm"; do
+          if [ -e "$data/$f" ]; then
+            mkdir -p "$here/newer/$app/$(dirname "$f")"
+            mv -f "$data/$f" "$here/newer/$app/$f"
+          fi
+        done
+      done
+      cp -a "$here/$app/." "$data/"
+      systemctl reset-failed "$app.service" 2>/dev/null || true
+      systemctl start "$app.service"
+      echo "$app: data from before 26.11 is back"
+    done
+  '';
+
   script = pkgs.writeShellApplication {
     name = "before-nixos-2611";
     runtimeInputs = [
@@ -116,6 +159,7 @@ let
         zstd -q -t ${dir}/postgres.sql.zst
         echo "postgres: every database dumped"
       ''}
+      install -m 0700 ${restore} ${dir}/restore
       date --iso-8601=seconds > ${dir}/done
       echo "All copied to ${dir}"
     '';

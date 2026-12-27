@@ -10,6 +10,7 @@ NixOS 26.05 stops getting security updates after December 31, 2026. This guide c
 | Unit | `before-nixos-2611.service` (runs once, before the apps start on 26.11) |
 | Unit | `postgres-indexes-2611.service` (rebuilds the text indexes of the Immich and FreshRSS databases once; finds nothing to do after that) |
 | Config | `flake.nix` (the version), `modules/system/upgrade-2611.nix` (the copy) |
+| Restore command | `/var/backup/before-nixos-26.11/restore`, for after going back; see [Put the old data back](#put-the-old-data-back) |
 | Data | the copy: `/var/backup/before-nixos-26.11` (root only) |
 | `system.stateVersion` | stays `26.05`. Never change it for an upgrade |
 
@@ -62,48 +63,35 @@ pkexec systemctl start jellyfin n8n vaultwarden ntfy-sh prowlarr seerr bazarr qb
 ## Going back to 26.05
 Revert the pull request on `staging` (see [GitOps and deploys](gitops-and-deploys.md)), which deploys like any other change. If the desktop doesn't come up far enough for that, pick the older entry in the start-up menu first; revert the pull request all the same, because Comin follows `main` and may switch the desktop forward again (not tested). Both bring back the old programs and settings.
 
-**It does not bring back old data.** These apps change their database when they first start on 26.11:
+**It does not bring back old data.** These apps change their database when they first start on 26.11, and some of them refuse to run on 26.05 after that. Tested in a virtual machine:
 
-| App | After going back without restoring |
+| App | On 26.05 again, without its old data |
 |---|---|
-| Jellyfin | Its makers say a backup is the only way back from 12 |
-| n8n, Prowlarr, Seerr, Bazarr, Vaultwarden, ntfy, FreshRSS | May refuse to start or misbehave; not tested one by one |
-| PostgreSQL itself | Fine: same major version |
+| Jellyfin | crashes and restarts over and over |
+| Bazarr | stops right after it starts |
+| ntfy | refuses to start, so no phone alerts |
+| qBittorrent | starts, but refuses Sonarr, Radarr and the other local apps (error 403) |
+| Vaultwarden, Seerr, Prowlarr, FreshRSS | answer as before |
+| n8n, Immich | not tested |
 
 Photos, media files and downloads are not touched by any of this.
 
-### Put one app's data back
-Do this after the desktop is on 26.05 again. Anything the app saved since the move is lost. Example for Jellyfin:
+### Put the old data back
+Do this once the desktop is on 26.05 again. One command, with the names of the apps that broke. What those apps saved since the move is gone from them (new watch history, new torrents); the newer files are kept in `/var/backup/before-nixos-26.11/newer`.
 ```sh
-pkexec systemctl stop jellyfin
+pkexec /var/backup/before-nixos-26.11/restore jellyfin bazarr ntfy-sh qbittorrent
 ```
-```sh
-pkexec cp -a /var/lib/jellyfin/data /var/lib/jellyfin/data.from-26.11
-```
-```sh
-pkexec cp -a /var/backup/before-nixos-26.11/jellyfin/. /var/lib/jellyfin/
-```
-```sh
-pkexec sh -c 'rm -f /var/lib/jellyfin/data/*.db-wal /var/lib/jellyfin/data/*.db-shm'
-```
-```sh
-pkexec systemctl start jellyfin
-```
-Check: `systemctl is-active jellyfin` prints `active` and you can sign in.
+It prints one line per app, ending in `data from before 26.11 is back`. Run it once per app: a second run would overwrite the kept newer files.
 
-Why the `rm` step: `-wal` and `-shm` files belong to the newer database; left in place they would be mixed into the old one.
+Check: open Jellyfin and sign in, then:
+```sh
+systemctl is-active jellyfin bazarr ntfy-sh qbittorrent
+```
+It prints `active` four times.
 
-| App | Copy | Where it goes |
-|---|---|---|
-| Jellyfin | `jellyfin/` | `/var/lib/jellyfin/` |
-| n8n | `n8n/` | `/var/lib/private/n8n/` |
-| Vaultwarden | `vaultwarden/` | `/var/lib/vaultwarden/` |
-| ntfy | `ntfy-sh/` | `/var/lib/private/ntfy-sh/` |
-| Prowlarr | `prowlarr/` | `/var/lib/private/prowlarr/` |
-| Seerr | `seerr/` | `/var/lib/private/seerr/` |
-| Bazarr | `bazarr/` | `/var/lib/bazarr/` |
-| qBittorrent | `qbittorrent/` | `/var/lib/qBittorrent/` |
-| Immich and FreshRSS databases | `postgres.sql.zst` | a text dump of every database; read it with `zstd -d` and load it with `psql` |
+The same command knows `n8n`, `prowlarr`, `seerr` and `vaultwarden`. Restore those only if they really don't work. For Vaultwarden it means losing every password you saved since the move.
+
+Immich and FreshRSS keep their data in PostgreSQL. The copy of that is `postgres.sql.zst`, a text dump of every database. There is no one-line restore for it; read it with `zstd -d` and load it with `psql`.
 
 ## Remove it
 Once 26.11 has run fine for a while: delete `modules/system/upgrade-2611.nix` in a pull request, then the copy:
