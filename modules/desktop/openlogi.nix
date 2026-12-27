@@ -12,6 +12,12 @@ let
   upstream = inputs.openlogi.packages.${pkgs.stdenv.hostPlatform.system}.openlogi;
 in
 {
+  # NixOS 26.11 has its own programs.openlogi with the same option names, and
+  # two modules can't both declare them. The flake's module stays: it also
+  # starts the agent at login, which the NixOS one doesn't.
+  # https://github.com/NixOS/nixpkgs/blob/nixos-26.11/nixos/modules/programs/openlogi.nix
+  disabledModules = [ "programs/openlogi.nix" ];
+
   options.my.desktop.openlogi.enable = lib.mkEnableOption "OpenLogi for the MX Master 4";
 
   config = lib.mkIf cfg.enable {

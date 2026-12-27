@@ -1,0 +1,166 @@
+# One-time safety copy for the move to NixOS 26.11: databases first, new apps after.
+#
+# Some apps in 26.11 rewrite their database the first time they start, and the
+# older version can't read it afterwards. A NixOS rollback brings back the old
+# programs, not the old data, and this desktop has no other backup. So before
+# any of these apps starts on 26.11, this copies its data to
+# /var/backup/before-nixos-26.11 (root only).
+#
+# - Runs once, before the apps below; the file "done" in that folder stops
+#   later runs.
+# - If the copy fails (disk full, bad database), those apps stay down and their
+#   data stays untouched. The deploy report then names the failed unit.
+# - The Postgres databases (Immich, FreshRSS) are dumped as text. They sort text
+#   with the system's C library, which also moves to a new version, so their
+#   indexes are rebuilt here once.
+#   https://www.postgresql.org/docs/17/sql-alterdatabase.html (Notes)
+#
+# Restoring: docs/guides/nixos-26-11.md. Once 26.11 has run fine for a while,
+# delete this file, then /var/backup/before-nixos-26.11 by hand.
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  dir = "/var/backup/before-nixos-26.11";
+  inherit (config) my;
+
+  # unit -> what to copy. Apps with DynamicUser live under /var/lib/private.
+  # Left out of the copy: things the app can make or fetch again.
+  apps =
+    lib.optionalAttrs my.media.jellyfin.enable {
+      jellyfin = {
+        path = "/var/lib/jellyfin";
+        skip = [
+          "/log"
+          "/metadata"
+          "/transcodes"
+          "/data/attachments"
+          "/data/subtitles"
+          "/data/trickplay"
+        ];
+      };
+    }
+    // lib.optionalAttrs my.apps.n8n.enable { n8n.path = "/var/lib/private/n8n"; }
+    // lib.optionalAttrs my.apps.vaultwarden.enable { vaultwarden.path = "/var/lib/vaultwarden"; }
+    // lib.optionalAttrs my.apps.ntfy.enable { ntfy-sh.path = "/var/lib/private/ntfy-sh"; }
+    // lib.optionalAttrs my.media.prowlarr.enable { prowlarr.path = "/var/lib/private/prowlarr"; }
+    // lib.optionalAttrs my.media.seerr.enable { seerr.path = "/var/lib/private/seerr"; }
+    // lib.optionalAttrs my.media.bazarr.enable { bazarr.path = "/var/lib/bazarr"; }
+    // lib.optionalAttrs my.media.qbittorrent.enable { qbittorrent.path = "/var/lib/qBittorrent"; };
+
+  copyApp = name: app: ''
+    copy_app ${name} ${app.path} ${lib.escapeShellArgs (map (s: "--exclude=${s}") (app.skip or [ ]))}
+  '';
+
+  script = pkgs.writeShellApplication {
+    name = "before-nixos-2611";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.findutils
+      pkgs.gawk
+      pkgs.rsync
+      pkgs.sqlite
+      pkgs.util-linux
+      pkgs.zstd
+    ]
+    ++ lib.optional config.services.postgresql.enable config.services.postgresql.package;
+    text = ''
+      umask 077
+      mkdir -p ${dir}
+
+      copy_app() {
+        local name="$1" src="$2"
+        shift 2
+        if [ ! -d "$src" ]; then
+          echo "$name: no data in $src yet, nothing to copy"
+          return
+        fi
+
+        local need free
+        need="$(rsync -a --dry-run --stats "$@" "$src/" /nonexistent/ \
+          | awk '/^Total file size/ { gsub(/[^0-9]/, "", $4); print $4 }')"
+        free="$(df --output=avail -B1 ${dir} | tail -n 1)"
+        # Always leave 5 GB free.
+        if [ "$((need + 5000000000))" -gt "$free" ]; then
+          echo "$name: needs $((need / 1000000)) MB, but only $((free / 1000000)) MB is free. Nothing was changed." >&2
+          exit 1
+        fi
+
+        rsync -a --delete "$@" "$src/" "${dir}/$name/"
+
+        # SQLite files again through SQLite itself, so a copy is whole even if
+        # the app was still running. Then check the copy can be read.
+        find "$src" -type f \( -name '*.db' -o -name '*.sqlite' -o -name '*.sqlite3' \) -print0 \
+          | while IFS= read -r -d "" db; do
+            copy="${dir}/$name/''${db#"$src"/}"
+            [ -e "$copy" ] || continue
+            [ "$(head -c 15 "$db")" = "SQLite format 3" ] || continue
+            rm -f "$copy" "$copy-wal" "$copy-shm"
+            sqlite3 "$db" ".timeout 30000" ".backup '$copy'"
+            result="$(sqlite3 "$copy" 'PRAGMA quick_check;')"
+            if [ "$result" != ok ]; then
+              echo "$name: $db: $result" >&2
+              exit 1
+            fi
+            echo "$name: ''${db#"$src"/} copied, quick_check ok"
+          done
+        echo "$name: $((need / 1000000)) MB copied from $src"
+      }
+
+      ${lib.concatStrings (lib.mapAttrsToList copyApp apps)}
+      ${lib.optionalString config.services.postgresql.enable ''
+          pg() { runuser -u postgres -- "$@"; }
+          pg pg_dumpall | zstd -q -f -o ${dir}/postgres.sql.zst
+          zstd -q -t ${dir}/postgres.sql.zst
+          echo "postgres: every database dumped"
+
+          pg psql -d postgres -AtXc "
+            select datname from pg_database
+            where datallowconn
+              and datcollversion is distinct from pg_database_collation_actual_version(oid)" \
+            | while IFS= read -r db; do
+              pg psql -d "$db" -Xq -v ON_ERROR_STOP=1 -v db="$db" <<'SQL'
+        set client_min_messages = error;
+        reindex database :"db";
+        alter database :"db" refresh collation version;
+        SQL
+              echo "postgres: $db: indexes rebuilt for the new C library"
+            done
+      ''}
+      date --iso-8601=seconds > ${dir}/done
+      echo "All copied to ${dir}"
+    '';
+  };
+  units = map (name: "${name}.service") (lib.attrNames apps);
+  pgUsers =
+    lib.optionals my.apps.immich.enable [
+      "immich-server.service"
+    ]
+    ++ lib.optionals my.apps.freshrss.enable [
+      "freshrss-config.service"
+      "freshrss-updater.service"
+      "phpfpm-freshrss.service"
+    ];
+in
+{
+  systemd.services.before-nixos-2611 = {
+    description = "One-time copy of app data before the first start on NixOS 26.11";
+    # A later deploy must not run it again; restarting it would also restart
+    # every app that requires it.
+    restartIfChanged = false;
+    after = lib.optional config.services.postgresql.enable "postgresql.target";
+    requires = lib.optional config.services.postgresql.enable "postgresql.target";
+    before = units ++ pgUsers;
+    requiredBy = units ++ pgUsers;
+    unitConfig.ConditionPathExists = "!${dir}/done";
+    serviceConfig = {
+      Type = "oneshot";
+      # A big library can take a while to copy.
+      TimeoutStartSec = "2h";
+      ExecStart = lib.getExe script;
+    };
+  };
+}
