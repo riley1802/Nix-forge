@@ -2,7 +2,7 @@
 
 **Device:** NixOS desktop (`nixos`) · **Module:** `modules/network/dnsproxy.nix` · **Last checked:** 2026-12-06
 
-dnsproxy is the desktop's own DNS resolver: every program asks it to turn a name like `github.com` into an address, and it sends that question out encrypted (DNS over TLS to Cloudflare). Names on the tailnet (`*.taile9f484.ts.net`) go to Tailscale's MagicDNS instead, so `nixos.taile9f484.ts.net` and the other tailnet machines resolve.
+dnsproxy is the desktop's own DNS resolver: every program asks it to turn a name like `github.com` into an address, and it sends that question to [AdGuard Home](adguard-home.md) on this same computer, which blocks ads. If AdGuard Home doesn't answer, dnsproxy asks Cloudflare itself, encrypted (DNS over TLS). Names on the tailnet (`*.taile9f484.ts.net`) go to Tailscale's MagicDNS instead, so `nixos.taile9f484.ts.net` and the other tailnet machines resolve.
 
 ## At a glance
 | | |
@@ -21,7 +21,8 @@ Source: `modules/network/dnsproxy.nix`, plus `modules/network/tailscale.nix`, `m
 - `services.dnsproxy` listens on `127.0.0.1`, port `53`.
 - Upstreams, in this order:
   - `[/taile9f484.ts.net/]100.100.100.100:53`: names under the tailnet zone go to MagicDNS. The zone is built from `my.tailnetHost` (`nixos.taile9f484.ts.net` in `hosts/nixos/default.nix`) with the first label dropped.
-  - `tls://1.1.1.1` and `tls://1.0.0.1`: everything else, encrypted over TLS (port 853). The module comment says plain DNS is blocked for VPN sites, which is why it is encrypted.
+  - `127.0.0.3:53`: everything else goes to AdGuard Home.
+- `fallback`: `tls://1.1.1.1` and `tls://1.0.0.1`, used only when AdGuard Home is stopped (at once) or stuck (after about 4 seconds, two tries of 2). No ad blocking then, but DNS keeps working. With `my.network.adguardhome.enable` off, these two are the upstreams, as they were before Dec 2026. Encrypted over TLS (port 853). The module comment says plain DNS is blocked for VPN sites, which is why it is encrypted.
 - `networking.nameservers = [ "127.0.0.1" ]`, so `/etc/resolv.conf` points at this proxy.
 - `networking.networkmanager.dns = "none"`, so NetworkManager does not overwrite the resolver with the router's DNS.
 - The unit is ordered before `nss-lookup.target` and `NetworkManager-wait-online.service`, so anything that waits for "the network" also has DNS.
@@ -133,7 +134,7 @@ The on/off line is `my.network.dnsproxy.enable = true;` in `hosts/nixos/default.
 
 All settings are in `modules/network/dnsproxy.nix` under `services.dnsproxy.settings`. Same flow as above: edit on `staging`, `nixctl check`, commit, push.
 
-- Different encrypted upstream: change the two `tls://` lines (for example to another DNS-over-TLS provider). Keep the `[/${tailnetZone}/]100.100.100.100:53` line first, or tailnet names stop resolving.
+- Different encrypted upstream: change the two `tls://` lines here and the same two in `modules/network/adguardhome.nix` (for example to another DNS-over-TLS provider). Keep the `[/${tailnetZone}/]100.100.100.100:53` line first, or tailnet names stop resolving.
 - The tailnet zone follows `my.tailnetHost` automatically; do not hard-code it.
 
 ## Troubleshooting
@@ -148,6 +149,10 @@ All settings are in `modules/network/dnsproxy.nix` under `services.dnsproxy.sett
   journalctl -u dnsproxy -b --no-pager -n 50
   ```
 - Fix: if it is not active, `sudo systemctl restart dnsproxy`. If it is active and the log shows timeouts to `1.1.1.1:853`, the network is blocking DNS over TLS; change the upstreams (see "Change its settings").
+
+**One site doesn't load on the desktop, others do**
+- Cause: AdGuard Home blocks a name it needs.
+- Fix: https://nixos.taile9f484.ts.net:3053, **Query log**, find it, **Unblock**. See [AdGuard Home](adguard-home.md).
 
 **Internet names work, `*.taile9f484.ts.net` names do not**
 - Cause: Tailscale is down, so MagicDNS at `100.100.100.100` does not answer.

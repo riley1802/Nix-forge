@@ -1,7 +1,14 @@
 # Encrypted DNS forwarder on 127.0.0.1, with MagicDNS for the tailnet zone.
+# With AdGuard Home on, it asks that first and Cloudflare only if it's down.
 { config, lib, ... }:
 let
   cfg = config.my.network.dnsproxy;
+  adguard = config.my.network.adguardhome;
+  tailnetUpstream = "[/${tailnetZone}/]100.100.100.100:53";
+  cloudflare = [
+    "tls://1.1.1.1"
+    "tls://1.0.0.1"
+  ];
   # nixos.taile9f484.ts.net -> taile9f484.ts.net. MagicDNS is the zone,
   # not this computer's own name.
   tailnetZone = lib.concatStringsSep "." (lib.drop 1 (lib.splitString "." config.my.tailnetHost));
@@ -24,10 +31,18 @@ in
         listen-addrs = [ "127.0.0.1" ];
         listen-ports = [ 53 ];
         upstream = [
-          "[/${tailnetZone}/]100.100.100.100:53"
-          "tls://1.1.1.1"
-          "tls://1.0.0.1"
-        ];
+          tailnetUpstream
+        ]
+        ++ (if adguard.enable then [ "${adguard.localAddress}:53" ] else cloudflare);
+      }
+      # AdGuard Home (network/adguardhome.nix) blocks ads for this desktop
+      # too. When it's down or stuck, the same lookups go straight to
+      # Cloudflare: no ad blocking, but DNS keeps working. 2 seconds: a
+      # stuck AdGuard Home is tried twice, and programs give up on a lookup
+      # after 5 (resolv.conf's default).
+      // lib.optionalAttrs adguard.enable {
+        fallback = [ tailnetUpstream ] ++ cloudflare;
+        timeout = "2s";
       };
     };
     networking.nameservers = [ "127.0.0.1" ];

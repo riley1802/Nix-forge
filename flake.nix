@@ -67,6 +67,10 @@
         whats-running = import ./checks/whats-running.nix {
           pkgs = nixpkgs.legacyPackages.x86_64-linux;
         };
+        # AdGuard Home and dnsproxy in a small copy of the house.
+        adguardhome = import ./checks/adguardhome.nix {
+          pkgs = nixpkgs.legacyPackages.x86_64-linux;
+        };
         whats-running-unit = import ./checks/whats-running-unit.nix {
           pkgs = nixpkgs.legacyPackages.x86_64-linux;
         };

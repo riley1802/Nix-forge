@@ -43,13 +43,14 @@ Ports open right now (from the modules that are on in `hosts/nixos/default.nix`)
 | tailscale0 | 8686 | TCP | Lidarr | `media/lidarr.nix` |
 | tailscale0 | 8989 | TCP | Sonarr | `media/sonarr.nix` |
 | tailscale0 | 9696 | TCP | Prowlarr | `media/prowlarr.nix` |
+| tailscale0 and enp132s0 | 53 | TCP and UDP | AdGuard Home (DNS) | `network/adguardhome.nix` |
 | enp132s0 | 1714–1764 | TCP and UDP | KDE Connect | `desktop/kdeconnect.nix` |
 | enp132s0 | 8096 | TCP | Jellyfin on home Wi-Fi | `media/jellyfin.nix` |
 | pia | the forwarded torrent port | TCP and UDP | qBittorrent | `network/pia.nix` (added at run time) |
 
 Notes:
 - The torrent port is not fixed. `pia.nix` asks PIA for a forwarded port and adds a rule to the `nixos-fw` chain with the comment `pia-port-forward-tcp` / `pia-port-forward-udp`, on interface `pia` only.
-- Vaultwarden (8222), FreshRSS (8095), SearXNG (8888), Crawl4AI (11235) and T3 Code (3773) add no firewall line in their modules. They are reached through Tailscale Serve (see [Tailscale](tailscale.md)).
+- AdGuard Home's web page (3053), Vaultwarden (8222), FreshRSS (8095), SearXNG (8888), Crawl4AI (11235) and T3 Code (3773) add no firewall line in their modules. They are reached through Tailscale Serve (see [Tailscale](tailscale.md)).
 
 ## Hook it up
 

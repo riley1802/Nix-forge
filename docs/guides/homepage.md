@@ -37,6 +37,7 @@ Sources: `modules/monitoring/homepage.nix`, `modules/network/tailscale.nix`, the
 | Media | Cleanuparr | https://nixos.taile9f484.ts.net:11011 | `127.0.0.1:11011` |
 | Infra | What's running | https://nixos.taile9f484.ts.net:8098 | `127.0.0.1:8098` |
 | Infra | What's running on Minty | https://rileys-minty.taile9f484.ts.net:8098 | that address |
+| Infra | AdGuard Home | https://nixos.taile9f484.ts.net:3053 | `127.0.0.1:3053/login.html` |
 | Infra | ntfy | https://nixos.taile9f484.ts.net:2586 | `127.0.0.1:2586/v1/health` |
 | Infra | Vaultwarden | https://nixos.taile9f484.ts.net:8222 | `127.0.0.1:8222/alive` |
 | Infra | FreshRSS | https://nixos.taile9f484.ts.net:8095 | `127.0.0.1:8095` |

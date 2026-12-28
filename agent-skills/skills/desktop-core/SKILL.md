@@ -16,7 +16,8 @@ description: "Use when a task touches the base of Riley's NixOS desktop rather t
 | Podman | `podman.socket`, `podman-NAME` per container | none (`podman --remote --url unix:///run/podman/podman.sock ps`) | Containers publish `127.0.0.1:HOST:CONTAINER` only; native NixOS modules before containers |
 | Tailscale | `tailscaled`, `tailscale-serve`, `tailscale-funnel` | `tailscale status`; `tailscale serve status` | One Serve unit holds every HTTPS route. Funnel is off: nothing on the desktop is public |
 | Firewall | `firewall` | `systemctl status firewall` | Service ports open on `tailscale0` only |
-| DNS | `dnsproxy` | `systemctl status dnsproxy` | DNS over TLS to Cloudflare; `*.ts.net` via MagicDNS (100.100.100.100) |
+| DNS (this desktop) | `dnsproxy` on 127.0.0.1 | `systemctl status dnsproxy` | Asks AdGuard Home, then Cloudflare over TLS if that is down; `*.ts.net` via MagicDNS (100.100.100.100) |
+| DNS and ad blocking (home, tailnet) | `adguardhome` | `dig +short @192.168.50.101 doubleclick.net` gives `0.0.0.0` | Page `https://nixos.taile9f484.ts.net:3053`. Stopping it can stop DNS for the house and the phone |
 | Network | `NetworkManager` | `nmcli general` | |
 | GPUs | kernel driver | `nvidia-smi` | RTX 3050 (screen) and GTX 1660 SUPER (voice, document OCR), 6 GB each; the 1660 is nearly full |
 | Vaultwarden | `vaultwarden` | `https://nixos.taile9f484.ts.net:8222` | Passwords: never read or print its data |

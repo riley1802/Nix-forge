@@ -30,6 +30,11 @@
   my.system.disks.enable = true; # Mount vault, data disk, and game drive
   my.system.nvidia.enable = true; # Proprietary NVIDIA graphics driver stack
   my.network.dnsproxy.enable = true; # Encrypted DNS forwarder (e.g. DoH/DoT upstream)
+  my.network.adguardhome.enable = true; # AdGuard Home: DNS and ad blocking for the home network and the tailnet, web page on :3053 through Tailscale Serve
+  my.network.adguardhome.lanAddress = "192.168.50.101"; # reserved for this desktop in the router
+  my.network.adguardhome.lanSubnet = "192.168.50.0/24";
+  my.network.adguardhome.router = "192.168.50.1";
+  my.network.adguardhome.tailnetAddress = "100.84.132.3";
   my.network.firewall.enable = true; # Keep global port ranges empty; each service opens its own interface
   my.network.networkmanager.enable = true; # NetworkManager for wired/wifi/VPN UI and profiles
   my.network.openssh.enable = true; # SSH server, restricted for Tailscale access

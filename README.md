@@ -135,6 +135,10 @@ The workstation uses:
   Names under `taile9f484.ts.net` go to MagicDNS at `100.100.100.100`
   instead, because 1.1.1.1 does not know them. Tailscale's own DNS client
   stays off so it does not replace this forwarder.
+- AdGuard Home, DNS and ad blocking for the home network and the tailnet
+  (`docs/guides/adguard-home.md`). The local DNS proxy asks it first and goes
+  to Cloudflare over TLS when it doesn't answer. Port 53 is open on the home
+  cable and `tailscale0` only.
 - a managed Chrome policy that turns Chrome's "secure DNS" off, so Chrome
   uses that forwarder. With secure DNS left on Cloudflare, Chrome cannot
   resolve `nixos.taile9f484.ts.net`.

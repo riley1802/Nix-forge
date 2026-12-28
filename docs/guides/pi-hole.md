@@ -4,6 +4,8 @@
 
 Pi-hole is your network's DNS server and ad blocker. The Pi runs Debian 13 (trixie).
 
+Its replacement on the desktop is [AdGuard Home](adguard-home.md). Pi-hole keeps running until you have switched the router and Tailscale over and the desktop has proven itself; that guide has the steps and the way back.
+
 ## At a glance
 | | |
 |---|---|

@@ -75,6 +75,19 @@ Tailscale is the private network (the "tailnet", `taile9f484.ts.net`) that joins
 
 ## Desktop
 
+### AdGuard Home
+AdGuard Home answers DNS lookups for the phone, the laptop and the house, and refuses the ones on its block lists. It is meant to take over from Pi-hole on the Pi; devices only use it once the router and Tailscale point at the desktop (the guide's Switch over).
+
+- **Where:** NixOS desktop (`nixos`); page https://nixos.taile9f484.ts.net:3053 (tailnet only, user `riley`); DNS on 192.168.50.101 (home) and 100.84.132.3 (tailnet)
+- **Set the password:** `pkexec adguard-password`
+- **Unblock a site:** page, **Query log**, find it, **Unblock**
+- **Unit:** `adguardhome.service`
+- **Restart:** `pkexec systemctl restart adguardhome`
+- **Health:** `dig +short @192.168.50.101 doubleclick.net` prints `0.0.0.0`
+- **If it's down:** the desktop still has DNS (dnsproxy goes straight to Cloudflare); the house uses the router's DNS Server 2; the phone needs Tailscale off
+- **Key file:** `/var/lib/adguardhome-login/users.yaml` (root only, a bcrypt hash, not in git)
+- **Full guide:** [guides/adguard-home.md](guides/adguard-home.md)
+
 ### Android app testing
 A full Android testing kit on the desktop: one Android SDK, a test emulator (`cassini-test`), Android Studio, Maestro, mobile-mcp and scrcpy, for Claude Code, Cursor and agy.
 
@@ -144,7 +157,7 @@ This module mounts the desktop's three extra disks: the vault SSD at `/vault`, t
 - **Full guide:** [guides/disks.md](guides/disks.md)
 
 ### DNS proxy (dnsproxy)
-dnsproxy is the desktop's own DNS resolver: every program asks it to turn a name like `github.com` into an address, and it sends that question out encrypted (DNS over TLS to Cloudflare).
+dnsproxy is the desktop's own DNS resolver: every program asks it to turn a name like `github.com` into an address, and it sends that question to [AdGuard Home](#adguard-home) on this same computer. If that doesn't answer, it asks Cloudflare itself, encrypted (DNS over TLS).
 
 - **Where:** NixOS desktop (`nixos`)
 - **Unit:** `dnsproxy.service`
