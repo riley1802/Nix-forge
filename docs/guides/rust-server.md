@@ -32,7 +32,7 @@ Riley's pick, Dec 28 2026: "Minty is the key. If Minty is not running Rust, it d
 1. **You press Play in Steam on Minty.** `rust-server-watch` there looks at the process list every 2 seconds. It sees Steam's wrapper for Rust (`reaper SteamLaunch AppId=252490`), which is there before the game itself, so the server gets a head start. The launch option from Step 2 stays as it is.
 2. **Minty tells the desktop.** It opens one SSH connection as `rileyt` to `rust-server-minty-open`, and sends a line every 15 seconds. Each line touches `/run/rust-server-minty/open`.
 3. **The desktop starts the server.** `rust-server-minty.path` notices the file and starts the clock, `rust-server-minty.service`, which starts `rust-server`.
-4. **You close Rust.** The lines stop. 2 minutes after the last one the clock stops the server, which saves the world first. Opening Rust again within the 2 minutes keeps it up.
+4. **You close Rust.** The lines stop. 2 minutes after the last one the clock saves the world and stops the server. Opening Rust again within the 2 minutes keeps it up.
 
 Good to know:
 - The clock runs on the desktop, so the server also stops if Minty crashes, sleeps or loses its network. A drop shorter than about 2 minutes changes nothing: Minty connects again by itself.
@@ -86,7 +86,7 @@ bash ~/Nix-forge/minty/rust-server-watch/install.sh
 | `server.port` / `server.queryport` / `rcon.port` | `28015` / `28017` / `28016` |
 | `rcon.web` | `1` (WebRCON) |
 
-Stopping sends SIGINT, which makes Rust save the world before it quits. systemd waits up to 3 minutes for that.
+**Every stop saves first.** `rust-server-save` sends `server.save` over RCON, waits up to a minute for the game to log `Saving complete`, and only then tells the game to quit (SIGINT). Rust does not save on SIGINT: until Dec 28 2026 this guide said it did, but the log showed no save at a stop, so up to 10 minutes since the last autosave were lost. A stop while the map is still loading skips the save, so a half-loaded world never replaces the good one.
 
 ### The rates
 
@@ -223,6 +223,7 @@ The server is only on while Rust is open on **your** Minty. If you close Rust, a
 | Stop | `pkexec systemctl stop rust-server`. It stays off until Rust has been closed for 2 minutes and is opened again |
 | Start without Minty | `pkexec systemctl start rust-server` runs it for 2 minutes only; it needs Rust open on Minty to stay up |
 | Is Minty watching | on Minty: `journalctl --user -u rust-server-watch -n 20 --no-pager` |
+| Did the last stop save | `journalctl -u rust-server -n 200 --no-pager \| grep -E "Saving complete\|rust-server-save"` |
 | Why it started or stopped | `journalctl -u rust-server-minty -n 20 --no-pager` |
 | Turn the server off for good | set `my.gaming.rust-server.enable = false;` (files stay) |
 | List plugins | `pkexec rust-rcon 'c.plugins'` |
@@ -360,12 +361,14 @@ Not yet run on the desktop:
 - The password is on the game's command line, so any local account can see it with `ps`. The desktop has one user, and RCON is open on the tailnet only.
 
 Dec 28 2026, for "only while Rust is open on Minty":
-- In a test machine (`checks/rust-server-minty.nix`), with a stand-in for the game and a 12-second limit: off after a boot; starts at Minty's first line; stays up past the limit while the lines come; stops after the limit once they end; starts again; a Stop by hand holds; a start without Minty ends by itself; nothing is left failed.
+- In a test machine (`checks/rust-server-minty.nix`), with a stand-in for the game and a 12-second limit: off after a boot; starts at Minty's first line; stays up past the limit while the lines come; stops after the limit once they end; starts again; a Stop by hand holds; a start without Minty ends by itself; every stop saves before the game is told to quit, except while the map loads; a crash is not held up; nothing is left failed.
 - The watcher's own tests (`checks/rust-server-watch.nix`), with a made-up process list and a stand-in for SSH.
 - On Minty, run by hand and not installed: with MX Bikes open and its app ID in place of Rust's, it saw the game and its lines reached the desktop over the real SSH connection, about 16 seconds apart. With Rust closed it stayed quiet. One look takes about 7 ms of CPU.
 - The desktop's whole system builds with the change.
 
-Not tested yet: opening Rust itself on Minty, the real server starting and stopping this way, how long Rust's client keeps trying while the server loads, and a Minty crash mid-game.
+- Live on the desktop, Dec 28 2026 at 7:31 PM: the deploy restarted the real server, it took 61 seconds to load, and the clock stopped it after 2 minutes with nothing failed. Installed on Minty the same evening.
+
+Not tested yet: opening Rust itself on Minty, how long Rust's client keeps trying while the server loads, and a Minty crash mid-game.
 
 ## History
 
@@ -378,4 +381,5 @@ Not tested yet: opening Rust itself on Minty, the real server starting and stopp
 | Dec 8 2026 | 95 | New plugins download even within the hour; grants after reloads; BetterLoot's gather overrides off (gather now 10000x) |
 | Dec 8 2026 | 96 | Owners set in Nix-forge (Step 3); guide brought up to date |
 | Dec 8 2026 | this one | Step 3's owner check fixed (`noclip`, not bare `ownerid`) |
-| Dec 28 2026 | this one | Runs only while Rust is open on Minty; stops 2 minutes after |
+| Dec 28 2026 | 178 | Runs only while Rust is open on Minty; stops 2 minutes after |
+| Dec 28 2026 | this one | Saves the world before every stop |
