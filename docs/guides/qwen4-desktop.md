@@ -12,6 +12,7 @@ Two copies of Qwen4 35B-A3B (the 2-bit version) on this desktop, one per NVIDIA 
 | Switch | `my.agents.qwen4-3050.enable` | `my.agents.qwen4-1660.enable` |
 | Unit | `qwen4-3050.service` | `qwen4-1660.service` |
 | Context | 262,144 tokens | 131,072 tokens |
+| Unloads after | 30 minutes without a request | 2 minutes without a request |
 | Logs | `/var/log/qwen4/3050.log`, `3050-engine.log` | `/var/log/qwen4/1660.log`, `1660-engine.log` |
 
 | | |
@@ -27,7 +28,7 @@ Two copies of Qwen4 35B-A3B (the 2-bit version) on this desktop, one per NVIDIA 
 - **Shared memory:** both servers read the same model file (`STRATA_POLY_MIRROR=0`), so two copies don't need the RAM twice.
 - **Big context on small cards:** 32,768 tokens of context stay on the card and the rest sits in RAM (`--kv-resident 32768`). With all of it on the card, the 3050 ran out of memory at 160K.
 - **1660 SUPER:** `--prompt-int8` makes it read prompts about 2.6 times faster. PolyStrata doesn't officially support this card, so test it after every engine bump.
-- **Loads on demand:** the page is always up, but the model loads on the first request and leaves the card after 2 minutes without one (`my.agents.qwen4.idleUnload`, the same as Minty's Qwen4).
+- **Loads on demand:** the page is always up, but the model loads on the first request and leaves the card when nobody has used it for a while: 30 minutes on the 3050 (your pick, Dec 29, 2026, for the voice assistant), 2 minutes on the 1660, like Minty's Qwen4. Each card's module has its own `idleUnload`, in seconds. Until it unloads, the 3050's copy keeps most of that card's memory, so a game or heavy app may not fit beside it; `pkexec systemctl restart qwen4-3050` frees it at once.
 - **When a card is busy:** a server loads only if about 4.5 GB of its card is free. Otherwise it answers 503 and tries again on the next request.
 - **Locked down:** its own user (`qwen4`), only the NVIDIA devices, no network beyond this computer, at most 17 GB of RAM each, and last in line for the processor.
 - **Logs are files, not the journal,** because the journal can be read on the tailnet with no sign-in ([journal gateway](journal-gateway-desktop.md)).
@@ -67,7 +68,7 @@ pkexec tail -n 40 /var/log/qwen4/3050.log
 | 401 | Wrong or missing key | Use the key from Minty's PolyStrata |
 | 503 about free VRAM | Something else is using the card | Close it, or use the other card |
 | "card 0 is ..., not ..." in the journal | A card moved to another slot | Fix `gpu` in that card's module |
-| Slow first answer | The model is loading | Normal after 2 minutes without a request |
+| Slow first answer | The model is loading | Normal after 30 minutes (3050) or 2 minutes (1660) without a request |
 
 ## Measured
 On Dec 28-29, 2026, in the benchmark folder, with the Rust server off, one run per size. Each run filled the context and had to find one hidden code; that shows it can read that far, not that it understands all of it.
@@ -86,7 +87,7 @@ On Dec 29, 2026, before the first deploy: this module's own scripts, run under y
 - **Files:** copied, checksums right, tokenizer made from the model file.
 - **Key:** requests without it get 401. The pages load.
 - **Both full at once:** the 3050 read 248,577 tokens in 5.4 min and the 1660 read 123,421 in 8.6 min. Both found the hidden code and wrote at about 53 tokens/s. At least 13 GB of RAM stayed free.
-- **Unload:** after 150 seconds without a request both cards were empty (the 3050 keeps the 800 MiB your screen uses). The next answer started in 7 to 8 seconds; the very first load took 14.
+- **Unload:** with both cards set to 2 minutes at the time, both were empty after 150 seconds without a request (the 3050 keeps the 800 MiB your screen uses). The next answer started in 7 to 8 seconds; the very first load took 14.
 - **Speed:** short answers started at about 45 tokens/s and reached 63 as the engine learned which parts to keep on the card.
 
 **Not tested:** the real system units (their user, device limits and the encrypted key), the tailnet addresses, the Homepage cards, the download from Hugging Face, the 503 when a card is busy, and running beside the Rust server.

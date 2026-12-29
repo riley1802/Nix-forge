@@ -11,5 +11,7 @@
     gpu = 0;
     port = 8090;
     context = 256 * 1024;
+    # 30 minutes (Riley's pick, Dec 29 2026), so the voice assistant rarely waits for a load.
+    idleUnload = 30 * 60;
   };
 }

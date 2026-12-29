@@ -403,7 +403,7 @@ qBittorrent is the torrent client.
 - **Full guide:** [guides/qbittorrent.md](guides/qbittorrent.md)
 
 ### Qwen4 on the desktop
-Two copies of Qwen4 (2-bit) on the desktop, one per NVIDIA card, each its own PolyStrata server: 256K of context on the RTX 3050, 128K on the GTX 1660 SUPER. They load on the first request and leave the card after 2 minutes without one.
+Two copies of Qwen4 (2-bit) on the desktop, one per NVIDIA card, each its own PolyStrata server: 256K of context on the RTX 3050, 128K on the GTX 1660 SUPER. They load on the first request and leave the card after 30 minutes without one on the 3050, 2 minutes on the 1660.
 
 - **Where:** NixOS desktop (`nixos`); https://nixos.taile9f484.ts.net:8090 (3050) and https://nixos.taile9f484.ts.net:8091 (1660), tailnet only
 - **Unit:** `qwen4-3050.service`, `qwen4-1660.service` (and `qwen4-files.service`, which gets the model files)

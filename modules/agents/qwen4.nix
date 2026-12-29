@@ -11,7 +11,7 @@
 # - Each server listens on 127.0.0.1 only. Tailscale Serve gives HTTPS on the
 #   same port of the tailnet name (modules/network/tailscale.nix).
 # - Nothing is loaded until the first request, and the model leaves the card
-#   again after idleUnload seconds, like Minty's.
+#   again after that card's idleUnload seconds.
 # - The key is the agenix file secrets/cassini-hub-polystrata.age, the same key
 #   Minty's PolyStrata takes. systemd hands it to the server; it is never in
 #   the store, on a command line or in a log.
@@ -120,7 +120,7 @@ let
         gpus_asked = true;
         open_browser = false;
         env.STRATA_POLY_MIRROR = "0";
-        idle_unload_s = cfg.idleUnload;
+        idle_unload_s = server.idleUnload;
         min_free_vram_mib = 4500;
         args = [
           "--model"
@@ -213,6 +213,10 @@ in
               type = lib.types.ints.positive;
               description = "The longest conversation, in tokens.";
             };
+            idleUnload = lib.mkOption {
+              type = lib.types.ints.unsigned;
+              description = "Seconds without a request before the model leaves the card. 0 keeps it loaded.";
+            };
             extraArgs = lib.mkOption {
               type = lib.types.listOf lib.types.str;
               default = [ ];
@@ -221,11 +225,6 @@ in
           };
         }
       );
-    };
-    idleUnload = lib.mkOption {
-      type = lib.types.ints.unsigned;
-      default = 120;
-      description = "Seconds without a request before the model leaves the card. 0 keeps it loaded.";
     };
     seedDir = lib.mkOption {
       type = lib.types.nullOr lib.types.str;

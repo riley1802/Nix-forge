@@ -11,6 +11,7 @@
     gpu = 1;
     port = 8091;
     context = 128 * 1024;
+    idleUnload = 2 * 60; # like Minty's Qwen4
     # Reads prompts about 2.6 times faster on this card, which has no tensor cores.
     extraArgs = [ "--prompt-int8" ];
   };
