@@ -28,14 +28,15 @@ modules/media/                    Sonarr, Radarr, Lidarr, Bazarr, Prowlarr, Seer
                                   and the shared media directories
 modules/monitoring/               Homepage, What's running, status-pages
 modules/apps/                     Immich, FreshRSS, Vaultwarden, n8n, n8n-export, ntfy
-modules/agents/                   Claude Remote Control, Crawl4AI, SearXNG, T3 Code
+modules/agents/                   Claude Remote Control, Crawl4AI, Qwen4 (one server per
+                                  NVIDIA card), SearXNG, T3 Code
 modules/dev/                      Android testing, the `nix dev` shell, the GitHub runner,
                                   Ledger Rush's signing key and release runner
 modules/desktop/                  Plasma, Chrome DNS policy, KDE Connect, RustDesk, OpenLogi
 modules/network/                  Tailscale, DNS, SSH, NetworkManager, PIA, firewall
 modules/gaming/                   the Rust server
 agent-skills/                     skills for Riley's local agents, linked in on Minty
-packages/                         Lidarr build, agy
+packages/                         Lidarr build, agy, PolyStrata
 .github/workflows/check.yml       lint, build, promote on the nix-forge runner
 tools/nixctl.sh                   the nixctl command
 AGENTS.md                         short nixctl loader for agents

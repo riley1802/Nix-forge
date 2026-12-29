@@ -66,6 +66,10 @@
   my.agents.t3code.enable = true; # T3 Code: agents control plane for phone and voice, Qwen4 from PolyStrata through OpenCode, HTTPS on :3773 through Tailscale Serve, pairing sign-in
   my.agents.searxng.enable = true; # SearXNG: private search for agents, HTTPS on :8888 through Tailscale Serve, JSON on
   my.agents.crawl4ai.enable = true; # Crawl4AI: web pages to Markdown for agents, Podman, HTTPS on :11235 through Tailscale Serve, token sign-in
+  my.agents.qwen4-3050.enable = true; # Qwen4 on the RTX 3050, 256K context: PolyStrata, HTTPS on :8090 through Tailscale Serve, key sign-in
+  my.agents.qwen4-1660.enable = true; # Qwen4 on the GTX 1660 SUPER, 128K context: PolyStrata, HTTPS on :8091 through Tailscale Serve, key sign-in
+  # The benchmark's copy of the model files; copied once. Drop this line when that folder is deleted.
+  my.agents.qwen4.seedDir = "/home/rileyt/duet-work/qwen4-desktop-trial/models-pr";
 
   # Set once at install. Never change it.
   system.stateVersion = "26.05";
