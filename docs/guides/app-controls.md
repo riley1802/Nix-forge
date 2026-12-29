@@ -40,6 +40,7 @@ systemctl restart sonarr.service
 
 ## Good to know
 - A stopped app comes back after a restart of the desktop, and may come back when a new version of this config deploys.
+- The Rust server is the exception: it runs only while Rust is open on Minty. Start gives it 2 minutes, unless Rust is open there ([guide](rust-server.md#when-it-runs)).
 - The Desktop journal starts itself again the next time something opens its page, because its socket stays on.
 - Stopping `whats-running-alert` or `ntfy-sh` also stops the phone alerts.
 

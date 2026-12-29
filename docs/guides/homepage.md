@@ -42,7 +42,7 @@ Sources: `modules/monitoring/homepage.nix`, `modules/network/tailscale.nix`, the
 | Infra | FreshRSS | https://nixos.taile9f484.ts.net:8095 | `127.0.0.1:8095` |
 | Infra | n8n | https://nixos.taile9f484.ts.net:5678 | `127.0.0.1:5678/healthz` |
 | Infra | RustDesk | (no web page: 100.84.132.3, port 21118 in the RustDesk app) | none |
-| Infra | Rust server | (no web page: in Rust press F1, `client.connect 100.84.132.3:28015`) | none |
+| Infra | Rust server | (no web page: on while Rust is open on Minty; in Rust press F1, `client.connect 100.84.132.3:28015`) | none |
 | Infra | Desktop metrics (node exporter) | https://nixos.taile9f484.ts.net:9100/metrics | `127.0.0.1:9100/metrics` |
 | Infra | Desktop journal (journal gateway) | https://nixos.taile9f484.ts.net:19531/browse | `127.0.0.1:19531/browse` |
 | Infra | Minty metrics (node exporter) | http://100.117.150.108:9100/metrics | same |

@@ -1,16 +1,17 @@
 # Rust game server
 
-**Device:** NixOS desktop (`nixos`) · **Module:** `modules/gaming/rust-server.nix` · **Last checked:** 2026-12-08
+**Device:** NixOS desktop (`nixos`) · **Module:** `modules/gaming/rust-server.nix` · **On Minty:** `minty/rust-server-watch/` · **Last checked:** 2026-12-28
 
 A Rust dedicated server with the Carbon mod framework, running as a native systemd service on the desktop. Riley picked every setting on Dec 8, 2026: Carbon, native service, everything 10000x, 3000 map with a random seed, 10 slots, Facepunch's monthly forced wipe only, tailnet only.
 
 ## At a glance
 | | |
 |---|---|
+| When it runs | Only while Rust is open on Minty. It stops 2 minutes after you close it (see [When it runs](#when-it-runs)) |
 | Join | In Rust press F1, type `client.connect 100.84.132.3:28015` |
 | Anti-cheat | Off. Easy Anti-Cheat doesn't run on Linux, so your Steam starts the game without it (Step 2) |
 | Ports | 28015/UDP game, 28017/UDP query, 28016/TCP WebRCON. All on `tailscale0` only. Nothing on the LAN or the internet |
-| Units | `rust-server.service` (the game), `rust-server-update.service` (runs before each start), `rust-server-apply.service` (runs after each start), `rust-server-rates.path` and `rust-server-rates.service`, `rust-server-wipe-restart.timer` (wipe day, 2 PM) |
+| Units | `rust-server.service` (the game), `rust-server-update.service` (runs before each start), `rust-server-apply.service` (runs after each start), `rust-server-rates.path` and `rust-server-rates.service`, `rust-server-minty.path` and `rust-server-minty.service` (the 2-minute clock), `rust-server-wipe-restart.timer` (wipe day, 2 PM); on Minty `rust-server-watch.service` (user unit) |
 | In-game commands | `/mymini`, `/fmini`, `/nomini` (minicopter); `/backpack` (144-slot backpack) |
 | Files | `/var/lib/rust-server/` (game in `server/`, about 10 GB) |
 | World save | `/var/lib/rust-server/server/server/rileys-10000x/` |
@@ -23,6 +24,37 @@ A Rust dedicated server with the Carbon mod framework, running as a native syste
 ## How it's set up
 
 Source: `modules/gaming/rust-server.nix`. Turned on in `hosts/nixos/default.nix` with `my.gaming.rust-server.enable = true;`.
+
+### When it runs
+
+Riley's pick, Dec 28 2026: "Minty is the key. If Minty is not running Rust, it does not turn on." The server sat empty most of the time and was the biggest memory user on the desktop: 3.2 GB of RAM and 2.0 GB of swap, plus about a third of a CPU core, with nobody on it.
+
+1. **You press Play in Steam on Minty.** `rust-server-watch` there looks at the process list every 2 seconds. It sees Steam's wrapper for Rust (`reaper SteamLaunch AppId=252490`), which is there before the game itself, so the server gets a head start. The launch option from Step 2 stays as it is.
+2. **Minty tells the desktop.** It opens one SSH connection as `rileyt` to `rust-server-minty-open`, and sends a line every 15 seconds. Each line touches `/run/rust-server-minty/open`.
+3. **The desktop starts the server.** `rust-server-minty.path` notices the file and starts the clock, `rust-server-minty.service`, which starts `rust-server`.
+4. **You close Rust.** The lines stop. 2 minutes after the last one the clock stops the server, which saves the world first. Opening Rust again within the 2 minutes keeps it up.
+
+Good to know:
+- The clock runs on the desktop, so the server also stops if Minty crashes, sleeps or loses its network. A drop shorter than about 2 minutes changes nothing: Minty connects again by itself.
+- Minty is the only key. A start any other way (the Start button on Minty, `systemctl start`) runs the same clock, and ends after 2 minutes if Rust isn't open on Minty.
+- It counts whether **Rust** is open, not whether you're on this server. Playing on another server keeps this one up too.
+- Other players don't keep it up.
+- While the server is off, its world stands still: nothing smelts, grows or decays.
+- What's running doesn't list a sleeping server as a problem, because the server no longer starts at boot. A crash still reaches your phone.
+
+**Timing**, from the desktop's log: 37 seconds from start to `Server startup complete` when it updated under an hour ago; 55 and 67 seconds with the update check (Dec 26 and 27). Wipe day takes longer.
+
+**Turn it on, once, on Minty**, after the desktop has deployed the change. In your Nix-forge clone:
+
+```sh
+git -C ~/Nix-forge pull
+```
+
+```sh
+bash ~/Nix-forge/minty/rust-server-watch/install.sh
+```
+
+**Check:** it ends in `RESULT: OK`. Until this is done, nothing starts the server for longer than 2 minutes.
 
 ### The three steps at every start
 
@@ -105,7 +137,7 @@ Before Dec 8 2026 the server restarted itself to load new values, and the RCON r
 
 ### Step 1: First start
 
-**Do:** nothing. Comin deploys the merge and the server starts on its own.
+**Do:** open Rust on Minty. (Before Dec 28 2026 the server started by itself after the deploy.)
 
 **What and why:** the first start downloads about 10 GB and generates a 3000 map, then `rust-server-apply` loads the rates without a restart. Expect 20 to 40 minutes before you can join.
 
@@ -171,6 +203,8 @@ pkexec grep ownerid /var/lib/rust-server/server/server/rileys-10000x/cfg/users.c
 
 ### Step 4: Let a friend in
 
+The server is only on while Rust is open on **your** Minty. If you close Rust, a friend who is still playing is dropped 2 minutes later.
+
 **Do:** in the Tailscale admin console, open the desktop (`nixos`) and choose **Share**. Send the link to your friend. They need their own Tailscale account and the Tailscale app.
 
 **What and why:** sharing gives them this one machine, not your whole tailnet, and doesn't add them as a user. To limit them to the game port, add a grant to the tailnet policy for `autogroup:shared` with only `udp:28015` and `udp:28017`.
@@ -186,8 +220,11 @@ pkexec grep ownerid /var/lib/rust-server/server/server/rileys-10000x/cfg/users.c
 | Save now | `pkexec rust-rcon 'server.save'` |
 | Restart | `pkexec systemctl restart rust-server` (installs Rust and Carbon updates too, unless it updated under an hour ago; missing plugins download either way) |
 | Restart and force an update | `pkexec systemctl start rust-server-wipe-restart` (same as wipe day; does nothing if the server is stopped) |
-| Stop | `pkexec systemctl stop rust-server` |
-| Keep it off at boot | set `my.gaming.rust-server.enable = false;` (files stay) |
+| Stop | `pkexec systemctl stop rust-server`. It stays off until Rust has been closed for 2 minutes and is opened again |
+| Start without Minty | `pkexec systemctl start rust-server` runs it for 2 minutes only; it needs Rust open on Minty to stay up |
+| Is Minty watching | on Minty: `journalctl --user -u rust-server-watch -n 20 --no-pager` |
+| Why it started or stopped | `journalctl -u rust-server-minty -n 20 --no-pager` |
+| Turn the server off for good | set `my.gaming.rust-server.enable = false;` (files stay) |
 | List plugins | `pkexec rust-rcon 'c.plugins'` |
 | List Carbon modules | `pkexec rust-rcon 'c.modules'` |
 | Did the after-start reload work | `pkexec journalctl -u rust-server-apply -n 80 --no-pager` (ends with a table: `GatherManager` and `StackManager` `True`) |
@@ -206,7 +243,7 @@ pkexec cat /var/lib/rust-server/rcon-password
 Riley's pick: Facepunch's monthly forced wipe only. There is no extra wipe timer.
 
 - Facepunch's forced wipe is the first Thursday of each month, around 1 PM Central. The update changes the save format, so the old map and blueprints stop loading.
-- The server only picks up an update when it restarts. So `rust-server-wipe-restart.timer` restarts it on wipe day, the first Thursday of the month at 2 PM Central (Riley's pick, Dec 8 2026). The restart clears the one-hour mark and runs `rust-server-update` first, which installs the new Rust build and Carbon's matching one. If the server is stopped at that time, it stays stopped.
+- The server only picks up an update when it restarts. So `rust-server-wipe-restart.timer` restarts it on wipe day, the first Thursday of the month at 2 PM Central (Riley's pick, Dec 8 2026). The restart clears the one-hour mark and runs `rust-server-update` first, which installs the new Rust build and Carbon's matching one. If the server is stopped at that time, which is usual now that it only runs with Rust open on Minty, it stays stopped: your next start installs the update and makes the new map, so that start takes longer.
 - Next wipe-day restarts: Jan 7, Feb 4, Mar 4 and Apr 1, 2027, all at 2 PM.
 - If Facepunch ships late (after 2 PM) and friends get a version error, run the wipe-day restart again by hand:
 
@@ -227,6 +264,7 @@ systemctl list-timers rust-server-wipe-restart --no-pager
 
 - **A rate:** change the value in `modules/gaming/rust-server.nix` (the `rate` line covers all of them; the jq filters in `rust-server-rates` show each key), merge, then restart. Editing the JSON on disk by hand works until the next start, which puts the module's value back.
 - **A setting from the table above:** change the `start` script in the module.
+- **The 2 minutes:** set `my.gaming.rust-server.stopAfter` (seconds) in `hosts/nixos/default.nix`. Keep it above 60, or a short network drop could stop the server mid-game.
 - **Update one plugin:** delete it, then restart with a forced update:
 
 ```sh
@@ -245,6 +283,8 @@ pkexec systemctl start rust-server-wipe-restart
 | Symptom | Check | Fix |
 |---|---|---|
 | Can't connect | `systemctl status rust-server`; is Tailscale on for your PC? | Wait for `Server startup complete`; `tailscale status` on both ends |
+| The server doesn't start when you open Rust | On Minty: `systemctl --user status rust-server-watch --no-pager` and its log (Day to day) | Not running: `bash minty/rust-server-watch/install.sh`. Log says the connection ended: check Tailscale on both computers, then `ssh rileyt@nixos.taile9f484.ts.net rust-server-minty-open </dev/null` on Minty should end quietly |
+| The first connect fails | `journalctl -u rust-server -n 5 --no-pager` | The server needs 40 to 70 seconds from opening Rust. Wait for `Server startup complete`, then connect again |
 | "Wrong version" after a Thursday | Facepunch updated after the 2 PM restart, or mid-month | `pkexec systemctl start rust-server-wipe-restart` |
 | Rates are 1x (5 wood a rock hit) | `journalctl -u rust-server-apply -n 40` | The module table should show `GatherManager` `True` with a fire count after you hit a tree. `False`: run `pkexec rust-rcon 'c.setmodule GatherManager 1'`. A line `could not read`: the file was mid-write, restart once. Also `grep -c '"Override Gather Amounts": true' /var/lib/rust-server/server/carbon/data/BetterLoot/GatherRates.json` should print 0; if not, BetterLoot is setting gather (see "Why gather was 1x") |
 | `rust-rcon` says `Connection refused` | `journalctl -u rust-server -b \| grep -i 'rcon'` | `RCON password is very insecure, RCON is disabled` means the game got no password. It's passed on the start line (`+rcon.password`), because Rust sets up RCON before it reads `server.cfg`. The journal drops any line with `rcon.password` in it, so the password never lands in the log |
@@ -261,8 +301,18 @@ pkexec systemctl start rust-server-wipe-restart
 
 ## Remove
 
-1. Set `my.gaming.rust-server.enable = false;` in `hosts/nixos/default.nix` and merge. The units, the firewall rules and the Homepage card go with it (the card is in `rust-server.nix`).
-2. The files stay in `/var/lib/rust-server`. Deleting them deletes the world and the RCON password; ask first.
+1. On Minty, turn the watcher off and delete its two files:
+
+   ```sh
+   systemctl --user disable --now rust-server-watch.service
+   ```
+
+   ```sh
+   rm ~/.config/systemd/user/rust-server-watch.service ~/.local/lib/rust-server-watch/rust_server_watch.py
+   ```
+
+2. Set `my.gaming.rust-server.enable = false;` in `hosts/nixos/default.nix` and merge. The units, the firewall rules and the Homepage card go with it (the card is in `rust-server.nix`).
+3. The files stay in `/var/lib/rust-server`. Deleting them deletes the world and the RCON password; ask first.
 
 ## Tested
 
@@ -309,6 +359,14 @@ Not yet run on the desktop:
 - The wipe-day timer was checked with `systemd-analyze calendar` (next: Thu Jan 7 2027, 2 PM CST), not run.
 - The password is on the game's command line, so any local account can see it with `ps`. The desktop has one user, and RCON is open on the tailnet only.
 
+Dec 28 2026, for "only while Rust is open on Minty":
+- In a test machine (`checks/rust-server-minty.nix`), with a stand-in for the game and a 12-second limit: off after a boot; starts at Minty's first line; stays up past the limit while the lines come; stops after the limit once they end; starts again; a Stop by hand holds; a start without Minty ends by itself; nothing is left failed.
+- The watcher's own tests (`checks/rust-server-watch.nix`), with a made-up process list and a stand-in for SSH.
+- On Minty, run by hand and not installed: with MX Bikes open and its app ID in place of Rust's, it saw the game and its lines reached the desktop over the real SSH connection, about 16 seconds apart. With Rust closed it stayed quiet. One look takes about 7 ms of CPU.
+- The desktop's whole system builds with the change.
+
+Not tested yet: opening Rust itself on Minty, the real server starting and stopping this way, how long Rust's client keeps trying while the server loads, and a Minty crash mid-game.
+
 ## History
 
 | Date | PR | What changed |
@@ -320,3 +378,4 @@ Not yet run on the desktop:
 | Dec 8 2026 | 95 | New plugins download even within the hour; grants after reloads; BetterLoot's gather overrides off (gather now 10000x) |
 | Dec 8 2026 | 96 | Owners set in Nix-forge (Step 3); guide brought up to date |
 | Dec 8 2026 | this one | Step 3's owner check fixed (`noclip`, not bare `ownerid`) |
+| Dec 28 2026 | this one | Runs only while Rust is open on Minty; stops 2 minutes after |
