@@ -550,6 +550,46 @@ let
         | jq -r 'select(.Identifier == 4242) | .Message'
     '';
   };
+
+  # Runs before every stop, whoever asks for it. The game doesn't save when it
+  # is told to quit: both stops on Dec 28 2026 logged no save, and the next
+  # start loaded the last autosave, over 9 minutes old.
+  save = pkgs.writeShellApplication {
+    name = "rust-server-save";
+    runtimeInputs = with pkgs; [
+      coreutils
+      gnugrep
+      systemd
+      rcon
+    ];
+    text = ''
+      # systemd also runs this after a crash. Then there is no game to ask.
+      [ -n "''${MAINPID:-}" ] || exit 0
+      logged() { # $1 = text, then journalctl arguments; this run's log only
+        local text=$1
+        shift
+        # No grep -q: it quits early, and pipefail counts that as a failure.
+        journalctl -q -o cat --no-pager "_SYSTEMD_INVOCATION_ID=$INVOCATION_ID" "$@" | grep -F "$text" >/dev/null
+      }
+      # A world that is still loading must not be written over the good save.
+      if ! logged 'Server startup complete'; then
+        echo "rust-server-save: still starting, nothing to save"
+        exit 0
+      fi
+      since=$(date +%s)
+      # The reply is dropped, so the check below sees only the game's own line.
+      rust-rcon server.save >/dev/null || echo "rust-server-save: RCON did not answer"
+      for _ in $(seq 60); do
+        if logged 'Saving complete' --since "@$since"; then
+          echo "rust-server-save: the world is on disk"
+          exit 0
+        fi
+        sleep 1
+      done
+      # Never keeps the server from stopping.
+      echo "rust-server-save: no finished save within a minute, stopping anyway"
+    '';
+  };
 in
 {
   options.my.gaming.rust-server = {
@@ -654,7 +694,9 @@ in
             Restart = "on-failure";
             RestartSec = "30s";
             TimeoutStartSec = "2h"; # covers the update unit on a first install
-            # Rust saves the world when it gets SIGINT, like Ctrl+C at the console.
+            # Save first and wait for it; "+" is root, to read the log and
+            # the RCON password. Then SIGINT, like Ctrl+C at the console.
+            ExecStop = "+${lib.getExe save}";
             KillSignal = "SIGINT";
             # The game prints its command line and each +convar at start,
             # which would put the RCON password in the journal. journald
