@@ -20,6 +20,7 @@
 #   The server picks up Facepunch's update only when it restarts, so it
 #   restarts itself on wipe day, the first Thursday of the month at 2 PM
 #   Central (Riley's pick, Dec 8 2026). Facepunch ships around 1 PM.
+#   Only if it is running then; otherwise its next start updates.
 # - Reach: tailnet only. Game, query and RCON ports open on tailscale0 only.
 #   No port forward, no LAN.
 # - Easy Anti-Cheat off (Riley's ask, Dec 8 2026). Facepunch's launcher
@@ -50,6 +51,18 @@
 #   rust-server-apply (after each start) reloads Carbon's two modules and
 #   the plugins over RCON and grants the plugin permissions; a path unit
 #   reloads whatever changes while the game runs. No restarts.
+#
+# When it runs (Riley's pick, Dec 28 2026): only while Rust is open on Minty.
+# - It doesn't start at boot. A watcher on Minty (minty/rust-server-watch)
+#   notices Rust and keeps one SSH line open to rust-server-minty-open here,
+#   which touches a file every 15 seconds while the game is open.
+# - rust-server-minty.path sees the first touch and starts
+#   rust-server-minty.service, the clock: it starts the game server, and stops
+#   it once the file has gone 2 minutes without a touch. The clock runs here,
+#   so the server also stops when Minty crashes, sleeps or loses its network.
+# - Minty is the only key. The clock runs beside every start, so one made any
+#   other way (the Start button, systemctl) also ends after 2 minutes without
+#   Rust open on Minty. Other players don't keep it up.
 #
 # Facepunch: 12 GB RAM and 15 GB disk recommended
 # (https://wiki.facepunch.com/rust/Creating-a-server).
@@ -95,6 +108,64 @@ let
   gamePort = 28015; # UDP, players
   rconPort = 28016; # TCP, WebRCON
   queryPort = 28017; # UDP, server browser query
+
+  # Minty's sign of life. In /run, so a reboot forgets it.
+  mintyDir = "/run/rust-server-minty";
+  mintyFile = "${mintyDir}/open";
+
+  # Minty's end of the line (over SSH, as the login user). It sends a line
+  # every 15 seconds while Rust is open there. A dropped connection can leave
+  # this running with nobody behind it, so silence ends it.
+  mintyOpen = pkgs.writeShellApplication {
+    name = "rust-server-minty-open";
+    runtimeInputs = [ pkgs.coreutils ];
+    text = ''
+      while IFS= read -r -t 60 _; do
+        touch ${mintyFile}
+      done
+    '';
+  };
+
+  # The clock. It starts the server once per run, so a Stop by hand holds
+  # until Rust has been closed for the limit and is opened again.
+  mintyClock = pkgs.writeShellApplication {
+    name = "rust-server-minty-clock";
+    runtimeInputs = with pkgs; [
+      coreutils
+      systemd
+    ];
+    text = ''
+      limit=${toString cfg.stopAfter}
+      open() { # Minty said so within the limit
+        local seen
+        seen=$(stat -c %Y ${mintyFile} 2>/dev/null || echo 0)
+        [ $(($(date +%s) - seen)) -lt "$limit" ]
+      }
+      while :; do
+        begin=$(date +%s)
+        asked=
+        while :; do
+          if open; then
+            if [ -z "$asked" ]; then
+              echo "Rust is open on Minty: starting the server"
+              # A fresh set of tries, if the last run ended in failures.
+              systemctl reset-failed rust-server.service 2>/dev/null || true
+              # No waiting: the update and the map load take a while.
+              systemctl start --no-block rust-server.service
+              asked=1
+            fi
+          elif [ $(($(date +%s) - begin)) -ge "$limit" ]; then
+            break
+          fi
+          sleep 5
+        done
+        echo "Rust has not been open on Minty for $limit seconds: stopping the server"
+        systemctl stop rust-server.service
+        # Opened again while the world was saving: go round once more.
+        open || exit 0
+      done
+    '';
+  };
 
   carbonUrl = "https://github.com/CarbonCommunity/Carbon/releases/download/production_build/Carbon.Linux.Release.tar.gz";
   plugins = [
@@ -481,8 +552,14 @@ let
   };
 in
 {
-  options.my.gaming.rust-server.enable =
-    lib.mkEnableOption "Rust dedicated server with Carbon, 10000x, tailnet only";
+  options.my.gaming.rust-server = {
+    enable = lib.mkEnableOption "Rust dedicated server with Carbon, 10000x, tailnet only";
+    stopAfter = lib.mkOption {
+      type = lib.types.ints.positive;
+      default = 120; # Riley's pick, Dec 28 2026
+      description = "Seconds the server stays up after Rust was last open on Minty.";
+    };
+  };
 
   config = lib.mkIf cfg.enable {
     # Homepage card (monitoring/homepage); the number keeps its place on the page.
@@ -490,7 +567,7 @@ in
       # Not a web page: friends join from Rust's F1 console.
       (hp.card "Rust server" {
         icon = hp.icon "gamepad-variant";
-        description = "Rust 10000x: F1, client.connect ${hp.desktopIp}:28015";
+        description = "Rust 10000x, on while Rust is open on Minty: F1, client.connect ${hp.desktopIp}:28015";
       })
     ];
 
@@ -505,7 +582,10 @@ in
       message = "gaming/rust-server: owner ${o.name}'s id must be a SteamID64 (17 digits starting 7656)";
     }) owners;
 
-    environment.systemPackages = [ rcon ];
+    environment.systemPackages = [
+      rcon
+      mintyOpen
+    ];
 
     users.users.${user} = {
       isSystemUser = true;
@@ -543,7 +623,8 @@ in
 
         rust-server = {
           description = "Rust dedicated server (Carbon, 10000x, tailnet only)";
-          wantedBy = [ "multi-user.target" ];
+          # No wantedBy: only the clock starts it, not the boot. That also keeps
+          # What's running from calling a sleeping server a problem.
           # A start that keeps failing gives up after 5 tries in 15 minutes
           # and shows as failed (the deploy check sees it), instead of looping.
           startLimitIntervalSec = 900;
@@ -552,6 +633,7 @@ in
           wants = [
             "rust-server-update.service"
             "network-online.target"
+            "rust-server-minty.service" # the clock, whoever started the server
           ];
           after = [
             "rust-server-update.service"
@@ -579,6 +661,16 @@ in
             # drops any line of this unit that names it.
             LogFilterPatterns = "~rcon\\.password";
             TimeoutStopSec = "3min";
+          };
+        };
+
+        # Started by the path unit below at Minty's first sign of life, and by
+        # any start of the server. Ends itself after stopping the server.
+        rust-server-minty = {
+          description = "Rust server: keep it running while Rust is open on Minty";
+          serviceConfig = {
+            ExecStart = lib.getExe mintyClock;
+            Restart = "on-failure";
           };
         };
 
@@ -616,9 +708,15 @@ in
           description = "Rust server: reload modules and grant permissions after start";
           wantedBy = [ "rust-server.service" ];
           after = [ "rust-server.service" ];
+          # Stop with the server, instead of waiting 40 minutes for a start
+          # that was called off.
+          partOf = [ "rust-server.service" ];
           serviceConfig = {
             Type = "oneshot";
             ExecStart = "${lib.getExe rates} start";
+            # Being called off is not a failure. Without this systemd says it is
+            # for a oneshot, and What's running would tell the phone.
+            SuccessExitStatus = "SIGTERM 143";
             TimeoutStartSec = "45min";
           };
         };
@@ -635,6 +733,18 @@ in
           Persistent = false; # a missed wipe day is picked up at the next start anyway
           Unit = "rust-server-wipe-restart.service";
         };
+      };
+
+      # Minty's file belongs to the login user, whose SSH line touches it.
+      tmpfiles.settings.rust-server-minty.${mintyDir}.d = {
+        user = config.my.user;
+        group = "users";
+        mode = "0755";
+      };
+
+      paths.rust-server-minty = {
+        wantedBy = [ "multi-user.target" ];
+        pathConfig.PathChanged = mintyFile;
       };
 
       paths.rust-server-rates = {

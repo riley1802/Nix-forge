@@ -1,0 +1,13 @@
+# Tells the desktop while Rust is open here, so its Rust server runs only
+# then. Installed to ~/.config/systemd/user by install.sh.
+#   journalctl --user -u rust-server-watch -n 20
+[Unit]
+Description=Starts the desktop's Rust server while Rust is open here
+
+[Service]
+ExecStart=/usr/bin/python3 %h/.local/lib/rust-server-watch/rust_server_watch.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

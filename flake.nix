@@ -70,6 +70,18 @@
         whats-running-unit = import ./checks/whats-running-unit.nix {
           pkgs = nixpkgs.legacyPackages.x86_64-linux;
         };
+        # The Rust server runs only while Rust is open on Minty: its units in a
+        # test VM, and the watcher's own tests.
+        rust-server-minty = import ./checks/rust-server-minty.nix {
+          # The module names SteamCMD, which is unfree; the test never runs it.
+          pkgs = import nixpkgs {
+            system = "x86_64-linux";
+            config.allowUnfree = true;
+          };
+        };
+        rust-server-watch = import ./checks/rust-server-watch.nix {
+          pkgs = nixpkgs.legacyPackages.x86_64-linux;
+        };
       };
       formatter.x86_64-linux = nixpkgs.legacyPackages.x86_64-linux.nixpkgs-fmt;
     };

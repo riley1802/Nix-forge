@@ -26,7 +26,7 @@ description: "Use when a task touches the base of Riley's NixOS desktop rather t
 | Backup | none | | No off-site backup of anything. Vaultwarden, Immich and the databases exist on this desktop only (n8n workflows and Vaultwarden also have a nightly copy on the same machine) |
 | Claude Remote Control | `claude-remote-control` (user unit) | `systemctl --user status claude-remote-control` | How Riley's Claude chats work on this machine |
 | RustDesk | autostart at login | `pgrep -af rustdesk` | Remote screen from the phone, tailnet only |
-| Rust game server | `rust-server` | `journalctl -u rust-server -n 50 --no-pager` | Carbon, 10000x, tailnet only, `100.84.132.3:28015`. RCON password file: never print it |
+| Rust game server | `rust-server` | `journalctl -u rust-server -n 50 --no-pager` | Runs only while Rust is open on Minty, so off is normal. Carbon, 10000x, tailnet only, `100.84.132.3:28015`. RCON password file: never print it |
 
 ## Doing things
 

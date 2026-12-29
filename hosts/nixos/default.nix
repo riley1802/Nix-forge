@@ -21,7 +21,7 @@
   my.dev.android-testing.remoteAgentKeys = [
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIb6mq8UdY2XbD9OmlvOPd9c0bVdZSXLmX1rCir8HDRi overnight-phone"
   ];
-  my.gaming.rust-server.enable = true; # Rust server with Carbon, everything 10000x, tailnet only (Riley, Dec 8 2026)
+  my.gaming.rust-server.enable = true; # Rust server with Carbon, everything 10000x, tailnet only (Riley, Dec 8 2026); runs only while Rust is open on Minty
   my.monitoring.status-pages.enable = true;
   my.desktop.openlogi.enable = true; # OpenLogi: Logitech MX Master 4 support (https://openlogi.org)
   my.desktop.chrome.enable = true; # Chrome/Chromium DNS policy tweaks for this machine
