@@ -127,4 +127,9 @@ On Dec 31, 2026, before the first deploy: this module in a test virtual machine 
 - **Spoken replies:** the address it hands out for them was its home-network one.
 - **Kept out:** the same request from another network timed out.
 
-**Not tested:** a real Echo Dot, any speech, and the phone app.
+**SwitchBot and Bluetooth, later the same day:** the same test machine with a pretend Bluetooth adapter, switched from the old setup to this one while running, like a deploy.
+- **Bluetooth:** the service started by itself, and Home Assistant's Bluetooth entry went to loaded. The adapter wasn't discoverable and wouldn't pair.
+- **SwitchBot Cloud:** its form opens and asks for the token and secret.
+- **orjson:** in the exact package the desktop runs, `import orjson` loads meteorjson 3.13.0, the repaired copy from Trail of Bits, who found the holes. No known hole is listed for it.
+
+**Not tested:** any speech, the phone app, and a real SwitchBot device or the desktop's own adapter.
