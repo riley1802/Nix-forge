@@ -60,7 +60,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Flake check (evaluates every output)
-        run: nix flake check --show-trace
+        run: nix flake check --show-trace --print-build-logs
       - name: Build the desktop system (no switch)
         run: >
           nix build --print-build-logs --no-link

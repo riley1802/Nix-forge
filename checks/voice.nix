@@ -81,6 +81,7 @@ pkgs.testers.runNixOSTest {
     for port in (10200, 10300, 8092, 8090):
         desktop.wait_for_open_port(port, timeout=300)
 
+    print(desktop.succeed("grep -m1 'model name' /proc/cpuinfo; nproc"))
     with subtest("Moonshine understands real speech"):
         print(desktop.succeed(
             "voice-check --no-brain --max-wrong 0.08 --wav ${speech} --expect '${words}' 2>&1", timeout=300))

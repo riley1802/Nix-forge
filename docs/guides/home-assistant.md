@@ -45,12 +45,12 @@ Do this after TECHO5 is on the Dot and the Dot is on the home Wi-Fi.
 4. **Not found?** Press **Add integration**, choose **ESPHome**, and type the Dot's address, port `6053`, then the key.
 
 ### Add SwitchBot
-1. **Cloud first, it finds everything.** Open **Settings**, **Devices & services**, press **Add integration** and choose **SwitchBot**, then **SwitchBot Cloud**. Paste the token and secret from the SwitchBot app there and nowhere else.
-   Check: your Hub, plugs and other devices are listed under **SwitchBot Cloud**.
-2. **Bluetooth, for the ones in range.** SwitchBot devices this desktop can hear show up by themselves under **Discovered**. Press **Add** on the ones you want.
-   Check: the device page shows a value, like a plug's watts.
+1. **Bluetooth first: local, no account.** Open **Settings**, **Devices & services**. SwitchBot devices this desktop can hear show up by themselves under **Discovered**. Press **Add** on the ones you want.
+   Check: the device page shows a value, like a plug's watts. Your Hub 2 and both plugs work this way from the desktop (Dec 31, 2026).
+2. **Cloud, only for what's out of range.** Press **Add integration** and choose **SwitchBot**, then **SwitchBot Cloud**. Paste the token and secret from the SwitchBot app there and nowhere else.
+   Check: your devices are listed under **SwitchBot Cloud**.
 
-A device added both ways shows up twice. Keep the Bluetooth one if it's in range: it's faster and works with no internet. The cloud one checks in with SwitchBot every so often, and only works while their servers do.
+A device added both ways shows up twice. Keep the Bluetooth one: it's faster and works with no internet. The cloud one asks SwitchBot's servers about every 10 minutes, and only works while they do.
 
 Asking it things out loud: [Voice assistant](voice.md).
 
@@ -132,4 +132,8 @@ On Dec 31, 2026, before the first deploy: this module in a test virtual machine 
 - **SwitchBot Cloud:** its form opens and asks for the token and secret.
 - **orjson:** in the exact package the desktop runs, `import orjson` loads meteorjson 3.13.0, the repaired copy from Trail of Bits, who found the holes. No known hole is listed for it.
 
-**Not tested:** any speech, the phone app, and a real SwitchBot device or the desktop's own adapter.
+- **For real:** after the deploy, Riley added the Hub 2 and both plugs over the desktop's own Bluetooth, and they work.
+
+Speech has its own tests: [Voice assistant](voice.md#tested).
+
+**Not tested:** the phone app, and SwitchBot Cloud with a real account.
