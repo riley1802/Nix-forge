@@ -193,6 +193,16 @@ This is how a change to the config reaches the desktop: you push to the `staging
 - **Key file:** `secrets/github-deploy-status.age` (decrypted to `/run/agenix/github-deploy-status`, root-only); `/run/agenix/ntfy-passwords` for the failure push
 - **Full guide:** [guides/gitops-and-deploys.md](guides/gitops-and-deploys.md)
 
+### Home Assistant
+Home Assistant is the local smart-home hub. The Echo Dot running TECHO5 connects to it. It needs your login before anything else: whoever opens it first owns it.
+
+- **Where:** NixOS desktop (`nixos`); http://100.84.132.3:8123 (tailnet), http://192.168.50.101:8123 (home network, for the Dot)
+- **Unit:** `home-assistant.service`
+- **Restart:** `pkexec systemctl restart home-assistant.service`
+- **Health:** `systemctl status home-assistant.service --no-pager`
+- **Key file:** none in the repo; the login and the Dot's key are in `/var/lib/hass`
+- **Full guide:** [guides/home-assistant.md](guides/home-assistant.md)
+
 ### Homepage
 Homepage is your start page: every service on the tailnet in one place, with a status dot on each card (hover it for the response time), storage and CPU temperature on top, and live Jellyfin, Immich and qBittorrent numbers.
 

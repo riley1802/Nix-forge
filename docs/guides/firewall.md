@@ -45,6 +45,9 @@ Ports open right now (from the modules that are on in `hosts/nixos/default.nix`)
 | tailscale0 | 9696 | TCP | Prowlarr | `media/prowlarr.nix` |
 | enp132s0 | 1714–1764 | TCP and UDP | KDE Connect | `desktop/kdeconnect.nix` |
 | enp132s0 | 8096 | TCP | Jellyfin on home Wi-Fi | `media/jellyfin.nix` |
+| tailscale0 | 8123 | TCP | Home Assistant | `apps/home-assistant.nix` |
+| enp132s0, IPv4 from 192.168.50.0/24 only | 8123 | TCP | Home Assistant, for the Echo Dot | `apps/home-assistant.nix` |
+| enp132s0, IPv4 from 192.168.50.0/24 only | 5353 | UDP | Home Assistant finding the Echo Dot (mDNS) | `apps/home-assistant.nix` |
 | pia | the forwarded torrent port | TCP and UDP | qBittorrent | `network/pia.nix` (added at run time) |
 
 Notes:
