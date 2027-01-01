@@ -27,7 +27,8 @@ modules/media/                    Sonarr, Radarr, Lidarr, Bazarr, Prowlarr, Seer
                                   qBittorrent, Cleanuparr, Jellyfin, lidarr-drive,
                                   and the shared media directories
 modules/monitoring/               Homepage, What's running, status-pages
-modules/apps/                     Immich, FreshRSS, Vaultwarden, n8n, n8n-export, ntfy
+modules/apps/                     Immich, FreshRSS, Vaultwarden, n8n, n8n-export, ntfy,
+                                  Home Assistant
 modules/agents/                   Claude Remote Control, Crawl4AI, Qwen4 (one server per
                                   NVIDIA card), SearXNG, T3 Code
 modules/dev/                      Android testing, the `nix dev` shell, the GitHub runner,

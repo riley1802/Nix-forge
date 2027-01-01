@@ -41,6 +41,7 @@ Sources: `modules/monitoring/homepage.nix`, `modules/network/tailscale.nix`, the
 | Infra | Vaultwarden | https://nixos.taile9f484.ts.net:8222 | `127.0.0.1:8222/alive` |
 | Infra | FreshRSS | https://nixos.taile9f484.ts.net:8095 | `127.0.0.1:8095` |
 | Infra | n8n | https://nixos.taile9f484.ts.net:5678 | `127.0.0.1:5678/healthz` |
+| Infra | Home Assistant | http://100.84.132.3:8123 | `127.0.0.1:8123/manifest.json` |
 | Infra | RustDesk | (no web page: 100.84.132.3, port 21118 in the RustDesk app) | none |
 | Infra | Rust server | (no web page: on while Rust is open on Minty; in Rust press F1, `client.connect 100.84.132.3:28015`) | none |
 | Infra | Desktop metrics (node exporter) | https://nixos.taile9f484.ts.net:9100/metrics | `127.0.0.1:9100/metrics` |
@@ -67,6 +68,8 @@ Added Dec 8, 2026: SearXNG and Crawl4AI (the local research tools you picked for
 Added Dec 23, 2026: T3 Code (the agents control plane for phone and voice), see [T3 Code](t3code.md).
 
 Added Dec 29, 2026: Qwen4 on the 3050 and on the 1660, see [Qwen4 on the desktop](qwen4-desktop.md).
+
+Added Dec 31, 2026: Home Assistant, see [Home Assistant](home-assistant.md).
 
 Removed Dec 21, 2026, with the services: Nod, OpenHands, OpenHands Night.
 
