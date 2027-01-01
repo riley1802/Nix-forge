@@ -194,7 +194,7 @@ This is how a change to the config reaches the desktop: you push to the `staging
 - **Full guide:** [guides/gitops-and-deploys.md](guides/gitops-and-deploys.md)
 
 ### Home Assistant
-Home Assistant is the local smart-home hub. The Echo Dot running TECHO5 connects to it. It needs your login before anything else: whoever opens it first owns it.
+Home Assistant is the local smart-home hub. The Echo Dot running TECHO5 connects to it, and it can take your SwitchBot things over this desktop's Bluetooth or SwitchBot's cloud. It needs your login before anything else: whoever opens it first owns it.
 
 - **Where:** NixOS desktop (`nixos`); http://100.84.132.3:8123 (tailnet), http://192.168.50.101:8123 (home network, for the Dot)
 - **Unit:** `home-assistant.service`

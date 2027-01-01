@@ -21,7 +21,13 @@
 #   pick. wyoming is the connector for local ones. google_translate is left out
 #   on purpose: first-time setup would turn it on by itself, and every spoken
 #   reply would go to Google.
-# - This desktop's Bluetooth stays off. The stock module turns it on.
+# - Bluetooth: the stock module turns on BlueZ, so Home Assistant can hear
+#   SwitchBot devices through this desktop's own adapter (Riley, Dec 31 2026).
+#   BlueZ's defaults stay: other devices can't see this desktop, and nothing
+#   connects unless it is paired from this desktop.
+# - SwitchBot's token and secret are typed on the page, never here.
+# - The page's notice about orjson security holes goes by the version number.
+#   This package already loads meteorjson, the fixed copy, in orjson's place.
 # - State: /var/lib/hass (SQLite). No backup outside this computer exists.
 #
 # https://github.com/NixOS/nixpkgs/blob/nixos-26.11/nixos/modules/services/home-automation/home-assistant.nix
@@ -75,6 +81,9 @@ in
         "esphome"
         # Local speech servers, once Riley picks them.
         "wyoming"
+        # SwitchBot over this desktop's Bluetooth, and through SwitchBot's cloud.
+        "switchbot"
+        "switchbot_cloud"
       ];
       config = {
         default_config = { };
@@ -94,8 +103,6 @@ in
           || touch "${config.services.home-assistant.configDir}/$file.yaml"
       done
     '';
-
-    hardware.bluetooth.enable = lib.mkForce false;
 
     networking.firewall = {
       interfaces.tailscale0.allowedTCPPorts = [ port ];
