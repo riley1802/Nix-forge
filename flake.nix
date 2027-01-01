@@ -79,6 +79,11 @@
             config.allowUnfree = true;
           };
         };
+        # Ears, brain and voice for Home Assistant, with the real speech models
+        # and real speech, in a test VM.
+        voice = import ./checks/voice.nix {
+          pkgs = nixpkgs.legacyPackages.x86_64-linux;
+        };
         rust-server-watch = import ./checks/rust-server-watch.nix {
           pkgs = nixpkgs.legacyPackages.x86_64-linux;
         };

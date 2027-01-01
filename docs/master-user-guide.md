@@ -498,6 +498,16 @@ Vaultwarden is a Bitwarden-compatible password server.
 - **Key file:** none in this repo. Your vault is encrypted with your master password, which only you know
 - **Full guide:** [guides/vaultwarden.md](guides/vaultwarden.md)
 
+### Voice assistant
+The Echo Dot's ears, brain and voice, all on this desktop: Moonshine turns speech into text, Qwen4 answers, Piper says it. Say the Dot's wake word, or type in Home Assistant's Assist. Nothing you say leaves the house.
+
+- **Where:** NixOS desktop (`nixos`); no page of its own, pick the parts at http://100.84.132.3:8123 under **Settings**, **Voice assistants**
+- **Unit:** `moonshine.service`, `qwen4-bridge.service`, `wyoming-piper-ryan.service`
+- **Restart:** `pkexec systemctl restart moonshine.service wyoming-piper-ryan.service qwen4-bridge.service`
+- **Health:** `voice-check` runs the whole way and prints the times
+- **Key file:** `secrets/cassini-hub-polystrata.age`, Qwen4's key
+- **Full guide:** [guides/voice.md](guides/voice.md)
+
 ### What's running
 A read-only page of every service, container and listening program, who started each one and which file it came from. Red means crashed, stopped or not answering, purple means nothing in your config put it there. Same page for Minty, without the config check. On the desktop it also tells your phone (ntfy topic `uptime`) when a service crashes or stops answering, and quietly when it's back.
 
