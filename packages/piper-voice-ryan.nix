@@ -6,7 +6,6 @@
   runCommand,
   curl,
   cacert,
-  lib,
 }:
 let
   base = "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_US/ryan/high";
@@ -16,7 +15,7 @@ runCommand "piper-voice-en_US-ryan-high"
     nativeBuildInputs = [ curl ];
     SSL_CERT_FILE = "${cacert}/etc/ssl/certs/ca-bundle.crt";
     outputHashMode = "recursive";
-    outputHash = lib.fakeHash;
+    outputHash = "sha256-xAJlQd3CS4NnLDvHLNHXPNdyT584++vOyAIileq+lT4=";
     preferLocalBuild = true;
     passthru.voice = "en_US-ryan-high";
   }
