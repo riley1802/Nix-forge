@@ -21,7 +21,8 @@ Home Assistant is the local hub for smart-home things: lights, plugs, sensors an
 - **Plain HTTP, like Jellyfin.** Use the number address, not the `ts.net` name: Chrome forces HTTPS on that name. Between Tailscale devices the traffic is encrypted anyway. One thing plain HTTP costs: a browser won't let the page use its microphone.
 - **Discovery:** UDP 5353 is open on the home network. That's how Home Assistant hears the Dot announce itself.
 - **Graphics cards:** it has no access to either NVIDIA card.
-- **Bluetooth:** this desktop's Bluetooth stays off. The stock module would have turned it on.
+- **Bluetooth:** on, through this desktop's own adapter, so Home Assistant can hear SwitchBot devices nearby. Other devices can't find this desktop, and nothing connects to it unless you pair it here. Sound keeps going where it went; that changes only if you pair a headset.
+- **SwitchBot:** both ways in are installed. Bluetooth is local and needs no account. The cloud one asks SwitchBot's servers, and needs your token and secret.
 - **Speech isn't set up.** Nothing turns your voice into text or reads replies aloud until you pick what does. Google's voice, which Home Assistant normally turns on by itself, is left out, because every reply would go to Google.
 - **One expected error:** after first-time setup, **Devices & services** may show a failed **Google Translate text-to-speech** entry, because its code is left out. You can delete it.
 - **Backups:** none outside this computer, like everything else here.
@@ -42,6 +43,14 @@ Do this after TECHO5 is on the Dot and the Dot is on the home Wi-Fi.
 3. **Let it act.** Open the Dot's ESPHome entry, press **Configure**, and turn on **Allow the device to perform Home Assistant actions**.
    Check: the switch stays on after you press Submit.
 4. **Not found?** Press **Add integration**, choose **ESPHome**, and type the Dot's address, port `6053`, then the key.
+
+### Add SwitchBot
+1. **Cloud first, it finds everything.** Open **Settings**, **Devices & services**, press **Add integration** and choose **SwitchBot**, then **SwitchBot Cloud**. Paste the token and secret from the SwitchBot app there and nowhere else.
+   Check: your Hub, plugs and other devices are listed under **SwitchBot Cloud**.
+2. **Bluetooth, for the ones in range.** SwitchBot devices this desktop can hear show up by themselves under **Discovered**. Press **Add** on the ones you want.
+   Check: the device page shows a value, like a plug's watts.
+
+A device added both ways shows up twice. Keep the Bluetooth one if it's in range: it's faster and works with no internet. The cloud one checks in with SwitchBot every so often, and only works while their servers do.
 
 Asking it things out loud also needs speech-to-text and a voice: **Settings**, **Voice assistants**.
 
@@ -100,6 +109,8 @@ Set `enable` to `false` to turn it off. Delete the `lanSubnet` line to keep it t
 | The Dot isn't under Discovered | It's on another Wi-Fi network, like a guest one | Put it on the main Wi-Fi, or add it by hand (step 4) |
 | The Dot listens but says nothing | No voice is picked, or it can't reach this desktop | **Settings**, **Voice assistants**: check **Text-to-speech**. Then **Settings**, **System**, **Network**: **Local network** should be http://192.168.50.101:8123 |
 | "Recovery mode" on the page | A setting in the config file is broken | `journalctl -u home-assistant.service -b -n 50 --no-pager`, then undo the last change |
+| Bluetooth says "will retry", or a SwitchBot device never shows up | The Bluetooth service is off, blocked, or the device is out of range | `systemctl status bluetooth --no-pager`, then `bluetoothctl show` should say `Powered: yes`. Move the device closer to test range |
+| A notice says to update because of **orjson** | It looks only at the version number. The NixOS package already uses the fixed library (see [Tested](#tested)) | Open the notice and press **Ignore** |
 | An integration won't add | Its code isn't installed | [Add another kind of device](#add-another-kind-of-device) |
 
 ## Remove it
@@ -116,4 +127,9 @@ On Dec 31, 2026, before the first deploy: this module in a test virtual machine 
 - **Spoken replies:** the address it hands out for them was its home-network one.
 - **Kept out:** the same request from another network timed out.
 
-**Not tested:** a real Echo Dot, any speech, and the phone app.
+**SwitchBot and Bluetooth, later the same day:** the same test machine with a pretend Bluetooth adapter, switched from the old setup to this one while running, like a deploy.
+- **Bluetooth:** the service started by itself, and Home Assistant's Bluetooth entry went to loaded. The adapter wasn't discoverable and wouldn't pair.
+- **SwitchBot Cloud:** its form opens and asks for the token and secret.
+- **orjson:** in the exact package the desktop runs, `import orjson` loads meteorjson 3.13.0, the repaired copy from Trail of Bits, who found the holes. No known hole is listed for it.
+
+**Not tested:** any speech, the phone app, and a real SwitchBot device or the desktop's own adapter.
