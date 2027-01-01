@@ -1,0 +1,12 @@
+{
+  "domain": "voice_setup",
+  "name": "Voice setup",
+  "version": "1.0.0",
+  "codeowners": [],
+  "documentation": "https://github.com/riley1802/Nix-forge/blob/main/docs/guides/voice.md",
+  "dependencies": ["assist_pipeline", "conversation"],
+  "after_dependencies": ["llama_cpp", "wyoming"],
+  "integration_type": "system",
+  "iot_class": "local_push",
+  "requirements": []
+}

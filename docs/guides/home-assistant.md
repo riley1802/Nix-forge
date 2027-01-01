@@ -23,7 +23,7 @@ Home Assistant is the local hub for smart-home things: lights, plugs, sensors an
 - **Graphics cards:** it has no access to either NVIDIA card.
 - **Bluetooth:** on, through this desktop's own adapter, so Home Assistant can hear SwitchBot devices nearby. Other devices can't find this desktop, and nothing connects to it unless you pair it here. Sound keeps going where it went; that changes only if you pair a headset.
 - **SwitchBot:** both ways in are installed. Bluetooth is local and needs no account. The cloud one asks SwitchBot's servers, and needs your token and secret.
-- **Speech isn't set up.** Nothing turns your voice into text or reads replies aloud until you pick what does. Google's voice, which Home Assistant normally turns on by itself, is left out, because every reply would go to Google.
+- **Speech:** Moonshine, your Qwen4 and Piper, all on this desktop: [Voice assistant](voice.md). Google's voice, which Home Assistant normally turns on by itself, is left out, because every reply would go to Google.
 - **One expected error:** after first-time setup, **Devices & services** may show a failed **Google Translate text-to-speech** entry, because its code is left out. You can delete it.
 - **Backups:** none outside this computer, like everything else here.
 
@@ -52,7 +52,7 @@ Do this after TECHO5 is on the Dot and the Dot is on the home Wi-Fi.
 
 A device added both ways shows up twice. Keep the Bluetooth one if it's in range: it's faster and works with no internet. The cloud one checks in with SwitchBot every so often, and only works while their servers do.
 
-Asking it things out loud also needs speech-to-text and a voice: **Settings**, **Voice assistants**.
+Asking it things out loud: [Voice assistant](voice.md).
 
 ## Use it
 - **Phone:** install the Home Assistant app and give it http://100.84.132.3:8123 with Tailscale on.
@@ -107,7 +107,7 @@ Set `enable` to `false` to turn it off. Delete the `lanSubnet` line to keep it t
 |---|---|---|
 | The page doesn't load on the phone | Tailscale is off, or you used the `ts.net` name | Turn Tailscale on and use http://100.84.132.3:8123 |
 | The Dot isn't under Discovered | It's on another Wi-Fi network, like a guest one | Put it on the main Wi-Fi, or add it by hand (step 4) |
-| The Dot listens but says nothing | No voice is picked, or it can't reach this desktop | **Settings**, **Voice assistants**: check **Text-to-speech**. Then **Settings**, **System**, **Network**: **Local network** should be http://192.168.50.101:8123 |
+| The Dot listens but says nothing | A speech server is down, or the Dot can't reach this desktop | Run `voice-check` in a terminal. Then **Settings**, **System**, **Network**: **Local network** should be http://192.168.50.101:8123 |
 | "Recovery mode" on the page | A setting in the config file is broken | `journalctl -u home-assistant.service -b -n 50 --no-pager`, then undo the last change |
 | Bluetooth says "will retry", or a SwitchBot device never shows up | The Bluetooth service is off, blocked, or the device is out of range | `systemctl status bluetooth --no-pager`, then `bluetoothctl show` should say `Powered: yes`. Move the device closer to test range |
 | A notice says to update because of **orjson** | It looks only at the version number. The NixOS package already uses the fixed library (see [Tested](#tested)) | Open the notice and press **Ignore** |

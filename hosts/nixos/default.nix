@@ -57,6 +57,7 @@
   my.apps.freshrss.enable = true; # FreshRSS: feed reader, HTTPS on :8095 through Tailscale Serve, data in the shared Postgres
   my.apps.vaultwarden.enable = true; # Vaultwarden: password server, HTTPS on :8222 through Tailscale Serve
   my.apps.home-assistant.enable = true; # Home Assistant: smart home hub for the Echo Dot, HTTP on :8123, tailnet and home network
+  my.apps.voice.enable = true; # Voice assistant for the Echo Dot: Moonshine hears, desktop Qwen4 thinks, Piper talks; this desktop only
   my.apps.home-assistant.lanSubnet = "192.168.50.0/24"; # The home network; the Echo Dot fetches its spoken replies from here
   my.monitoring.whats-running.enable = true; # What's running: read-only page of services and programs on :8098
   my.monitoring.whats-running.alerts.enable = true; # Phone alerts through ntfy ("uptime") when a service crashes or stops answering

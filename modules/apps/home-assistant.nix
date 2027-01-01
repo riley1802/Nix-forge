@@ -17,10 +17,9 @@
 #   unless someone confirms it on the page.
 # - Location, name, units and time zone are set on the page, never here: this
 #   repo is public, and any one of them in Nix locks them all on the page.
-# - Speech is not set up: which speech-to-text and voice to run is Riley's
-#   pick. wyoming is the connector for local ones. google_translate is left out
-#   on purpose: first-time setup would turn it on by itself, and every spoken
-#   reply would go to Google.
+# - Speech is its own module, apps/voice; wyoming is the connector it uses.
+#   google_translate is left out on purpose: first-time setup would turn it on
+#   by itself, and every spoken reply would go to Google.
 # - Bluetooth: the stock module turns on BlueZ, so Home Assistant can hear
 #   SwitchBot devices through this desktop's own adapter (Riley, Dec 31 2026).
 #   BlueZ's defaults stay: other devices can't see this desktop, and nothing
@@ -79,7 +78,7 @@ in
         "shopping_list"
         # The Echo Dot.
         "esphome"
-        # Local speech servers, once Riley picks them.
+        # Local speech servers (apps/voice).
         "wyoming"
         # SwitchBot over this desktop's Bluetooth, and through SwitchBot's cloud.
         "switchbot"
