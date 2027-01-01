@@ -97,4 +97,12 @@ Your picks on Dec 31, 2026, as a test. If Moonshine had failed the check below, 
 - **The voice** was trained on recordings that are licensed for non-commercial use. That's fine at home.
 
 ## Tested
-@TESTED@
+On Dec 31, 2026, before the first deploy, in a test machine running on this desktop's own processor (Core Ultra 7 265K, 4 cores lent to it). `checks/voice.nix` repeats all of it on every change.
+- **Real speech:** a person reading 44 seconds of *A Tale of Two Cities*. Moonshine got 114 of 119 words right (4.2% wrong, limit 8%).
+- **House questions**, said by Piper, heard by Moonshine: four of four understood. The only difference was "20" for "twenty".
+- **Speed:** the text was ready 0.4 to 0.7 seconds after the end of a question. Piper's first sound took 0.4 to 0.7 seconds more.
+- **Memory:** 935 MB for Moonshine, 400 MB for Piper, 42 MB for the bridge.
+- **Kept in:** all three answer on `127.0.0.1` only, a web page can't use the bridge, and nothing that was said was in the log.
+- **Home Assistant** picked all three by itself, and a voice changed by hand was still there after a restart.
+
+**Not tested:** your own voice, the Dot's microphone, speaker and wake word, and the real Qwen4's speed on this route (a stand-in answered). `voice-check` measures that last one.
