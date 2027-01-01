@@ -31,7 +31,7 @@ runCommand "moonshine-medium-streaming-en"
     ];
     SSL_CERT_FILE = "${cacert}/etc/ssl/certs/ca-bundle.crt";
     outputHashMode = "recursive";
-    outputHash = lib.fakeHash;
+    outputHash = "sha256-3A9ZI0hnJmYl8bMom0acF+/xKVYQAocCAUzmqoT/524=";
     preferLocalBuild = true;
   }
   ''
